@@ -23,14 +23,29 @@
 
 html {
   scroll-padding-top: var(--header-h);
+  /* The page base: the wash's own end colour, so nothing ever shows white (or the browser's
+     dark grey) below the gradient, behind iOS rubber-band scrolling or while a page loads. */
+  background-color: #eef5fc;
 }
+html[data-theme='dark'] { background-color: #0d1a2e; }
 body {
-  background: var(--page-wash);
-  background-attachment: fixed;
+  /* The wash lives on a fixed layer (below), not on body with background-attachment: fixed,
+     which iOS Safari ignores and other browsers repaint unevenly: the gradient then stopped at
+     one screen height and the rest of the page turned flat white or grey. */
+  background: transparent;
   color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--page-wash);
+}
+@media print { html, html[data-theme='dark'] { background: #fff; } body::before { display: none; } }
 a {
   text-underline-offset: 3px;
 }

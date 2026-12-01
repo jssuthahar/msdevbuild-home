@@ -51,6 +51,11 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
     <div class="ml-auto flex shrink-0 items-center gap-1">
       {learn ? <span class="lc-xp" data-lc-xp hidden></span> : <SiteBell site={SITE.id} />}
       <ThemeToggle />
+      {!learn && (
+        <button type="button" class="nav-menu-btn" aria-expanded="false" aria-controls="nav-sheet" aria-label="Menu" data-nav-btn>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="nm-a" d="M4 7h16" /><path class="nm-b" d="M4 12h16" /><path class="nm-c" d="M4 17h16" /></svg>
+        </button>
+      )}
       <AccountMenu logo="/icon-192.png" profileHref="/profile/" />
     </div>
   </div>
@@ -93,8 +98,8 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
       </nav>
     </div>
   ) : (
-    <div class="topbar-wrap relative">
-      <nav class="topbar h-[3.25rem] overflow-x-auto px-2" aria-label="Main">
+    <div class="topbar-wrap relative" data-nav-wrap>
+      <nav class="topbar h-[3.25rem] overflow-x-auto px-2" aria-label="Main" data-nav>
         <ul class="glass-pill-nav text-sm">
           {NAV.map((item) => (
             <li class="flex">
@@ -109,6 +114,21 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
           ))}
         </ul>
       </nav>
+    </div>
+  )}
+  {!learn && (
+    <div id="nav-sheet" class="nav-sheet glass-menu" hidden data-nav-sheet>
+      <p class="nav-sheet-h">Go to</p>
+      <ul>
+        {NAV.map((item) => (
+          <li>
+            <a href={item.href} class="glass-menu-item nav-sheet-a" aria-current={!('external' in item) && isActive(item.href) ? 'page' : undefined} target={'external' in item ? '_blank' : undefined} rel={'external' in item ? 'noopener' : undefined}>
+              <span>{item.label}</span>
+              {'external' in item ? <span aria-hidden="true" class="opacity-60">↗</span> : <span aria-hidden="true" class="nav-sheet-arrow">→</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   )}
 </header>
@@ -146,7 +166,31 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
   @media (max-width: 760px) { .lc-course-t, .lc-gi { display: none; } }
   .topbar {
     scrollbar-width: none;
+    scroll-behavior: smooth;
   }
+  /* Fade the edges of the pill menu when more items are off-screen (phones, tablets). */
+  .topbar[data-more-l][data-more-r] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+  .topbar[data-more-r]:not([data-more-l]) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent); }
+  .topbar[data-more-l]:not([data-more-r]) { -webkit-mask-image: linear-gradient(90deg, transparent, #000 3rem); mask-image: linear-gradient(90deg, transparent, #000 3rem); }
+
+  /* Menu button + sheet: phones and tablets, where the pill row cannot show every item. */
+  .nav-menu-btn { display: none; place-items: center; width: 2.4rem; height: 2.4rem; border: 1px solid var(--border); border-radius: 999px; background: var(--glass); color: var(--text); cursor: pointer; transition: background .2s; }
+  .nav-menu-btn:hover { background: var(--bg); }
+  .nav-menu-btn path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transform-origin: 12px 12px; transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+  .nav-menu-btn[aria-expanded='true'] .nm-a { transform: translateY(5px) rotate(45deg); }
+  .nav-menu-btn[aria-expanded='true'] .nm-b { opacity: 0; }
+  .nav-menu-btn[aria-expanded='true'] .nm-c { transform: translateY(-5px) rotate(-45deg); }
+  @media (max-width: 960px) { .nav-menu-btn { display: grid; } }
+  .nav-sheet { background: color-mix(in srgb, var(--bg) 95%, transparent) !important; position: fixed; z-index: 60; top: calc(var(--header-h) - .25rem); right: max(.75rem, calc((100vw - 72rem) / 2)); width: min(20rem, calc(100vw - 1.5rem)); padding: .5rem; }
+  .nav-sheet-h { margin: .3rem .6rem .4rem; font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+  .nav-sheet ul { margin: 0; padding: 0; list-style: none; }
+  .nav-sheet-a { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .75rem .8rem; border-radius: .7rem; font-weight: 600; color: var(--text) !important; }
+  /* Current page: the shared glass-menu highlight (a layered !important) plus accent text and a bar. */
+  .nav-sheet-a { position: relative; }
+  .nav-sheet-a[aria-current='page'] { color: var(--accent-deep) !important; font-weight: 750; }
+  .nav-sheet-a[aria-current='page']::before { content: ''; position: absolute; left: .2rem; top: .7rem; bottom: .7rem; width: 3px; border-radius: 3px; background: linear-gradient(180deg, #0078d4, #4b3fc0); }
+  .nav-sheet-arrow { opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s; }
+  .nav-sheet-a:hover .nav-sheet-arrow { opacity: .7; transform: none; }
   .topbar::-webkit-scrollbar {
     display: none;
   }
@@ -197,6 +241,33 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
   addEventListener('scroll', follow, { passive: true });
   document.querySelector('.lc-bar [aria-current="page"], .lc-bar [data-active]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   addEventListener('storage', paintLearn);
+
+  // Main menu (public pages): edge fades on the pill row, current item in view, and the Menu sheet.
+  const nav = document.querySelector<HTMLElement>('[data-nav]');
+  if (nav) {
+    const edges = () => {
+      nav.toggleAttribute('data-more-l', nav.scrollLeft > 4);
+      nav.toggleAttribute('data-more-r', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+    };
+    const cur = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (cur && nav.scrollWidth > nav.clientWidth) {
+      nav.style.scrollBehavior = 'auto';
+      nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
+      nav.style.scrollBehavior = '';
+    }
+    edges();
+    nav.addEventListener('scroll', edges, { passive: true });
+    addEventListener('resize', edges);
+  }
+  const navBtn = document.querySelector<HTMLButtonElement>('[data-nav-btn]');
+  const sheet = document.querySelector<HTMLElement>('[data-nav-sheet]');
+  if (navBtn && sheet) {
+    const setOpen = (open: boolean) => { navBtn.setAttribute('aria-expanded', String(open)); sheet.hidden = !open; if (open) sheet.querySelector<HTMLElement>('a')?.focus({ preventScroll: true }); };
+    navBtn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(sheet.hidden); });
+    document.addEventListener('click', (e) => { if (!sheet.hidden && !(e.target as Element).closest('[data-nav-sheet]')) setOpen(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { setOpen(false); navBtn.focus(); } });
+    addEventListener('resize', () => { if (innerWidth > 960) setOpen(false); });
+  }
   const onScroll = () => document.querySelector('.site-header')?.classList.toggle('is-scrolled', scrollY > 4);
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
