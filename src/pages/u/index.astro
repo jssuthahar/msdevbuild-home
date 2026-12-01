@@ -1,0 +1,53 @@
+---
+/**
+ * /u/: MSDEVBUILD members who published a public profile (built at deploy).
+ * Anyone can be here: sign in, open My profile, publish.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { flagOf } from '@msdevbuild/config/country';
+import { listPublicProfiles } from '../../lib/public-profile';
+// Only members who allow search engines are listed here (the rest are reachable by link only).
+const people = (await listPublicProfiles()).filter((p) => p.searchable !== 'no');
+const schema = [{
+  '@type': 'CollectionPage', name: 'MSDEVBUILD community', url: 'https://www.msdevbuild.com/u/',
+  mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: people.slice(0, 100).map((p, i) => ({
+    '@type': 'ListItem', position: i + 1, url: `https://www.msdevbuild.com/u/${p.username}/`, name: p.name,
+  })) },
+}];
+---
+<BaseLayout
+  title="Community"
+  schema={schema}
+  description="Meet the MSDEVBUILD community: learners and engineers sharing a public profile. Sign in and publish your own page at msdevbuild.com/u/you."
+>
+  <section class="mx-auto max-w-6xl px-4 pt-14 pb-6 sm:px-6">
+    <p class="eyebrow text-accent">Community</p>
+    <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">People learning and building with MSDEVBUILD</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">Everyone here chose to share a public profile. Want yours on this page?</p>
+    <div class="mt-6 flex flex-wrap gap-3">
+      <a href="/profile/#public" class="btn btn-primary">Create my public profile</a>
+    </div>
+  </section>
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-label="Members">
+    {people.length === 0 ? (
+      <div class="tile items-center text-center">
+        <p class="text-lg font-semibold">No public profiles yet.</p>
+        <p class="text-muted">Be the first: sign in, open My profile and press Publish.</p>
+      </div>
+    ) : (
+      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {people.map((p) => (
+          <li class="flex">
+            <a href={`/u/${p.username}/`} class="tile w-full flex-row items-center gap-4">
+              <span class="avatar avatar-sm">{p.photo ? <img src={p.photo} alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer" /> : <span>{p.name.charAt(0).toUpperCase()}</span>}</span>
+              <span class="min-w-0">
+                <span class="block truncate font-semibold">{p.name}{p.country && <span class="ml-1">{flagOf(p.country)}</span>}</span>
+                <span class="block truncate text-sm text-muted">{p.headline || `@${p.username}`}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+</BaseLayout>

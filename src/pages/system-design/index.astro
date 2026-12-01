@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import SupportCoffee from '@msdevbuild/config/components/SupportCoffee.astro';
 import { BRAND } from '@msdevbuild/config';
 import { SYSTEM_DESIGN, topicCount, type Level } from '../../data/system-design';
 
@@ -13,7 +15,7 @@ const schema = [{
 ---
 <BaseLayout
   title="System Design"
-  description={`Learn system design by topic: fundamentals, building blocks, patterns, reliability, security, case studies, AI and mobile design, each mapped to Azure. ${topicCount} topics.`}
+  description={`System design by topic: fundamentals, building blocks, patterns, case studies, AI and mobile design, each mapped to Azure. ${topicCount} free topics.`}
   schema={schema}
 >
   <section class="mx-auto max-w-6xl px-4 pt-14 pb-6 sm:px-6">
@@ -26,10 +28,13 @@ const schema = [{
     <nav class="mt-6 flex flex-wrap gap-2" aria-label="Topic groups">
       {SYSTEM_DESIGN.map((g) => <a href={`#${g.id}`} class="chip hover:border-[var(--accent)]">{g.icon} {g.title}</a>)}
     </nav>
+    <SupportCoffee variant="strip" class="mt-6 max-w-3xl" />
   </section>
 
   <div class="mx-auto max-w-6xl space-y-10 px-4 py-6 sm:px-6">
-    {SYSTEM_DESIGN.map((g) => (
+    {SYSTEM_DESIGN.map((g, i) => (
+      <>
+      {i === 3 && <AdSlot unit="display" />}
       <section id={g.id} class="scroll-mt-28" aria-labelledby={`${g.id}-h`}>
         <div class="section-head border-default">
           <div class="flex items-start gap-3">
@@ -59,8 +64,10 @@ const schema = [{
           ))}
         </ul>
       </section>
+      </>
     ))}
   </div>
+  <AdSlot unit="multiplex" />
 </BaseLayout>
 
 <style>

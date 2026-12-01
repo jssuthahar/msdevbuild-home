@@ -1,0 +1,255 @@
+---
+/**
+ * Ask Nimbus on www.msdevbuild.com: the same Nimbus as the blog and Azure
+ * (shared NimbusBot from @msdevbuild/config), as a site guide.
+ *
+ * Answers the FAQ first (src/data/faq.ts), then searches this site, every
+ * System Design topic and the blog's articles (/search-index.json, loaded on
+ * first open). Knows who is signed in, so "my profile" questions get the
+ * visitor's own links. Free and private: no AI service, everything is ranked
+ * in the browser and nothing typed leaves the device.
+ */
+import NimbusBot from '@msdevbuild/config/components/NimbusBot.astro';
+import { FAQ } from '../data/faq';
+const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
+---
+<div id="nimbus" class="nim" data-msdb-feature="askNimbus">
+  <button id="nim-fab" type="button" class="nim-fab" aria-expanded="false" aria-controls="nim-panel" aria-label="Ask Nimbus, the MSDEVBUILD guide">
+    <span class="nim-fab-bot"><NimbusBot size={50} tap /></span>
+    <span class="nim-fab-txt">Ask Nimbus</span>
+  </button>
+
+  <section id="nim-panel" class="nim-panel" role="dialog" aria-labelledby="nim-title" hidden>
+    <header class="nim-head">
+      <span class="nim-ava"><NimbusBot size={44} mood="wave" /></span>
+      <div class="min-w-0 flex-1">
+        <p id="nim-title" class="nim-title">Ask Nimbus</p>
+        <p class="nim-sub"><span class="nim-dot" aria-hidden="true"></span>Your MSDEVBUILD guide</p>
+      </div>
+      <button type="button" class="nim-hbtn" data-nim-reset aria-label="Start over" title="Start over">↺</button>
+      <button type="button" class="nim-hbtn" data-nim-close aria-label="Close chat">✕</button>
+    </header>
+    <div id="nim-log" class="nim-log" role="log" aria-live="polite"></div>
+    <form id="nim-form" class="nim-form" autocomplete="off">
+      <label for="nim-q" class="sr-only">Your question</label>
+      <input id="nim-q" type="text" enterkeyhint="send" maxlength="200" placeholder="Ask about a topic, your profile, Azure…" />
+      <button type="submit" class="nim-send" aria-label="Ask">➤</button>
+    </form>
+    <p class="nim-note">Answers come from MSDEVBUILD pages and stay on your device. No AI service.</p>
+  </section>
+  <script type="application/json" id="nim-faq" set:html={JSON.stringify(faq)} />
+</div>
+
+<script>
+  type Faq = { id: string; q: string; a: string; keys: string[]; link?: { label: string; href: string } };
+  type Entry = { t: string; u: string; k: string; x: string };
+  type Hint = { uid: string; name: string } | null;
+
+  const root = document.getElementById('nimbus')!;
+  const fab = document.getElementById('nim-fab') as HTMLButtonElement;
+  const panel = document.getElementById('nim-panel')!;
+  const log = document.getElementById('nim-log')!;
+  const form = document.getElementById('nim-form') as HTMLFormElement;
+  const input = document.getElementById('nim-q') as HTMLInputElement;
+  const FAQ: Faq[] = JSON.parse(document.getElementById('nim-faq')!.textContent || '[]');
+  const ava = panel.querySelector<SVGElement>('.nim-ava svg');
+  let index: Entry[] | null = null;
+  let indexP: Promise<Entry[]> | null = null;
+
+  const user = (): Hint => { try { return JSON.parse(localStorage.getItem('msdb-user') || 'null'); } catch { return null; } };
+  const loadIndex = () => (indexP ??= fetch('/search-index.json').then((r) => r.json()).then((d: Entry[]) => (index = d)).catch(() => (index = [])));
+
+  const STOP = new Set('a an the is are do does i my me you your to of in on for and or how what where who can with about it this that be get need want'.split(' '));
+  const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#.\- ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w));
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+  function say(who: 'bot' | 'me', text: string, extra?: (box: HTMLElement) => void) {
+    const box = el('div', `nim-msg nim-${who}`);
+    box.append(el('p', '', text));
+    extra?.(box);
+    log.append(box);
+    log.scrollTop = log.scrollHeight;
+    if (who === 'bot' && ava) { ava.dataset.mood = 'talk'; setTimeout(() => { ava.dataset.mood = 'idle'; }, 1200); }
+  }
+  const link = (box: HTMLElement, label: string, href: string, sub?: string) => {
+    const a = el('a', 'nim-link') as HTMLAnchorElement;
+    a.href = href;
+    a.append(el('span', 'nim-link-t', label));
+    if (sub) a.append(el('span', 'nim-link-s', sub));
+    box.append(a);
+  };
+  function chips(list: string[]) {
+    const row = el('div', 'nim-chips');
+    for (const c of list) {
+      const b = el('button', 'nim-chip', c) as HTMLButtonElement;
+      b.type = 'button';
+      b.addEventListener('click', () => ask(c));
+      row.append(b);
+    }
+    log.append(row);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function hello() {
+    log.replaceChildren();
+    const u = user();
+    say('bot', u ? `Hi ${u.name.split(' ')[0]}! What would you like to do?` : 'Hi, I am Nimbus. I can find articles and System Design topics, or help with your account. What are you looking for?');
+    chips(u ? ['Edit my profile', 'My public profile', 'System Design topics', 'Azure practice'] : ['What is MSDEVBUILD?', 'Create an account', 'System Design topics', 'Find an article']);
+  }
+
+  /**
+   * The FAQ answers when it covers most of the question: a phrase key ("public
+   * profile") or most of the words. "rag azure" is a topic search, not the
+   * Azure Academy FAQ, so one generic word out of two is not enough.
+   */
+  function faqMatch(q: string): Faq | null {
+    const s = ` ${q.toLowerCase()} `;
+    const ws = words(q);
+    let best: Faq | null = null, score = 0;
+    for (const f of FAQ) {
+      const phrase = f.keys.some((k) => k.includes(' ') && s.includes(k));
+      const keyWords = new Set(f.keys.flatMap((k) => words(k)));
+      const covered = ws.filter((w) => keyWords.has(w)).length;
+      const n = (phrase ? 2 : 0) + (ws.length ? covered / ws.length : 0);
+      if (n > score) { score = n; best = f; }
+    }
+    return score >= 0.6 ? best : null;
+  }
+
+  function search(q: string, strict = false): Entry[] {
+    const ws = words(q);
+    if (!ws.length || !index) return [];
+    return index
+      .map((e) => {
+        const t = e.t.toLowerCase();
+        let s = 0;
+        for (const w of ws) {
+          if (t.includes(w)) s += 5;
+          else if (e.x.includes(w)) s += 1;
+        }
+        if (t.includes(ws.join(' '))) s += 6;
+        if (e.k === 'FAQ') s -= 2;
+        return { e, s };
+      })
+      // After an FAQ answer, only close matches (title words), not loose body hits.
+      .filter((r) => r.s >= (strict ? Math.max(5, 4 * ws.length) : Math.max(2, ws.length)))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 5)
+      .map((r) => r.e);
+  }
+
+  async function ask(raw: string) {
+    const q = raw.trim();
+    if (!q) return;
+    say('me', q);
+    const lower = q.toLowerCase();
+    const u = user();
+
+    // Intents that depend on who is asking.
+    if (/(create|make|open|new).*(account)|^create an account$|sign ?(in|up)/.test(lower) && !u) {
+      say('bot', 'Sign in with Google. It is free, optional, and the same account works on this site, the blog and Azure Academy.', (b) => {
+        const btn = el('button', 'nim-cta', 'Sign in') as HTMLButtonElement;
+        btn.type = 'button'; btn.dataset.accountSignin = '';
+        b.append(btn);
+      });
+      return;
+    }
+    if (/public profile|my page|username|\/u\//.test(lower) && u) {
+      say('bot', 'Your public profile is set up on My profile, under "Public profile". Pick a username, choose what to show, and publish. Nothing is public until you do.', (b) => link(b, 'Set up my public profile', '/profile/#public'));
+      return;
+    }
+    if (/edit (my )?profile|my profile|change (my )?name/.test(lower)) {
+      say('bot', u ? 'Here you go. Change anything and press Save; it updates on every MSDEVBUILD site.' : 'Sign in first, then you can edit your profile. One profile works on every MSDEVBUILD site.', (b) => link(b, u ? 'Edit my profile' : 'Open My profile', '/profile/'));
+      return;
+    }
+    if (/^find an article$/.test(lower)) { say('bot', 'Type a topic, for example "MAUI offline sync", "RAG on Azure" or "AZ-900".'); input.focus(); return; }
+    if (/^system design topics$/.test(lower)) {
+      say('bot', 'System Design has nine groups. Start with Fundamentals, or jump to a case study.', (b) => {
+        link(b, 'Fundamentals', '/system-design/#fundamentals', 'Scalability, CAP, estimation');
+        link(b, 'Case studies', '/system-design/#case-studies', 'URL shortener, chat, payments…');
+        link(b, 'All topics', '/system-design/');
+      });
+      return;
+    }
+    if (/^azure practice$/.test(lower)) { const f = FAQ.find((x) => x.id === 'azure')!; say('bot', f.a, (b) => f.link && link(b, f.link.label, f.link.href)); return; }
+    if (/^(hi|hello|hey|hai|vanakkam)\b/.test(lower)) { hello(); return; }
+    if (/thank/.test(lower)) { say('bot', 'Happy to help. Ask me anything else.'); return; }
+
+    const f = faqMatch(q);
+    await loadIndex();
+    const hits = search(q, !!f).filter((e) => !f || e.u !== f.link?.href).slice(0, f ? 3 : 5);
+    if (f) say('bot', f.a, (b) => f.link && link(b, f.link.label, f.link.href));
+    if (hits.length) {
+      say('bot', f ? 'Also related:' : `Here is what I found for "${q}":`, (b) => hits.forEach((e) => link(b, e.t, e.u, e.k)));
+    } else if (!f) {
+      say('bot', 'I could not find that. Try other words, or browse these:', (b) => {
+        link(b, 'System Design topics', '/system-design/');
+        link(b, 'Search the blog', `https://blog.msdevbuild.com/search/?q=${encodeURIComponent(q)}`);
+      });
+    }
+  }
+
+  const open = (v: boolean) => {
+    panel.hidden = !v;
+    fab.setAttribute('aria-expanded', String(v));
+    root.classList.toggle('is-open', v);
+    if (v) {
+      if (!log.childElementCount) hello();
+      void loadIndex();
+      setTimeout(() => input.focus(), 50);
+    }
+  };
+  fab.addEventListener('click', () => open(panel.hidden));
+  panel.querySelector('[data-nim-close]')!.addEventListener('click', () => { open(false); fab.focus(); });
+  panel.querySelector('[data-nim-reset]')!.addEventListener('click', hello);
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { open(false); fab.focus(); } });
+  form.addEventListener('submit', (e) => { e.preventDefault(); const q = input.value; input.value = ''; void ask(q); });
+  // Any [data-nimbus-open] (e.g. the home hero) opens the chat, optionally with a question.
+  document.addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-nimbus-open]');
+    if (!t) return;
+    e.preventDefault();
+    open(true);
+    if (t.dataset.nimbusOpen) void ask(t.dataset.nimbusOpen);
+  });
+  window.addEventListener('msdb-auth', () => { if (!panel.hidden) hello(); else log.replaceChildren(); });
+</script>
+
+<style is:global>
+  .nim { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 70; }
+  .nim-fab { display: flex; align-items: center; gap: .35rem; padding: .25rem 1rem .25rem .3rem; border-radius: 999px; border: 1px solid var(--glass-line); background: var(--gp-fill, var(--bg)); box-shadow: var(--gp-shadow, 0 10px 30px -10px rgb(0 0 0 / .3)); color: var(--text); font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer; backdrop-filter: blur(14px); }
+  .nim-fab:hover { transform: translateY(-1px); }
+  .nim.is-open .nim-fab { display: none; }
+  @media (max-width: 480px) { .nim-fab-txt { display: none; } .nim-fab { padding: .25rem; } }
+  .nim-panel { display: flex; flex-direction: column; width: min(24rem, calc(100vw - 2rem)); height: min(36rem, calc(100dvh - 2rem)); border-radius: 1.4rem; border: 1px solid var(--glass-line); background: var(--bg); box-shadow: var(--gp-shadow, 0 30px 60px -20px rgb(0 0 0 / .4)); overflow: hidden; }
+  .nim-panel[hidden] { display: none; }
+  .nim-head { display: flex; align-items: center; gap: .6rem; padding: .7rem .8rem; background: var(--band); color: #fff; }
+  .nim-ava { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 999px; background: rgb(255 255 255 / .15); }
+  .nim-title { margin: 0; font-weight: 800; }
+  .nim-sub { margin: 0; display: flex; align-items: center; gap: .35rem; font-size: .78rem; opacity: .9; }
+  .nim-dot { width: .5rem; height: .5rem; border-radius: 999px; background: #6ccb5f; }
+  .nim-hbtn { width: 2rem; height: 2rem; border: 0; border-radius: 999px; background: rgb(255 255 255 / .12); color: #fff; font-size: 1rem; cursor: pointer; }
+  .nim-hbtn:hover { background: rgb(255 255 255 / .25); }
+  .nim-log { flex: 1; overflow-y: auto; padding: .9rem; display: flex; flex-direction: column; gap: .6rem; background: var(--bg-subtle); }
+  .nim-msg { max-width: 88%; padding: .6rem .8rem; border-radius: 1rem; font-size: .9rem; line-height: 1.45; }
+  .nim-msg p { margin: 0; }
+  .nim-bot { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); border-bottom-left-radius: .3rem; }
+  .nim-me { align-self: flex-end; background: var(--ink); color: var(--ink-text); border-bottom-right-radius: .3rem; }
+  .nim-link { display: block; margin-top: .45rem; padding: .45rem .6rem; border-radius: .6rem; border: 1px solid var(--border); text-decoration: none; }
+  .nim-link:hover { border-color: var(--accent); }
+  .nim-link-t { display: block; font-weight: 650; color: var(--accent-deep); }
+  .nim-link-s { display: block; font-size: .75rem; color: var(--text-muted); }
+  .nim-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .nim-chip { padding: .35rem .7rem; border-radius: 999px; border: 1px solid var(--accent); background: var(--bg); color: var(--accent-deep); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
+  .nim-chip:hover { background: var(--accent-soft); }
+  .nim-cta { margin-top: .5rem; padding: .45rem 1rem; border: 0; border-radius: 999px; background: var(--ink); color: var(--ink-text); font: inherit; font-weight: 700; cursor: pointer; }
+  .nim-form { display: flex; gap: .4rem; padding: .6rem; border-top: 1px solid var(--border); }
+  .nim-form input { flex: 1; min-width: 0; padding: .6rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: .9rem; }
+  .nim-send { width: 2.5rem; border: 0; border-radius: 999px; background: var(--ink); color: var(--ink-text); cursor: pointer; }
+  .nim-note { margin: 0; padding: 0 .8rem .6rem; font-size: .7rem; color: var(--text-muted); text-align: center; }
+</style>

@@ -6,20 +6,22 @@
   "description": "www.msdevbuild.com: the MSDEVBUILD home, user profile and System Design hub. Built on @msdevbuild/config.",
   "scripts": {
     "dev": "astro dev",
-    "prebuild": "node node_modules/@msdevbuild/config/scripts/auth-helper.mjs --host www.msdevbuild.com --init-only",
+    "prebuild": "node --env-file-if-exists=.env node_modules/@msdevbuild/config/scripts/auth-helper.mjs --host www.msdevbuild.com --init-only",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
     "verify": "astro check && astro build",
+    "sync:catalog": "node scripts/sync-catalog.mjs",
     "auth-helper": "node node_modules/@msdevbuild/config/scripts/auth-helper.mjs --host www.msdevbuild.com"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.0",
     "@fontsource-variable/inter": "^5.2.8",
-    "@msdevbuild/config": "github:jssuthahar/msdevbuild-config#d6b7d85",
+    "@msdevbuild/config": "file:../msdevbuild-config",
     "@tailwindcss/vite": "^4.1.16",
     "astro": "^5.16.2",
     "firebase": "13.4.0",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.1.16"
   },
   "devDependencies": {

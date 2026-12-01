@@ -49,3 +49,15 @@ export async function latestPosts(limit = 6): Promise<FeedPost[]> {
     return [];
   }
 }
+
+/** How many articles the blog has (its search index), for the home stats. 0 if unreachable. */
+export async function articleCount(): Promise<number> {
+  try {
+    const r = await fetch(`${BLOG_FEED.replace(/\/rss\.xml$/, '')}/search-index.json`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return 0;
+    const all = (await r.json()) as { kind?: string }[];
+    return all.filter((x) => x.kind === 'Post').length;
+  } catch {
+    return 0;
+  }
+}

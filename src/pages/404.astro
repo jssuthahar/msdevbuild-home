@@ -1,14 +1,41 @@
 ---
+/**
+ * Not found. Also the live fallback for /u/{username} pages published after
+ * the last build: GitHub Pages serves this file for any unknown path, so the
+ * script below renders the profile from Firestore until the next deploy
+ * builds a real page for it.
+ */
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 <BaseLayout title="Page not found" noindex>
-  <section class="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6">
+  <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6" data-u hidden>
+    <div data-profile><p class="py-16 text-center text-muted">Loading profile…</p></div>
+    <p class="mt-6 text-center"><a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a></p>
+  </section>
+  <section class="mx-auto max-w-2xl px-4 py-24 text-center sm:px-6" data-nf>
     <p class="eyebrow text-accent">404</p>
     <h1 class="display mt-3 text-4xl">This page is not here</h1>
-    <p class="mt-4 text-muted">It may have moved. Articles live on the blog now.</p>
+    <p class="mt-4 text-muted">It may have moved. Ask Nimbus, or try these.</p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
       <a href="/" class="btn btn-primary">Home</a>
+      <a href="/system-design/" class="btn btn-outline">System Design</a>
       <a href="https://blog.msdevbuild.com/" class="btn btn-outline">Blog</a>
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  import { USERNAME_RE } from '../lib/public-profile';
+  import { mountProfile } from '../lib/pro-client';
+  // A profile published after the last build: render it live until the next deploy builds its page.
+  const m = location.pathname.match(/^\/u\/([a-z0-9-]+)\/?$/);
+  if (m && USERNAME_RE.test(m[1])) {
+    const u = document.querySelector<HTMLElement>('[data-u]')!;
+    const nf = document.querySelector<HTMLElement>('[data-nf]')!;
+    u.hidden = false; nf.hidden = true;
+    void mountProfile(u.querySelector<HTMLElement>('[data-profile]')!, m[1], '').then((state) => {
+      if (state === 'live') { document.title = `${document.querySelector('.pp-name')?.textContent ?? m[1]} | MSDEVBUILD`; return; }
+      u.hidden = true; nf.hidden = false;
+    });
+  }
+</script>

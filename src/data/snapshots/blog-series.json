@@ -1,0 +1,163 @@
+[
+    {
+        "id": "minimal-api-production",
+        "title": "Minimal APIs in Production",
+        "description": "Taking .NET Minimal APIs from a single-file demo to a maintainable, secured, observable production service.",
+        "url": "https://blog.msdevbuild.com/series/minimal-api-production/",
+        "parts": 2,
+        "minutes": 9,
+        "updated": "2026-07-10T00:00:00.000Z",
+        "first": {
+            "title": "Structuring a .NET Minimal API Project That Survives Growth",
+            "url": "https://blog.msdevbuild.com/blog/minimal-api-project-structure/"
+        },
+        "partTitles": [
+            "Structuring a .NET Minimal API Project That Survives Growth",
+            "How to Secure a .NET Minimal API with JWT Bearer Authentication"
+        ]
+    },
+    {
+        "id": "agents-md-instructions",
+        "title": "AGENTS.md & GitHub Copilot",
+        "description": "Giving AI coding agents the context they need: custom instructions, AGENTS.md, Copilot Skills, hooks, code review, and the token budget behind it all.",
+        "url": "https://blog.msdevbuild.com/series/agents-md-instructions/",
+        "parts": 13,
+        "minutes": 251,
+        "updated": "2026-06-03T00:00:00.000Z",
+        "first": {
+            "title": "What Is GitHub Copilot Custom Instructions? (And Why Your Project Needs One)",
+            "url": "https://blog.msdevbuild.com/blog/github-copilot-custom-instructions/"
+        },
+        "partTitles": [
+            "What Is GitHub Copilot Custom Instructions? (And Why Your Project Needs One)",
+            "AGENTS.md in 2026: The Pain Points It Removes and the Workload It Saves",
+            "The Complete AGENTS.md Playbook: Build AI Coding Agents That Work Like Your Best Engineer",
+            "GitHub Copilot Skills Deep Dive: The Missing Layer Between Prompts, Instructions, and Agents",
+            "Building Your First GitHub Copilot Skill: A .NET Clean Architecture SKILL.md, Start to Finish",
+            "Building a Flutter Copilot Skill: Clean Architecture with BLoC and Firebase, Start to Finish"
+        ]
+    },
+    {
+        "id": "ai-agent-team",
+        "title": "The AI Engineering Team",
+        "description": "Thirty AI agents for a real software project: purpose, prompts, hooks and skills for each, with Flutter, Firebase and BLoC as the running example.",
+        "url": "https://blog.msdevbuild.com/series/ai-agent-team/",
+        "parts": 10,
+        "minutes": 147,
+        "updated": "2026-10-07T00:00:00.000Z",
+        "first": {
+            "title": "The AI Coding Agent Team Every Software Project Needs",
+            "url": "https://blog.msdevbuild.com/blog/ai-coding-agent-team-software-project/"
+        },
+        "partTitles": [
+            "The AI Coding Agent Team Every Software Project Needs",
+            "AI Agents for Project Planning, Business Analysis and Solution Architecture",
+            "Flutter, API, Database and Firebase: The Four AI Build Agents",
+            "AI Agents for Testing, Code Review, Performance and UI Review",
+            "AI Agents for DevOps, Release, Monitoring and Analytics",
+            "Security, Cybersecurity and Penetration Testing AI Agents"
+        ]
+    },
+    {
+        "id": "azure-ai-foundry-agents",
+        "title": "Zero to Production AI Agents",
+        "description": "Azure AI Foundry from first principles to multi-agent: the platform, function tools in ASP.NET Core, a Flutter client, security, MCP and handoff.",
+        "url": "https://blog.msdevbuild.com/series/azure-ai-foundry-agents/",
+        "parts": 13,
+        "minutes": 156,
+        "updated": "2026-09-17T00:00:00.000Z",
+        "first": {
+            "title": "What Is Microsoft Foundry (Azure AI Foundry)? The Services, and When You Actually Need Them",
+            "url": "https://blog.msdevbuild.com/blog/what-is-azure-ai-foundry-services-overview/"
+        },
+        "partTitles": [
+            "What Is Microsoft Foundry (Azure AI Foundry)? The Services, and When You Actually Need Them",
+            "From Search Box to AI Agent: Microsoft Foundry (Azure AI Foundry) for a Food Delivery App",
+            "Azure AI Foundry Model Catalog: How to Choose the Right Model",
+            "Building the ASP.NET Core and SQL Server Backend API for a Food Delivery AI Agent in Microsoft Foundry",
+            "Microsoft Foundry (Azure AI Foundry) Project Setup: Deploy a Model and Create Your First Agent",
+            "Function Tools in ASP.NET Core: Wiring a Microsoft Foundry (Azure AI Foundry) Agent to Your API"
+        ]
+    },
+    {
+        "id": "legacy-modernization",
+        "title": "Legacy Modernization with GitHub Copilot",
+        "description": "A decade-old codebase nobody documented, and the AI development team that makes it safe to change: discovery, tests, security, orchestration.",
+        "url": "https://blog.msdevbuild.com/series/legacy-modernization/",
+        "parts": 4,
+        "minutes": 81,
+        "updated": "2026-10-31T00:00:00.000Z",
+        "first": {
+            "title": "GitHub Copilot Agents for Legacy Applications: A Complete Guide to Building an AI-Powered Development Team",
+            "url": "https://blog.msdevbuild.com/blog/github-copilot-agents-for-legacy-applications/"
+        },
+        "partTitles": [
+            "GitHub Copilot Agents for Legacy Applications: A Complete Guide to Building an AI-Powered Development Team",
+            "Making GitHub Copilot Understand a Legacy Codebase Nobody Documented",
+            "Building a GitHub Copilot Security Agent for Legacy Systems (Honestly)",
+            "Designing a Multi-Agent GitHub Copilot Orchestrator for Legacy Teams (Honestly)"
+        ]
+    },
+    {
+        "id": "azure-mobile-security",
+        "title": "Securing a Mobile App on Azure",
+        "description": "A mobile app secured end to end on Azure: the key that should never ship, the layers between app and database, and what happens when you tap Sign in.",
+        "url": "https://blog.msdevbuild.com/series/azure-mobile-security/",
+        "parts": 10,
+        "minutes": 50,
+        "updated": "2026-10-26T00:00:00.000Z",
+        "first": {
+            "title": "The Secret in Your APK: Why Obfuscation Will Not Save It",
+            "url": "https://blog.msdevbuild.com/blog/mobile-secret-in-apk/"
+        },
+        "partTitles": [
+            "The Secret in Your APK: Why Obfuscation Will Not Save It",
+            "How Azure Protects a Mobile App: The Full Request Flow, Layer by Layer",
+            "The Blast Radius of a Hardcoded API Key in a Mobile App",
+            "Hacker vs Azure: Five Attacks and the Five Defences That Stop Them",
+            "Five Mobile App Security Vulnerabilities a Scan Finds \u2014 and Nobody Chose",
+            "Secure a Mobile API in Five Steps: The Order Is the Whole Point"
+        ]
+    },
+    {
+        "id": "azure-production-issues",
+        "title": "Azure System Design",
+        "description": "System design on Azure, one real-world problem at a time: what broke, the query or trade-off that decided it, and the design that held.",
+        "url": "https://blog.msdevbuild.com/series/azure-production-issues/",
+        "parts": 7,
+        "minutes": 168,
+        "updated": "2026-10-29T00:00:00.000Z",
+        "first": {
+            "title": "Browsing Without a Login Was the Requirement: How to Secure a Public API on Azure",
+            "url": "https://blog.msdevbuild.com/blog/secure-api-without-login-azure/"
+        },
+        "partTitles": [
+            "Browsing Without a Login Was the Requirement: How to Secure a Public API on Azure",
+            "The Flash Sale That Hit the Database: When to Use Azure Managed Redis",
+            "The Flash Sale That Ran Out of Bandwidth: When to Use a CDN on Azure",
+            "The Double Tap That Charged Twice: Idempotency Keys and Azure SQL",
+            "One Hotel, Three Suppliers, Three JSON Shapes: Hotel Aggregator System Design",
+            "Paid, Then Sold Out: How Hotel Booking Confirmation Really Works"
+        ]
+    },
+    {
+        "id": "new-to-ai",
+        "title": "New to AI",
+        "description": "For students, career starters and IT professionals: what IT looks like now that AI writes code, how to learn, which skills matter, which jobs are growing and what to learn next.",
+        "url": "https://blog.msdevbuild.com/series/new-to-ai/",
+        "parts": 5,
+        "minutes": 55,
+        "updated": "2026-11-26T00:00:00.000Z",
+        "first": {
+            "title": "New to IT? The Future of the IT Industry Now That AI Writes Code",
+            "url": "https://blog.msdevbuild.com/blog/future-of-it-industry-ai-newcomers/"
+        },
+        "partTitles": [
+            "New to IT? The Future of the IT Industry Now That AI Writes Code",
+            "The IT Student After AI: What You Need to Change About the Way You Learn",
+            "New to IT? The Skills That Matter in the AI Era, and the Order to Learn Them",
+            "New to IT? The IT Jobs of the Future and How to Aim at One",
+            "Already in IT? What IT Professionals Should Learn in the AI Era"
+        ]
+    }
+]

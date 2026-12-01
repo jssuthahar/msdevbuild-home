@@ -1,0 +1,66 @@
+---
+/**
+ * /u/{username}/: a member's professional profile (LinkedIn-style), built from
+ * publicProfiles at deploy time so search engines get real HTML:
+ *   - title "Name – Headline", a meta description that answers "Who is Name?"
+ *   - ProfilePage + Person schema (job, employer, skills, education, credentials)
+ *   - its own 1200×630 share image (/u/{username}/og.png) for LinkedIn previews
+ *   - noindex when the owner turned "Show in search engines" off
+ * In the browser it re-reads the live profile, and the owner gets edit pencils,
+ * profile strength and LinkedIn sharing (src/lib/pro-client.ts).
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ShareButtons from '@msdevbuild/config/components/ShareButtons.astro';
+import { flagOf, nameOf } from '@msdevbuild/config/country';
+import { listPublicProfiles, type PublicProfile } from '../../lib/public-profile';
+import { profileHtml, personSchema, summarySentence, currentRole } from '../../lib/pro';
+import { SITE } from '../../config';
+
+export async function getStaticPaths() {
+  const all = await listPublicProfiles();
+  return all.map((p) => ({ params: { username: p.username }, props: { p } }));
+}
+interface Props { p: PublicProfile }
+const { p } = Astro.props;
+const url = `${SITE.url}/u/${p.username}/`;
+const cur = currentRole(p);
+const role = p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : '');
+// "Asha Rao – Cloud engineer at Contoso" (kept short: titles are cut at ~600px).
+const title = role ? `${p.name} – ${role.length > 48 ? `${role.slice(0, 47).trimEnd()}…` : role}` : `${p.name} (@${p.username})`;
+const sentence = summarySentence(p, nameOf);
+const description = sentence.length > 150 ? `${sentence.slice(0, 149).trimEnd()}…` : sentence;
+const html = profileHtml(p, { countryName: nameOf, flag: flagOf });
+---
+<BaseLayout
+  title={title}
+  description={description}
+  schema={[personSchema(p, url, nameOf)]}
+  image={`/u/${p.username}/og.png`}
+  imageAlt={`${p.name} on MSDEVBUILD`}
+  ogType="profile"
+  noindex={p.searchable === 'no'}
+  ads={false}
+>
+  <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <div data-profile data-username={p.username} data-updated={p.updatedAt ?? ''} set:html={html} />
+    <div class="mt-6 flex flex-col items-center gap-3 text-center" data-share>
+      <ShareButtons url={url} text={`${p.name} on MSDEVBUILD`} class="justify-center" />
+      <a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a>
+    </div>
+    <p class="hidden py-16 text-center text-muted" data-gone>This profile is no longer public.</p>
+  </div>
+</BaseLayout>
+
+<script>
+  import { mountProfile } from '../../lib/pro-client';
+  const root = document.querySelector<HTMLElement>('[data-profile]');
+  if (root) {
+    void mountProfile(root, root.dataset.username!, root.dataset.updated!).then((state) => {
+      if (state !== 'gone') return;
+      root.remove();
+      document.querySelector('[data-share]')?.remove();
+      document.querySelector('[data-gone]')?.classList.remove('hidden');
+      const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.append(m);
+    });
+  }
+</script>

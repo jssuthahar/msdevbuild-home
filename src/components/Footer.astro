@@ -26,9 +26,14 @@ const year = new Date().getFullYear();
         <li><a class="hover:underline" href="/profile/">My profile</a></li>
         <li><a class="hover:underline" href={BRAND.profile}>About {BRAND.author.split(' ')[0]}</a></li>
         <li><a class="hover:underline" href="/privacy/">Privacy</a></li>
-        <li><a class="hover:underline" href={BRAND.support.url}>{BRAND.support.label}</a></li>
+        <li class="pt-1"><a class="footer-coffee" href={BRAND.support.url} target="_blank" rel="noopener" data-msdb-feature="supportCoffee"><span aria-hidden="true">☕</span> {BRAND.support.label}</a></li>
       </ul>
     </nav>
   </div>
   <p class="pb-8 text-center text-xs text-muted">© {year} {BRAND.org}. {BRAND.orgFull}.</p>
 </footer>
+
+<style>
+  .footer-coffee { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .9rem; border-radius: 999px; border: 2px solid #1b1205; background: #ffdd00; color: #1b1205 !important; font-weight: 700; box-shadow: 3px 3px 0 #1b1205; }
+  .footer-coffee:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #1b1205; }
+</style>

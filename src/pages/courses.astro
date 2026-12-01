@@ -1,0 +1,179 @@
+---
+/**
+ * /courses/: browse everything you can learn on MSDEVBUILD, Coursera-style.
+ * Azure, AI, security and GitHub certification courses (Azure Academy),
+ * simulations, guided projects, blog series and System Design tracks, from
+ * src/lib/catalog.ts. Filtering and search run in the browser.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CourseCard from '../components/CourseCard.astro';
+import AdSlot from '../components/AdSlot.astro';
+import SupportCoffee from '@msdevbuild/config/components/SupportCoffee.astro';
+import { SITE } from '../config';
+import { loadCatalog, KIND_PLURAL, TOPIC_LABEL, type Kind, type Topic } from '../lib/catalog';
+
+const { items, totals, liveCourses } = await loadCatalog();
+// Live first, then by kind (courses before the rest), then as listed.
+const order: Kind[] = ['course', 'series', 'project', 'simulation', 'track'];
+const sorted = [...items].sort((a, b) => Number(b.live) - Number(a.live) || order.indexOf(a.kind) - order.indexOf(b.kind));
+const kinds = order.filter((k) => items.some((i) => i.kind === k));
+const topics = (Object.keys(TOPIC_LABEL) as Topic[]).filter((t) => items.some((i) => i.topic === t));
+const count = (k: Kind) => items.filter((i) => i.kind === k).length;
+
+const schema = [{
+  '@type': 'ItemList',
+  name: 'MSDEVBUILD courses',
+  numberOfItems: liveCourses.length,
+  itemListElement: liveCourses.map((c, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    item: {
+      '@type': 'Course',
+      name: `${c.code}: ${c.name}`,
+      description: c.blurb,
+      url: c.url,
+      ...(c.image && { image: c.image }),
+      provider: { '@id': `${SITE.url}/#organization` },
+      educationalLevel: c.difficulty,
+      isAccessibleForFree: true,
+      inLanguage: 'en',
+      offers: { '@type': 'Offer', category: 'Free', price: 0, priceCurrency: 'USD' },
+      hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: `PT${Math.max(1, Math.round(((c.lessons ?? 10) * 10) / 60))}H` },
+    },
+  })),
+}];
+---
+<BaseLayout
+  title="Courses"
+  description={`Free courses: ${totals.courses} Azure, AI and GitHub certification courses, simulations, guided projects, blog series and System Design.`}
+  schema={schema}
+>
+  <section class="cat-hero">
+    <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <p class="eyebrow text-accent">Explore</p>
+      <h1 class="display mt-3 max-w-3xl text-4xl tracking-tight sm:text-5xl">Learn Azure, AI and system design, for free</h1>
+      <p class="mt-4 max-w-2xl text-lg text-muted">
+        {totals.courses} certification courses with {totals.lessons.toLocaleString()} lessons and {totals.questions.toLocaleString()} practice questions,
+        {totals.simulations} simulations, {totals.projects} guided projects and {totals.series} blog series. No paywall.
+      </p>
+      <form class="cat-search mt-6" role="search" onsubmit="return false">
+        <label for="cat-q" class="sr-only">Search courses</label>
+        <span aria-hidden="true">⌕</span>
+        <input id="cat-q" type="search" placeholder="What do you want to learn? Try AZ-900, agents, Copilot…" autocomplete="off" />
+      </form>
+      <SupportCoffee variant="strip" class="mt-6 max-w-3xl" />
+    </div>
+  </section>
+
+  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[14rem_1fr]">
+    <!-- Filters -->
+    <aside class="cat-filters" aria-label="Filters">
+      <fieldset>
+        <legend>Type</legend>
+        <label><input type="radio" name="kind" value="" checked /> All <span>{items.length}</span></label>
+        {kinds.map((k) => <label><input type="radio" name="kind" value={k} /> {KIND_PLURAL[k]} <span>{count(k)}</span></label>)}
+      </fieldset>
+      <fieldset>
+        <legend>Subject</legend>
+        {topics.map((t) => <label><input type="checkbox" name="topic" value={t} /> {TOPIC_LABEL[t]}</label>)}
+      </fieldset>
+      <fieldset>
+        <legend>Level</legend>
+        {['Beginner', 'Intermediate', 'Advanced'].map((l) => <label><input type="checkbox" name="level" value={l} /> {l}</label>)}
+      </fieldset>
+      <fieldset>
+        <legend>Availability</legend>
+        <label><input type="checkbox" name="live" value="1" /> Available now</label>
+      </fieldset>
+      <button type="button" class="text-sm font-semibold text-accent hover:underline" data-reset>Clear filters</button>
+    </aside>
+
+    <section aria-labelledby="results-h">
+      <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="results-h" class="text-lg font-bold"><span data-count>{items.length}</span> results</h2>
+        <p class="text-sm text-muted">{totals.planned} more certification courses are on the roadmap.</p>
+      </div>
+      <ul class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-grid>
+        {sorted.map((it, i) => <li data-cell><CourseCard item={it} eager={i < 3} /></li>)}
+      </ul>
+      <div class="tile mt-6 items-center text-center" data-empty hidden>
+        <p class="font-semibold">Nothing matches yet.</p>
+        <p class="text-sm text-muted">Try fewer filters, or <button type="button" class="font-semibold text-accent underline" data-nimbus-open>ask Nimbus</button>.</p>
+      </div>
+    </section>
+  </div>
+  <!-- Below the results, never inside the card grid, so an ad can't pass for a course. -->
+  <AdSlot unit="multiplex" />
+</BaseLayout>
+
+<script>
+  const q = document.getElementById('cat-q') as HTMLInputElement;
+  const form = document.querySelector<HTMLElement>('.cat-filters')!;
+  const cells = [...document.querySelectorAll<HTMLElement>('[data-cell]')];
+  const countEl = document.querySelector('[data-count]')!;
+  const empty = document.querySelector<HTMLElement>('[data-empty]')!;
+  const checked = (name: string) => [...form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]:checked`)].map((i) => i.value).filter(Boolean);
+
+  function apply() {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const kind = checked('kind')[0] ?? '';
+    const topics = checked('topic');
+    const levels = checked('level');
+    const liveOnly = checked('live').length > 0;
+    let shown = 0;
+    for (const li of cells) {
+      const c = li.querySelector<HTMLElement>('[data-card]')!.dataset;
+      const ok = (!kind || c.kind === kind)
+        && (!topics.length || topics.includes(c.topic!))
+        && (!levels.length || levels.includes(c.level!) || c.level === 'Mixed')
+        && (!liveOnly || c.live === '1')
+        && words.every((w) => c.q!.includes(w));
+      li.hidden = !ok;
+      if (ok) shown++;
+    }
+    countEl.textContent = String(shown);
+    empty.hidden = shown > 0;
+    // Keep the view shareable: /courses/?q=az&kind=course
+    const p = new URLSearchParams();
+    if (q.value.trim()) p.set('q', q.value.trim());
+    if (kind) p.set('kind', kind);
+    if (topics.length) p.set('topic', topics.join(','));
+    history.replaceState(null, '', `${location.pathname}${p.size ? `?${p}` : ''}`);
+  }
+
+  // Deep links from the home page and Nimbus: ?q=, ?kind=, ?topic=
+  const params = new URLSearchParams(location.search);
+  if (params.get('q')) q.value = params.get('q')!;
+  const k = params.get('kind');
+  if (k) form.querySelector<HTMLInputElement>(`input[name="kind"][value="${CSS.escape(k)}"]`)?.click();
+  for (const t of (params.get('topic') ?? '').split(',').filter(Boolean)) {
+    const box = form.querySelector<HTMLInputElement>(`input[name="topic"][value="${CSS.escape(t)}"]`);
+    if (box) box.checked = true;
+  }
+  q.addEventListener('input', apply);
+  form.addEventListener('change', apply);
+  form.querySelector('[data-reset]')!.addEventListener('click', () => {
+    form.querySelectorAll<HTMLInputElement>('input').forEach((i) => { i.checked = i.name === 'kind' && i.value === ''; });
+    q.value = '';
+    apply();
+  });
+  apply();
+</script>
+
+<style>
+  .cat-hero { background: linear-gradient(180deg, var(--band-subtle), transparent); border-bottom: 1px solid var(--border); }
+  .cat-search { display: flex; align-items: center; gap: .6rem; max-width: 40rem; padding: .3rem .4rem .3rem 1.1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); box-shadow: var(--glass-shadow); }
+  .cat-search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .cat-search span { color: var(--text-muted); font-size: 1.2rem; }
+  .cat-search input { flex: 1; min-width: 0; padding: .65rem 0; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
+  .cat-filters { display: flex; flex-direction: column; gap: 1.2rem; }
+  @media (min-width: 1024px) { .cat-filters { position: sticky; top: calc(var(--header-h) + 1rem); align-self: start; } }
+  .cat-filters fieldset { display: flex; flex-direction: column; gap: .45rem; }
+  .cat-filters legend { margin-bottom: .4rem; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .cat-filters label { display: flex; align-items: center; gap: .5rem; font-size: .9rem; cursor: pointer; }
+  .cat-filters label span { margin-left: auto; font-size: .75rem; color: var(--text-muted); }
+  .cat-filters input { accent-color: var(--accent); }
+  @media (max-width: 1023px) {
+    .cat-filters { flex-direction: row; flex-wrap: wrap; gap: 1rem 2rem; }
+  }
+</style>

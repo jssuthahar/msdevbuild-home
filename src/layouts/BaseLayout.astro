@@ -5,6 +5,8 @@ import SiteEngage from '@msdevbuild/config/components/SiteEngage.astro';
 import { BRAND, SOCIAL } from '@msdevbuild/config';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import AskNimbus from '../components/AskNimbus.astro';
+import AdsHead from '../components/AdsHead.astro';
 import { SITE } from '../config';
 
 interface Props {
@@ -13,8 +15,16 @@ interface Props {
   /** Personal pages (the profile) stay out of search. */
   noindex?: boolean;
   schema?: Record<string, unknown>[];
+  /** Share image (absolute URL or site path). Default: the 1200x630 brand card. */
+  image?: string;
+  ogType?: 'website' | 'profile' | 'article';
+  imageAlt?: string;
+  /** false = no ads on this page even if it is indexable (e.g. member profiles). */
+  ads?: boolean;
 }
-const { title, description = SITE.description, noindex = false, schema = [] } = Astro.props;
+const { title, description = SITE.description, noindex = false, schema = [], image = '/og-default.png', ogType = 'website', imageAlt, ads = true } = Astro.props;
+const ogImage = new URL(image, SITE.url).href;
+const bigImage = image === '/og-default.png' || image.endsWith('/og.png');
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const fullTitle = title === SITE.title ? `${SITE.title}: ${SITE.tagline}` : `${title} | ${SITE.title}`;
 
@@ -41,15 +51,28 @@ const graph = {
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#00528f" />
-    <meta property="og:type" content="website" />
+    <meta name="author" content={BRAND.author} />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={SITE.title} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={`${SITE.url}/icon-512.png`} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogImage} />
+    {bigImage && <meta property="og:image:width" content="1200" />}
+    {bigImage && <meta property="og:image:height" content="630" />}
+    <meta property="og:image:alt" content={imageAlt ?? (bigImage ? 'MSDEVBUILD: Learn. Think. Build.' : title)} />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content={bigImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:site" content="@jssuthahar" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="alternate" type="text/plain" title="LLM summary" href="/llms.txt" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <script type="application/ld+json" set:html={JSON.stringify(graph)} />
+    <!-- AdSense + Analytics: live host only; personal and noindex pages stay ad-free. -->
+    <AdsHead noAds={noindex || !ads} />
     <!-- Theme before first paint: no flash of the wrong theme. -->
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light'; } catch (e) {}
@@ -64,6 +87,7 @@ const graph = {
       <slot />
     </main>
     <Footer />
+    <AskNimbus />
 
     <!-- Optional sign-in, one account for every MSDEVBUILD site (shared @msdevbuild/config/account).
          Firebase loads only on "Sign in", or for someone signed in here or on another MSDEVBUILD site. -->

@@ -1,0 +1,2193 @@
+{
+ "source": "https://www.msdevbuild.com (Blogger, msdevbuild.blogspot.com)",
+ "captured": "2026-12-01",
+ "posts": [
+  {
+   "path": "/2026/07/copilot-isnt-autocomplete-anymore.html",
+   "title": "Copilot Isn't Autocomplete Anymore: Inside Agent Mode",
+   "published": "2026-07-23",
+   "labels": [
+    "AI",
+    "Github Copilot"
+   ]
+  },
+  {
+   "path": "/2026/02/why-llms-dont-have-memory-but-still.html",
+   "title": "Why LLMs Don’t Have Memory — But Still Feel Smart",
+   "published": "2026-02-19",
+   "labels": [
+    "AI"
+   ]
+  },
+  {
+   "path": "/2025/09/ai-evolution-genai-llms-agents-agentic-intelligent.html",
+   "title": "AI Evolution Explained: GenAI vs LLMs vs AI Agents vs Agentic AI vs Intelligent AI",
+   "published": "2025-09-16",
+   "labels": [
+    "AI",
+    "Azure AI",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2025/08/azure-ai-service-studio-ml-foundry.html",
+   "title": "Azure AI Service, Studio, ML & Foundry – Which One Do You Need?",
+   "published": "2025-08-10",
+   "labels": [
+    "Azure AI"
+   ]
+  },
+  {
+   "path": "/2025/04/how-to-get-azure-subscription-for.html",
+   "title": "How to Get an Free Azure Subscription for Learning",
+   "published": "2025-04-19",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2025/02/c-object-and-dynamic-types.html",
+   "title": "C# Object and Dynamic Types",
+   "published": "2025-02-20",
+   "labels": [
+    "C#",
+    "C# Tips"
+   ]
+  },
+  {
+   "path": "/2023/10/CPerformance-by-Using-AsSpan-and-Avoiding-Substring.html",
+   "title": " Improving C# Performance by Using AsSpan and Avoiding Substring",
+   "published": "2023-10-22",
+   "labels": [
+    "C# Tips"
+   ]
+  },
+  {
+   "path": "/2023/09/Free-Microsoft-Certifications.html",
+   "title": "Free Microsoft Certification : C#",
+   "published": "2023-09-03",
+   "labels": [
+    "C#",
+    "certification"
+   ]
+  },
+  {
+   "path": "/2023/08/visual-studio-2022-c-global-namespace.html",
+   "title": "Visual Studio 2022: C# Global Namespace ",
+   "published": "2023-08-26",
+   "labels": [
+    "C#"
+   ]
+  },
+  {
+   "path": "/2023/07/dateonly-and-timeonly-types-in-net-6.html",
+   "title": "DateOnly And TimeOnly Types In .NET 6 -.NET Core",
+   "published": "2023-07-22",
+   "labels": [
+    "C#"
+   ]
+  },
+  {
+   "path": "/2022/11/NET-MAUI-App Project-MAUIappicon-MAUIsplashscreen-and-MAUIimage-to-different-mobile-platform.html",
+   "title": " .NET MAUI App:  MAUI app icon,  MAUI splash screen, and MAUI image to different mobile platforms.",
+   "published": "2022-11-26",
+   "labels": [
+    "MAUI",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2022/11/NET-MAUI-Runs-on-multiple-platforms-in-one-project-Xamarin-ios.html",
+   "title": ".NET MAUI : Runs on multiple platforms in one project  (iOS, Android, and Windows)",
+   "published": "2022-11-18",
+   "labels": [
+    "MAUI",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2022/07/How-to-use-Net-MAUI-Secure-storage-in-your-Mobile-application-iOS-Android-Windows.html",
+   "title": "How to use .Net MAUI Secure storage in your Mobile application ( iOS, Android and Windows )",
+   "published": "2022-07-08",
+   "labels": [
+    "MAUI",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2022/06/net-maui-store-local-data-with.html",
+   "title": ".Net MAUI : Mobile local Storage Preferences using .NET MAUI",
+   "published": "2022-06-22",
+   "labels": [
+    "MAUI",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2020/08/how-to-learn-azure-without-paidsubscription.html",
+   "title": "How to learn Azure without paid subscription",
+   "published": "2022-06-21",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2022/05/MAUI-VerticalStackLayout-and-HorizontalStackLayout-Layout-using-VisualStudio-2022.html",
+   "title": ".NET MAUI : VerticalStackLayout and HorizontalStackLayout Layout using Visual Studio 2022",
+   "published": "2022-05-24",
+   "labels": [
+    "MAUI",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2022/04/Microsoft-Enterprise-Skills-Initiative-Free-Live-training-Free-Exam-Voucher-and-Free-Practice-exam-simulations-for-Corporate-Employee.html",
+   "title": "Microsoft Enterprise Skills Initiative: Free Live training, Free Exam Voucher, and Free Practice exam simulations for Corporate Employee",
+   "published": "2022-04-30",
+   "labels": [
+    "Azure",
+    "certification"
+   ]
+  },
+  {
+   "path": "/2022/03/Xamarin MAUI-Pair-to-Mac-M1-chip-from-Windows-machine-for-iOS-development-using-Visual-Studio-2022-Preview .html",
+   "title": "Xamarin MAUI: Pair to Mac M1 chip from Windows machine for iOS development using Visual Studio 2022 Preview ",
+   "published": "2022-03-27",
+   "labels": [
+    "MAUI",
+    "Xamarin",
+    "Xamarin.iOS"
+   ]
+  },
+  {
+   "path": "/2021/11/First-Xamarin-MAUI-Mobile-App-Ios-android-windwos-visual-studio-2022.html",
+   "title": "Xamarin MAUI: First iOS, Android and Windows Mobile App using Visual studio 2022",
+   "published": "2021-11-23",
+   "labels": [
+    "MAUI",
+    "Xamarin",
+    "Xamarin.Android",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2021/08/azure-portal-create-key-vault.html",
+   "title": " Microsoft Azure : Create a key vault",
+   "published": "2021-08-02",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2021/05/Configure-Azure-App-Service-Logging-using-Microsoft-Azure.html",
+   "title": "Microsoft Azure: Configure Azure App Service Logging",
+   "published": "2021-05-24",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2021/05/microsoft-azure-create-app-service-by.html",
+   "title": "Microsoft Azure:  Create an App Service by using Azure Portal",
+   "published": "2021-05-23",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2021/05/Microsoft-Azure-Avoid-unknown-or-accidental-deletion-of-Azure-resources .html",
+   "title": "Microsoft Azure: Avoid unknown or accidental deletion of Azure resources ",
+   "published": "2021-05-15",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2021/05/MicrosoftAzureCreatingStorageAccounts.html",
+   "title": "Microsoft Azure: Create a Storage Account",
+   "published": "2021-05-15",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2021/04/top-50-azure-blogs-msdevbuild.html",
+   "title": "MSDEVBUILD in Feedspot Top 100 Microsoft Azure Blogs",
+   "published": "2021-04-26",
+   "labels": [
+    "Awards",
+    "News"
+   ]
+  },
+  {
+   "path": "/2021/04/Step-by-Step-Guide-To-Building-NET-Multi-platform-App-using-Visual-Studio-2019.html",
+   "title": "Xamarin : Step-by-Step Guide To Building .NET Multi-platform App (MAUI) using Visual Studio 2019 Preview 16.10",
+   "published": "2021-04-15",
+   "labels": [
+    "MAUI",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2021/04/Microsoft-Azure-Setup-new-Active-Directory-B2C-tenant.html",
+   "title": "Microsoft Azure : Setup new Active Directory B2C tenant",
+   "published": "2021-04-11",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2021/03/azure-how-do-i-add-chat-bot-to-blogger.html",
+   "title": "Azure: How do I add a chat bot to Blogger ",
+   "published": "2021-03-28",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2021/03/Develop-Azure-Functions-using-Visual-Studio.html",
+   "title": "Azure: Develop Azure Functions using Visual Studio",
+   "published": "2021-03-23",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2021/03/MicrosoftExam-Free-Retake-Exam-Second-Shot-and-Practice-Test.html",
+   "title": "Microsoft Exam : Free Retake Exam (Second Shot) and Free Practice Test",
+   "published": "2021-03-21",
+   "labels": []
+  },
+  {
+   "path": "/2021/02/fixed-windows-10-wifi-connected-but-no-internet.html",
+   "title": "Latest Windows 10 Update Is Now Breaking WiFi and IE, Edge, UWP App, Mobile Emulator and office 365 No Internet – Microsoft Shared new update Version 1903 with Fix",
+   "published": "2021-02-15",
+   "labels": [
+    "Azure",
+    "Issue",
+    "Windows"
+   ]
+  },
+  {
+   "path": "/2021/02/azure-app-service-publish-aspnet-core.html",
+   "title": "Azure App Service:  Publish Asp.net Core Web App",
+   "published": "2021-02-08",
+   "labels": [
+    "Azure",
+    "Web"
+   ]
+  },
+  {
+   "path": "/2020/12/power-virtual-agents-customize-bot.html",
+   "title": "Power Virtual Agents: customize the bot conversation messages",
+   "published": "2020-12-25",
+   "labels": [
+    "Bot",
+    "Power Virtual Agent"
+   ]
+  },
+  {
+   "path": "/2020/12/ Microsoft-certification-Free-renewal-at-no-Cost-and-no-new-exam.html",
+   "title": " Microsoft certification: Free renewal at no Cost and no new exam",
+   "published": "2020-12-23",
+   "labels": [
+    "Azur",
+    "certification"
+   ]
+  },
+  {
+   "path": "/2020/12/automatic-otp-verification-in-ios.html",
+   "title": "Automatic OTP verification in iOS using Xamarin Forms ",
+   "published": "2020-12-23",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms",
+    "Xamarin.iOS"
+   ]
+  },
+  {
+   "path": "/2020/12/Azure-Active-Directory-with-Custom-domain.html",
+   "title": "Azure Active Directory(AD) with Custom domain",
+   "published": "2020-12-20",
+   "labels": [
+    "Azure",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/06/Understanding-about-Azure-Region-Geographies-Availability-Zones-and-Region-Pairs.html",
+   "title": "Understanding about Azure Region, Geographies, Availability Zones and Region Pairs",
+   "published": "2020-06-09",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2020/04/building-faq-bot-using-power-virtual-Agents.html",
+   "title": "Building a FAQ bot using Power Virtual Agents",
+   "published": "2020-04-19",
+   "labels": [
+    "Bot",
+    "MicrosoftAI",
+    "Power Virtual Agent"
+   ]
+  },
+  {
+   "path": "/2020/04/suthahar-become-microsoft-certified-trainers-MCT.html",
+   "title": "Suthahar Become a Microsoft Certified Trainer 2020",
+   "published": "2020-04-15",
+   "labels": [
+    "Awards"
+   ]
+  },
+  {
+   "path": "/2020/04/customize-bot-conversation-message-with-Power-virtual-agent.html",
+   "title": "Customize the Bot conversation message with power virtual agent",
+   "published": "2020-04-13",
+   "labels": [
+    "Bot",
+    "MicrosoftAI",
+    "Power Virtual Agent"
+   ]
+  },
+  {
+   "path": "/2020/04/build-microsoft-Bot-Application-with-Power-Virtual-Agents.html",
+   "title": "Power Virtual Agents: Build a Microsoft Bot Application",
+   "published": "2020-04-12",
+   "labels": [
+    "Bot",
+    "MicrosoftAI",
+    "Power Virtual Agent"
+   ]
+  },
+  {
+   "path": "/2020/01/building-bot-application-with-azure-ad.html",
+   "title": "Building Bot Application with Azure AD Login Authentication using AuthBot",
+   "published": "2020-04-08",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2018/12/intelligent-image-object-detection-bot.html",
+   "title": "Cognitive Computer Vision API: Intelligent Image Object Detection Bot",
+   "published": "2020-04-01",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2020/02/microsoft-ai-facebook-messenger-microsoft-bots.html",
+   "title": "Microsoft AI: Facebook Messenger Bots for Business",
+   "published": "2020-02-26",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2020/02/microsoft-ai-xamarin-emotion-recognition-Cognitive-Services.html",
+   "title": "Microsoft AI: Mobile Emotion Recognition Application",
+   "published": "2020-02-25",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2020/02/Microsoft-AI-Sentiment-Analysis-Customer-Feedback-xamarin.html",
+   "title": "Microsoft AI: Sentiment Analysis for Customer Feedback",
+   "published": "2020-02-20",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2020/02/Satya-Nadella-Future-Decoded-2020.html",
+   "title": "Register to listen to Microsoft CEO Satya Nadella at Future Decoded 2020",
+   "published": "2020-02-19",
+   "labels": [
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/02/bot-framework-composer-prompt-for-user-input-user.html",
+   "title": "Bot Framework Composer: Prompt for user input",
+   "published": "2020-02-19",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/03/conversational-ai-bot-deploy-to-line.html",
+   "title": "Microsoft Azure Bot: Deploy to Line App",
+   "published": "2020-02-18",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/02/Bot-Framework-Composer-send-welcome-message.html",
+   "title": "Bot Framework Composer: Send welcome message to users ",
+   "published": "2020-02-16",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/02/offline-ignite-learning-paths.html",
+   "title": "Offline Ignite Learning Paths - Developers Guide to Microsoft AI, Machine Learning, DevOps to Data Science",
+   "published": "2020-02-14",
+   "labels": [
+    "Azure",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/02/setup-and-build-bot-with-bot-framework.html",
+   "title": "Bot Framework Composer: Setup and Build a bot",
+   "published": "2020-02-09",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/02/azure-secrets-content-mask-for.html",
+   "title": "Azure secrets content mask for presentations and screen recordings",
+   "published": "2020-02-02",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2020/02/microsoft-azure-cloud-and-ai-symbol.html",
+   "title": "Microsoft Azure Cloud and AI Symbol / Icon Set Available",
+   "published": "2020-02-01",
+   "labels": [
+    "Azure",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/01/building-chat-bots-with-bing-search.html",
+   "title": "Building Chat Bots with Bing search results using Bot Framework ",
+   "published": "2020-02-01",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-adaptive-card-design.html",
+   "title": "Getting Started Adaptive Card Design Using Microsoft Bot Framework",
+   "published": "2020-02-01",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/01/deploy-xamarinios-app-to-ios-device.html",
+   "title": "Deploy Xamarin.iOS App to iOS Device without an Apple Developer Account",
+   "published": "2020-02-01",
+   "labels": [
+    "Xamarin",
+    "Xamarin.iOS"
+   ]
+  },
+  {
+   "path": "/2020/01/xamarinforms-platform-specific-code-in.html",
+   "title": "Xamarin.Forms: Platform specific code in SAP and PCL ",
+   "published": "2020-01-31",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2020/01/prevent-memory-leak-and-profiling-in.html",
+   "title": "Prevent memory leak and Profiling in Xamarin applications",
+   "published": "2020-01-29",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/01/build-faq-chatbot-using-azure-bot.html",
+   "title": "Build FAQ Chatbot using Azure Bot Service",
+   "published": "2020-01-28",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2019/01/intelligent-image-object-detection-bot.html",
+   "title": "Intelligent Image Object Detection Bot using Cognitive Computer Vision API",
+   "published": "2020-01-27",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2019/01/how-to-develop-bot-application-using.html",
+   "title": "How to Develop Bot Application Using Visual Studio Mac",
+   "published": "2020-01-26",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2019/03/xamarin-faq-bot-available-in-line-app.html",
+   "title": "Xamarin FAQ Bot Available in Line App",
+   "published": "2020-01-26",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2020/01/azure-and-data-ai-certifications.html",
+   "title": "Azure and Data & AI Certifications changes Coming Soon",
+   "published": "2020-01-25",
+   "labels": [
+    "Azure",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/01/testing-site.html",
+   "title": "Quick Look Cognitive Service Content Moderator Web Application ",
+   "published": "2020-01-22",
+   "labels": [
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/09/just-spend-15-min-to-complete-xamarin.html",
+   "title": "Just spend 15 min to complete Xamarin and Azure Functions Challenge",
+   "published": "2019-09-28",
+   "labels": [
+    "Azure",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2019/09/building-cross-platform-mvvm-pattern.html",
+   "title": "Building a Cross Platform MVVM Pattern with ReactiveUI and Xamarin.Forms",
+   "published": "2019-09-27",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2019/09/getting-started-with-ios-storyboards-in.html",
+   "title": "Getting Started with iOS Storyboards in Xamarin.IOS",
+   "published": "2019-09-22",
+   "labels": [
+    "Xamarin",
+    "Xamarin.iOS"
+   ]
+  },
+  {
+   "path": "/2019/08/faster-startup-times-with-startup.html",
+   "title": "Faster Startup Times With Startup Tracing On Android",
+   "published": "2019-08-22",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2019/07/how-to-build-64-bit-xamarin-android.html",
+   "title": "How to build  64-bit Xamarin Android Application ",
+   "published": "2019-07-13",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2019/07/xamarin-forms-how-to-read-sms-and.html",
+   "title": " Xamarin Forms: How to Read SMS and verify OTP automatically in android without using SMS read permission",
+   "published": "2019-07-02",
+   "labels": [
+    "Xamarin.Android",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/06/building-azure-ad-bot-application.html",
+   "title": "Building Azure AD Bot Application ",
+   "published": "2019-06-14",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/06/microsoft-bot-framework-receipt-card.html",
+   "title": "Microsoft Bot Framework: Receipt Card Design ",
+   "published": "2019-06-14",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/06/microsoft-bot-framework-adaptive-card.html",
+   "title": "Microsoft Bot Framework: Adaptive Card Design ",
+   "published": "2019-06-14",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/06/hero-card-design-using-microsoft-bot.html",
+   "title": "Hero Card Design Using Microsoft Bot Framework SDK 3",
+   "published": "2019-06-13",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/06/ssl-certificate-and-public-key-pinning.html",
+   "title": "SSL Certificate And Public Key Pinning With Xamarin Forms",
+   "published": "2019-06-12",
+   "labels": [
+    "SSL",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/06/getting-started-with-thumbnail-card.html",
+   "title": "Getting Started with Thumbnail Card Design Using Microsoft Bot Framework SDK3",
+   "published": "2019-06-10",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/05/sending-bot-reply-message-with.html",
+   "title": "Sending Bot Reply message with attachment using Bot Framework SDK3",
+   "published": "2019-05-18",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/05/getting-started-conversational-forms.html",
+   "title": "Getting Started Conversational Forms with FormFlow using Microsoft Bot framework SDK3",
+   "published": "2019-05-18",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/05/getting-started-with-prompt-dialog.html",
+   "title": "Getting Started with Prompt Dialog using Microsoft Bot framework SDK 3",
+   "published": "2019-05-17",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/05/getting-started-with-dialog-using.html",
+   "title": "Getting Started With Dialog Using Microsoft Bot Framework SDK 3",
+   "published": "2019-05-17",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/05/getting-started-with-microsoft-azure.html",
+   "title": "Getting Started with Microsoft Azure Cognitive Services APIs account",
+   "published": "2019-05-16",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/05/xamarin-forms-chatbot-using-microsoft.html",
+   "title": "Xamarin Forms ChatBot using the Microsoft Bot Framework",
+   "published": "2019-05-16",
+   "labels": [
+    "Bot",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/05/deploying-bot-application-to-azure.html",
+   "title": "Deploying Bot Application to Azure Using Visual Studio 2019",
+   "published": "2019-05-15",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2019/05/getting-started-natural-language.html",
+   "title": "Getting Started Natural Language Understanding with LUIS",
+   "published": "2019-05-14",
+   "labels": [
+    "Azure",
+    "Bot",
+    "LUIS",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/04/artificial-intelligence-ai-into-xamarin.html",
+   "title": "Artificial Intelligence (AI) into Xamarin Mobile Apps",
+   "published": "2019-04-21",
+   "labels": [
+    "Azure",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/04/xamarin-new-features-in-visual-studio.html",
+   "title": "Xamarin New Features in Visual Studio 2019 ",
+   "published": "2019-04-09",
+   "labels": [
+    "Visual Studio",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2019/03/building-xamarin-mobile-application.html",
+   "title": "Building Xamarin Mobile Application with Analyzing Customer Feedback using Sentiment Analysis API",
+   "published": "2019-03-27",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/03/bot-builder-sdk-template-available-for.html",
+   "title": "Bot Builder SDK Template available for Visual studio 2019",
+   "published": "2019-03-27",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Visual Studio",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/03/getting-started-with-microsoft-bot.html",
+   "title": "Getting Started with Microsoft Bot Using Visual Studio 2019",
+   "published": "2019-03-27",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Visual Studio",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/01/building-bot-application-with-azure-ad.html",
+   "title": "Building Bot Application with Azure AD Login Authentication using AuthBot",
+   "published": "2019-01-08",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Visual Studio",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2019/01/getting-started-with-microsoft-academic.html",
+   "title": "Getting Started with Microsoft Academic Knowledge Using Cognitive Services",
+   "published": "2019-01-08",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2019/01/building-chat-bots-with-bing-search.html",
+   "title": "Building Chat Bots with Bing search results using Bot Framework",
+   "published": "2019-01-08",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2019/01/build-facebook-page-bot-using-azure-bot.html",
+   "title": "Build a Facebook Page Bot using Azure Bot Service ",
+   "published": "2019-01-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2018/07/webinar-developing-intelligent-bots.html",
+   "title": "Webinar : Developing Intelligent Bots From The Beginning &amp; Bot in a Xamarin Mobile Application",
+   "published": "2018-07-10",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2018/03/building-video-indexer-xamarin-mobile_29.html",
+   "title": "Building video Indexer xamarin Mobile Application Using Cognitive Service ",
+   "published": "2018-03-30",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2018/03/building-video-indexer-xamarin-mobile.html",
+   "title": "Building video Indexer Xamarin Mobile Application Using Cognitive Service ",
+   "published": "2018-03-30",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2018/03/getting-started-with-video-indexer.html",
+   "title": "Getting started with the Video Indexer using Microsoft Cognitive Services",
+   "published": "2018-03-30",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2018/03/building-xamarin-mobile-application_73.html",
+   "title": "Building Xamarin Mobile Application with Bing AutoSuggest using Cognitive Services",
+   "published": "2018-03-30",
+   "labels": [
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2018/03/building-xamarin-mobile-application.html",
+   "title": "Building Xamarin Mobile Application with Bing AutoSuggest using Cognitive Services",
+   "published": "2018-03-30",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2018/03/building-xamarin-mobile-application_68.html",
+   "title": "Building Xamarin Mobile Application with Bing News Search using Cognitive Services",
+   "published": "2018-03-30",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2018/03/building-xamarin-mobile-application_29.html",
+   "title": "Building Xamarin Mobile Application with Bing News Search using Cognitive Services",
+   "published": "2018-03-30",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2018/03/building-xamarin-mobile-application_93.html",
+   "title": "Building Xamarin Mobile Application with Bing Web Search using Cognitive Services",
+   "published": "2018-03-17",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2018/03/building-xamarin-mobile-application_17.html",
+   "title": "Building Xamarin Mobile Application with Bing Web Search using Cognitive Services",
+   "published": "2018-03-17",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/11/building-bot-application-with-azure-ad_10.html",
+   "title": "Building Bot Application with Azure AD Login Authentication using AuthBot",
+   "published": "2017-11-11",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/11/getting-started-with-receipt-card_10.html",
+   "title": "Microsoft Bot Framework : Receipt Card Design ",
+   "published": "2017-11-11",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-with-thumbnail-card_11.html",
+   "title": "Getting Started with Thumbnail Card Design Using Microsoft Bot Framework",
+   "published": "2017-10-11",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-with-hero-card-design_11.html",
+   "title": "Getting Started with Hero Card Design Using Microsoft Bot Framework",
+   "published": "2017-10-11",
+   "labels": [
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/sending-bot-reply-message-with_8.html",
+   "title": "Sending Bot Reply message with attachment using Bot Framework",
+   "published": "2017-10-08",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-with-customize-formflow.html",
+   "title": "Getting Started with Customize a FormFlow using Microsoft Bot framework",
+   "published": "2017-10-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-with-prompt-dialog.html",
+   "title": "Getting Started with Prompt Dialog using Microsoft Bot framework",
+   "published": "2017-10-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-with-dialog-using.html",
+   "title": "Getting Started with Dialog using Microsoft Bot framework",
+   "published": "2017-10-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-with-microsoft-azure.html",
+   "title": "Getting Started with Microsoft Azure Cognitive Services APIs account",
+   "published": "2017-10-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-chatbot-using-azure-bot.html",
+   "title": "Getting Started Chatbot using Azure Bot Service",
+   "published": "2017-10-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-deploy-bot-to-azure.html",
+   "title": "Getting Started Deploy a bot to Azure using Visual studio 2017",
+   "published": "2017-10-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-with-building-bots.html",
+   "title": "Getting Started with Building Bots using Visual Studio 2017",
+   "published": "2017-10-05",
+   "labels": [
+    "Azure",
+    "Bot",
+    "Cognitive Services",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2017/10/getting-started-conversational-forms_4.html",
+   "title": "Getting Started Conversational Forms with FormFlow using Microsoft Bot framework",
+   "published": "2017-10-05",
+   "labels": []
+  },
+  {
+   "path": "/2017/08/building-serverless-mobile-app-with.html",
+   "title": "Building Serverless Mobile App with Azure Functions using Xamarin Forms",
+   "published": "2017-08-20",
+   "labels": [
+    "Azure",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/08/getting-started-with-microsoft-azure.html",
+   "title": "Getting Started with Microsoft Azure Functions using Visual Studio 2017",
+   "published": "2017-08-20",
+   "labels": [
+    "Azure",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2017/08/how-to-create-and-test-azure-functions.html",
+   "title": "How to create and test Azure Functions using Azure Portal",
+   "published": "2017-08-15",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2017/08/getting-started-azure-functions-using.html",
+   "title": "Getting Started Azure Functions using Azure Free Trial Account",
+   "published": "2017-08-15",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2017/07/getting-started-with-custom-project.html",
+   "title": "Getting Started with the Custom Project Template using Visual Studio 2017",
+   "published": "2017-07-29",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2017/06/building-mobile-apps-using-xamarinforms.html",
+   "title": "Building Mobile Apps Using Xamarin.Forms with .NET Standard",
+   "published": "2017-06-30",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/06/getting-started-with-microsoft-azure.html",
+   "title": "Getting Started with Microsoft Azure Cognitive Services APIs account",
+   "published": "2017-06-26",
+   "labels": [
+    "Azure",
+    "Cognitive Services",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/06/getting-started-with-microsoft-graph.html",
+   "title": " Getting started with Microsoft Graph API in a Xamarin Forms Application ",
+   "published": "2017-06-24",
+   "labels": [
+    "Azure",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/06/xamarin-forms-chatbot-application-using.html",
+   "title": "Xamarin Forms ChatBot Application using the Microsoft Bot Framework",
+   "published": "2017-06-12",
+   "labels": []
+  },
+  {
+   "path": "/2017/06/getting-started-chatbot-using-azure-bot.html",
+   "title": "Getting Started Chatbot using Azure Bot Service",
+   "published": "2017-06-12",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/06/getting-started-deploy-bot-to-azure.html",
+   "title": "Getting Started Deploy a bot to Azure using Visual studio 2017",
+   "published": "2017-06-10",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2017/06/getting-started-with-building-bots.html",
+   "title": "Getting Started with Building Bots using Visual Studio 2017",
+   "published": "2017-06-10",
+   "labels": [
+    "Azure",
+    "Bot",
+    "MicrosoftAI",
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2017/05/microsoft-announces-xamarin-live-player.html",
+   "title": "Microsoft Announces Xamarin Live Player on Visual Studio",
+   "published": "2017-05-14",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2017/05/getting-started-with-xamarin.html",
+   "title": "Getting Started with Xamarin Application using Visual Studio for Mac",
+   "published": "2017-05-14",
+   "labels": [
+    "Visual Studio",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/04/value-converter-in-xamarinforms.html",
+   "title": "Value Converter in Xamarin.Forms",
+   "published": "2017-04-23",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/04/binding-control-to-control-in-xamarin.html",
+   "title": "Binding Control to Control in Xamarin Forms",
+   "published": "2017-04-17",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/03/microsoft-launches-visual-studio-2017.html",
+   "title": "Microsoft Launches Visual Studio 2017 with Xamarin ",
+   "published": "2017-03-13",
+   "labels": [
+    "Visual Studio",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2017/03/getting-started-with-google-and-bing.html",
+   "title": "Getting Started with Google and Bing Maps using Xamarin.Forms",
+   "published": "2017-03-03",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/02/generate-google-api-key-for-xamarin.html",
+   "title": "Generate Google API Key for Xamarin Android Application ",
+   "published": "2017-02-28",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2017/02/generate-bing-map-authentication-key.html",
+   "title": "Generate Bing map authentication Key for Windows based application",
+   "published": "2017-02-28",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2017/02/azure-active-directory-login-using.html",
+   "title": "Azure Active Directory Login using Xamarin.Forms",
+   "published": "2017-02-07",
+   "labels": [
+    "Azure",
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/02/getting-start-first-android-wearable.html",
+   "title": "Getting Start First Android Wearable App using Xamarin ",
+   "published": "2017-02-07",
+   "labels": [
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2017/02/create-azure-active-directory-login.html",
+   "title": "Create Azure Active Directory Login",
+   "published": "2017-02-07",
+   "labels": [
+    "Azure"
+   ]
+  },
+  {
+   "path": "/2017/01/error-could-not-install-package.html",
+   "title": "Error:  Could not Install Package Microsoft.IdentityModel.Client.ActiveDirectory in Xamarin.Forms ",
+   "published": "2017-01-11",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2017/01/create-azure-mobile-apps-service.html",
+   "title": "Create Azure Mobile Apps Service ",
+   "published": "2017-01-04",
+   "labels": [
+    "Azure",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2016/12/visual-studio-shortcuts-for-different.html",
+   "title": "Visual Studio Shortcuts for Different platform",
+   "published": "2016-12-18",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2016/12/upgrade-nuget-xamarinandroidsupportdesi.html",
+   "title": "Upgrade nuget Xamarin.Android.Support.Design from 23.0.1.3 to 23.1.1",
+   "published": "2016-12-09",
+   "labels": [
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2016/11/build-and-debug-xamarinios-application.html",
+   "title": "Build and Debug Xamarin.iOS Application on Windows Machine",
+   "published": "2016-11-24",
+   "labels": [
+    "Xamarin",
+    "Xamarin.iOS"
+   ]
+  },
+  {
+   "path": "/2016/11/msdn-subscription-is-now-visual-studio.html",
+   "title": "MSDN Subscription is Now Visual Studio Subscription",
+   "published": "2016-11-13",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2016/11/store-data-and-access-from-any-pages-in.html",
+   "title": "Store Data and Access from any Pages in xamarin.Form",
+   "published": "2016-11-06",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2016/10/android-emulator-keyboard-not.html",
+   "title": "Android Emulator Keyboard not displaying and not able to Type using hard keyboard",
+   "published": "2016-10-11",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2016/10/xamarin-forms-android-app-crashes.html",
+   "title": "Xamarin Forms Android App Crashes Running Debug with VS Android Emulator",
+   "published": "2016-10-11",
+   "labels": [
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2016/10/input-validation-in-xamarin-forms.html",
+   "title": "Input Validation in Xamarin Forms Behaviors",
+   "published": "2016-10-04",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2016/09/enable-debugging-on-asus-zenfone-device.html",
+   "title": "Enable Debugging on the asus Zenfone  Device / Visual studio USB Debugging in asus Zenfone",
+   "published": "2016-09-21",
+   "labels": [
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2016/09/oauth-login-authenticating-with.html",
+   "title": "OAuth Login Authenticating with Identity Provider in Xamarin.Forms ",
+   "published": "2016-09-06",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2016/08/difference-between-singleton-and-static.html",
+   "title": "Difference between Singleton and Static Class",
+   "published": "2016-08-26",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2016/08/register-identity-provider-for-new.html",
+   "title": "Register Identity Provider for new OAuth Application",
+   "published": "2016-08-21",
+   "labels": []
+  },
+  {
+   "path": "/2016/08/q-xamarinform-dont-want-to-target-one.html",
+   "title": "Q A - Xamarin.Form: Don’t want to target one or more platform at a same time?",
+   "published": "2016-08-03",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2016/07/getting-started-xamarinforms.html",
+   "title": "Getting Started – Xamarin.Forms",
+   "published": "2016-07-30",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2016/07/displaying-list-data-in-xamarinandroid.html",
+   "title": "Displaying List Data in Xamarin.Android and Visual Studio",
+   "published": "2016-07-19",
+   "labels": [
+    "Visual Studio",
+    "Xamarin",
+    "Xamarin.Android"
+   ]
+  },
+  {
+   "path": "/2016/07/vs-2015-can-launch-vs-emulator-but-can.html",
+   "title": "VS 2015 can launch the VS emulator but can&#39;t deploy the app.  ",
+   "published": "2016-07-13",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2016/06/msdn-subscriptions-with-free-xamarin.html",
+   "title": "MSDN Subscriptions with Free Xamarin Licensing",
+   "published": "2016-07-01",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2016/03/local-storage-sqlite-using-windows-10.html",
+   "title": "Local Storage (SQLite) Using Windows 10 UWP Apps",
+   "published": "2016-03-06",
+   "labels": [
+    "UWP",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2016/03/how-to-build-hololens-apps.html",
+   "title": "   How to Build HoloLens Apps",
+   "published": "2016-03-06",
+   "labels": [
+    "MicrosoftAI"
+   ]
+  },
+  {
+   "path": "/2020/01/msdn-subscriptions-with-free-xamarin.html",
+   "title": "MSDN Subscriptions with Free Xamarin Licensing",
+   "published": "2016-01-28",
+   "labels": [
+    "Visual Studio",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2015/07/day2-vs-item-template.html",
+   "title": "Day2   VS Item Template",
+   "published": "2015-07-03",
+   "labels": []
+  },
+  {
+   "path": "/2015/07/create-project-templates-part1.html",
+   "title": "Create Project Templates  PART1",
+   "published": "2015-07-03",
+   "labels": []
+  },
+  {
+   "path": "/2015/05/sqlite-mvvmcross-plugin-loading-issue.html",
+   "title": "sqlite MvvmCross Plugin Loading Issue  and   Unable to load DLL ;sqlite3",
+   "published": "2015-05-13",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2015/01/c-60-new-feature.html",
+   "title": "C# 6.0 New Feature",
+   "published": "2015-01-23",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2014/09/how-to-load-uiimage-from-web-url.html",
+   "title": "How to load UIImage from web URL ?",
+   "published": "2014-10-01",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2014/09/how-to-access-isolated-storage-local.html",
+   "title": "How to access isolated storage / local database in windows phone or emulator?",
+   "published": "2014-09-12",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Forms"
+   ]
+  },
+  {
+   "path": "/2014/09/how-to-run-and-deploy-app-for-windows.html",
+   "title": "How to run and deploy an app for Windows Phone ?  or How to deploy Xap file into Device ?",
+   "published": "2014-09-12",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2014/09/how-to-check-compiled-exe-or-dll.html",
+   "title": "How to Check compiled .exe or .dll assemblies to scan platform Specific code ?",
+   "published": "2014-09-04",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2014/08/xamarin-top-interview-question-part-11.html",
+   "title": "XAMARIN TOP INTERVIEW QUESTION  Part 1.1",
+   "published": "2014-08-24",
+   "labels": []
+  },
+  {
+   "path": "/2014/08/xamarin-top-interview-question.html",
+   "title": "XAMARIN  TOP INTERVIEW QUESTION ",
+   "published": "2014-08-08",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2014/08/xamarin-top-interview-question-part-1.html",
+   "title": "Xamarin  Top Interview Question -Part 1",
+   "published": "2014-08-06",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Android",
+    "Xamarin.Forms",
+    "Xamarin.iOS"
+   ]
+  },
+  {
+   "path": "/2014/08/xamarin-top-interview-question-part-1_5.html",
+   "title": "Xamarin  Top Interview Question -Part 1",
+   "published": "2014-08-06",
+   "labels": [
+    "Xamarin",
+    "Xamarin.Android",
+    "Xamarin.Forms",
+    "Xamarin.iOS"
+   ]
+  },
+  {
+   "path": "/2014/08/xamarin-top-interview-question-part-1_10.html",
+   "title": "Xamarin  Top Interview Question -Part 1",
+   "published": "2014-08-06",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2013/09/videochoosertask-mediachoosertask-in-wp8.html",
+   "title": "VideoChooserTask :: MediaChooserTask in WP8",
+   "published": "2013-09-28",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2013/09/sqlite-limitation.html",
+   "title": "SQLite Limitation",
+   "published": "2013-09-15",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2013/09/sqlite-how-to-create-database.html",
+   "title": "SQLite :: How to create Database?",
+   "published": "2013-09-15",
+   "labels": [
+    "Azure",
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2013/09/sql-dot-commands-in-sqlite.html",
+   "title": "Sql dot commands in SQLite",
+   "published": "2013-09-14",
+   "labels": [
+    "Azure",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2013/09/sqlite-installation.html",
+   "title": "SQLite Installation",
+   "published": "2013-09-14",
+   "labels": [
+    "Azure",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2013/09/sql-server-sqlite.html",
+   "title": "SQL Server ::  SQLite ",
+   "published": "2013-09-11",
+   "labels": [
+    "Azure",
+    "SQL",
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2013/08/less-extends-css-with-dynamic-behavior.html",
+   "title": "LESS extends CSS with dynamic behavior such as variables, mixins, operations and functions.",
+   "published": "2013-08-01",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2013/04/disable-right-click-in-ie.html",
+   "title": "Disable Right Click in IE",
+   "published": "2013-04-28",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2013/03/vs-deployment-tool.html",
+   "title": "VS Deployment Tool",
+   "published": "2013-03-08",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2013/03/free-free-free-microsoft-professional.html",
+   "title": "Free !! Free!! Free !! Microsoft professional-level developer and designer tools at no cost",
+   "published": "2013-03-03",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2012/10/what-is-use-of-coalesce-keyword.html",
+   "title": "WHAT IS USE OF COALESCE KEYWORD",
+   "published": "2012-10-20",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2012/08/design-cross-browser-using-modernizr.html",
+   "title": "Design Cross-browser using Modernizr - Modernizr is a JavaScript library that detects HTML5 and CSS3 features in the user’s browser. http://modernizr.com/",
+   "published": "2012-08-30",
+   "labels": []
+  },
+  {
+   "path": "/2012/08/sending-email-using-gmail.html",
+   "title": "Sending Email using gmail",
+   "published": "2012-08-26",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2012/08/sql-server-trigger-for-beginner.html",
+   "title": "Sql Server Trigger for Beginner",
+   "published": "2012-08-26",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2012/08/cubecomputecompute-by-and-rollup.html",
+   "title": "CUBE,COMPUTE,COMPUTE BY and ROLLUP OPERATOR IN SQL SERVER",
+   "published": "2012-08-18",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2012/07/isolatedstoragesettings-in-windows-phone.html",
+   "title": "IsolatedStorageSettings in Windows Phone",
+   "published": "2012-07-24",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2012/07/windows-mobile-isolated-storage.html",
+   "title": "Windows Mobile Isolated Storage Beginners",
+   "published": "2012-07-21",
+   "labels": [
+    "Xamarin"
+   ]
+  },
+  {
+   "path": "/2012/02/cannot-connect-to-wmi-provider-you-do.html",
+   "title": "Cannot connect to WMI provider. You do not have permission or the server is unreachable",
+   "published": "2012-02-29",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2012/02/override-inline-styles-with-css.html",
+   "title": "Override Inline Styles with CSS [ !important ]",
+   "published": "2012-02-08",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2012/02/how-to-change-team-foundation-server.html",
+   "title": "How to change  Team Foundation Server Credentials?",
+   "published": "2012-02-08",
+   "labels": [
+    "Visual Studio"
+   ]
+  },
+  {
+   "path": "/2011/09/aspnet-tips-sending-email-using-aspnet.html",
+   "title": "ASP.NET TIPS: SENDING EMAIL USING ASP.NET (GMAIL OR YOUR SERVER)",
+   "published": "2011-09-18",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/09/add-remove-primary-key-to-existing-table.html",
+   "title": "Add / REMOVE Primary Key to existing table",
+   "published": "2011-09-18",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/09/reset-controls-value-using-aspnet.html",
+   "title": "Reset Controls Value using Asp.net / Javascript / J query",
+   "published": "2011-09-13",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/09/coalesce-method-in-sql-server.html",
+   "title": "“ COALESCE “  Method in Sql Server",
+   "published": "2011-09-09",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/08/delegate-lambda-expression.html",
+   "title": "Delegate-Lambda Expression (=&gt;):",
+   "published": "2011-08-31",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/08/runtime-assign-method-using-delegate.html",
+   "title": "Runtime Assign Method using Delegate",
+   "published": "2011-08-25",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/08/beginner-delegate-program.html",
+   "title": "Beginner Delegate program",
+   "published": "2011-08-25",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/08/c-dotnet-delegate.html",
+   "title": "C# Dotnet Delegate",
+   "published": "2011-08-25",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/08/wcf-programming-model.html",
+   "title": "WCF Programming Model",
+   "published": "2011-08-24",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/08/what-is-wcf.html",
+   "title": "What is WCF ?",
+   "published": "2011-08-23",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/06/abstract-class-in-cnet.html",
+   "title": "Abstract Class in c#.net",
+   "published": "2011-06-24",
+   "labels": []
+  },
+  {
+   "path": "/2011/06/reserve-word-in-cnet.html",
+   "title": "Reserve word in C#.net",
+   "published": "2011-06-24",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/06/how-many-webconfig-files-for-sngle.html",
+   "title": "How many web.config files for sngle application?",
+   "published": "2011-06-20",
+   "labels": []
+  },
+  {
+   "path": "/2011/06/configuration-file-dotnet.html",
+   "title": "Configuration File Dotnet",
+   "published": "2011-06-20",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/06/collection-2d-array.html",
+   "title": "Collection -2D Array",
+   "published": "2011-06-13",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/06/collection-array.html",
+   "title": "Collection - Array",
+   "published": "2011-06-08",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/05/view-in-sql-server.html",
+   "title": "View in Sql Server",
+   "published": "2011-05-15",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/05/trigger-interview-questions.html",
+   "title": "Trigger Interview Questions",
+   "published": "2011-05-15",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/05/trigger-in-sql-server.html",
+   "title": "Trigger In Sql Server",
+   "published": "2011-05-15",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/05/how-to-use-c-string-format.html",
+   "title": "How to use C# string Format",
+   "published": "2011-05-03",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/04/avoid-temp-table-use-table-data-type.html",
+   "title": "Avoid Temp Table use Table Data Type",
+   "published": "2011-04-28",
+   "labels": [
+    "Azure",
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/04/list-of-table-name-in-sql-server.html",
+   "title": "List Of Table Name In Sql Server",
+   "published": "2011-04-28",
+   "labels": [
+    "Azure",
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/04/debug-program-avoid-attach-process-cnet.html",
+   "title": "Debug Program avoid Attach Process-c#.net Tips",
+   "published": "2011-04-20",
+   "labels": []
+  },
+  {
+   "path": "/2011/02/types-of-jit-compilers.html",
+   "title": "Types of JIT Compilers",
+   "published": "2011-02-23",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/02/dot-net-module.html",
+   "title": "Dot Net Module",
+   "published": "2011-02-23",
+   "labels": []
+  },
+  {
+   "path": "/2011/02/resource-file-in-net.html",
+   "title": "Resource file in .Net",
+   "published": "2011-02-03",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-read-web-page-html-code-with.html",
+   "title": "How To Read Web Page HTML Code With ASP.NET?",
+   "published": "2011-01-31",
+   "labels": [
+    "Web"
+   ]
+  },
+  {
+   "path": "/2011/01/sql-queries-faq.html",
+   "title": "SQL Queries FAQ",
+   "published": "2011-01-21",
+   "labels": [
+    "Azure",
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-get-first-day-of-week.html",
+   "title": "How to get first day of week",
+   "published": "2011-01-21",
+   "labels": [
+    "Azure",
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-check-primary-key-exists-or-not.html",
+   "title": "How to check a primary key exists or not in table",
+   "published": "2011-01-21",
+   "labels": [
+    "Azure",
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-get-number-of-row-in-each-table.html",
+   "title": "How to get number of row in each table in database",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-get-number-of-days-in-month.html",
+   "title": "How to get number of days in a month",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-select-all-duplicate-records.html",
+   "title": "How to select all duplicate records from a table",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-enable-clr-integration-in-sql.html",
+   "title": "How to Enable CLR integration in SQL Server",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-disable-clr-integration-in-sql.html",
+   "title": "How to disable CLR integration in SQL Server",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-get-number-of-records-in-table.html",
+   "title": "How to get number of records in a table",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/what-is-join-and-list-different-types.html",
+   "title": "What is a join and List different types of joins",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/difference-between-triggers-and.html",
+   "title": "Difference between Triggers and Storedprocedures",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/how-to-get-number-of-maximum-connection.html",
+   "title": "How to get number of Maximum connection can be establish to SQL",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/what-do-you-mean-by-filtered-indexes.html",
+   "title": "What do you mean by Filtered indexes",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  },
+  {
+   "path": "/2011/01/get-top-two-records-without-top-keyword.html",
+   "title": "Get top two records without Top keyword",
+   "published": "2011-01-21",
+   "labels": [
+    "SQL"
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "path": "/p/msdevbuild.html",
+   "title": "Privacy Policy for MsdevBuild"
+  },
+  {
+   "path": "/p/contact-suthahar-jegatheesan-js.html",
+   "title": "Contact Suthahar Jegatheesan (JS)"
+  },
+  {
+   "path": "/p/hand-of-help.html",
+   "title": "Strong foundation for their future"
+  },
+  {
+   "path": "/p/speaking-engagements.html",
+   "title": "Azure, AI & Copilot Speaking Sessions"
+  },
+  {
+   "path": "/p/contact-me.html",
+   "title": "Contact Me"
+  },
+  {
+   "path": "/p/about-me.html",
+   "title": "About Suthahar"
+  }
+ ],
+ "labels": [
+  "AI",
+  "Awards",
+  "Azur",
+  "Azure",
+  "Azure AI",
+  "Bot",
+  "C#",
+  "C# Tips",
+  "Cognitive Services",
+  "Github Copilot",
+  "Issue",
+  "LUIS",
+  "MAUI",
+  "MicrosoftAI",
+  "News",
+  "Power Virtual Agent",
+  "SQL",
+  "SSL",
+  "UWP",
+  "Visual Studio",
+  "Web",
+  "Windows",
+  "Xamarin",
+  "Xamarin.Android",
+  "Xamarin.Forms",
+  "Xamarin.iOS",
+  "certification"
+ ]
+}

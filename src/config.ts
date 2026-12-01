@@ -2,7 +2,7 @@
  * www.msdevbuild.com: site-only config. Brand, social links and Firebase ids
  * come from @msdevbuild/config so every MSDEVBUILD site says the same thing.
  */
-import { BRAND } from '@msdevbuild/config';
+import { BRAND, ADSENSE, ANALYTICS } from '@msdevbuild/config';
 
 export const SITE = {
   id: 'home',
@@ -11,13 +11,15 @@ export const SITE = {
   title: 'MSDEVBUILD',
   tagline: 'Learn. Think. Build.',
   description:
-    'MSDEVBUILD by Suthahar Jegatheesan: learn cloud, AI, mobile and system design, practise Azure certifications, and read real engineering stories. One free account for every MSDEVBUILD site.',
+    'Learn cloud, AI, mobile and system design free with Suthahar Jegatheesan. Practise Azure exams, read real engineering stories, share your profile.',
   lang: 'en',
 } as const;
 
 export const NAV = [
   { label: 'Home', href: '/' },
+  { label: 'Courses', href: '/courses/' },
   { label: 'System Design', href: '/system-design/' },
+  { label: 'Community', href: '/u/' },
   { label: 'Azure Academy', href: BRAND.azure, external: true },
   { label: 'Blog', href: BRAND.blog, external: true },
   { label: 'My profile', href: '/profile/' },
@@ -33,3 +35,42 @@ export const BLOG_FEED = `${BRAND.blog}/rss.xml`;
  * FIREBASE_API_KEY secret in CI. Empty = sign-in is hidden, the site still works.
  */
 export const FIREBASE_API_KEY = (import.meta.env.PUBLIC_FIREBASE_API_KEY ?? '') as string;
+
+/**
+ * Google AdSense: same publisher account as the blog and Azure Academy (approval is
+ * account-level and covers msdevbuild.com and its subdomains; ownership via /ads.txt).
+ *
+ * Rules (same as Azure Academy): ads load only on the live host; personal and
+ * user-generated pages stay ad-free; ads never sit inside a form, the chatbot or
+ * a card grid, and always carry an "Advertisement" label. ?ads=debug on any page
+ * shows grey boxes where units go, with no request to Google.
+ *
+ * Slots are the blog's existing units (an ad unit works on any site in the account).
+ * For separate reporting, create home units in AdSense → Ads → By ad unit and paste
+ * their ids here. Empty slot = that unit renders nothing.
+ *
+ * AdSense console, by hand: Sites → confirm msdevbuild.com is "Ready"; Auto ads for
+ * the site with anchor ads on and vignettes off; URL exclusions for adFreePaths;
+ * Privacy & messaging → the GDPR message must include www.msdevbuild.com.
+ */
+export const ADS = {
+  enabled: true,
+  /** Publisher account, shared by every MSDEVBUILD site (@msdevbuild/config ADSENSE). */
+  client: ADSENSE.client,
+  liveHost: 'www.msdevbuild.com',
+  slots: {
+    display: '6724417913',
+    multiplex: '4098254574',
+  },
+  /**
+   * No ads at all on these paths (prefix match): personal, user-generated, legal and error pages.
+   * /system-design/ too, while its topics are still "Coming soon": AdSense treats pages that are
+   * mostly placeholders as thin content, which risks a policy strike on the whole account.
+   * Remove it once topic pages are published.
+   */
+  adFreePaths: ['/profile/', '/u/', '/privacy/', '/404', '/system-design/'],
+} as const;
+export const isAdFreePath = (path: string) => ADS.adFreePaths.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
+
+/** Google Analytics 4 for this site, from the shared list (@msdevbuild/config ANALYTICS). Live host only. */
+export const GA_ID = ANALYTICS.home;

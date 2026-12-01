@@ -947,19 +947,34 @@ The home site is an Astro site in this repository, built on `@msdevbuild/config`
 
 | Route | Status |
 | --- | --- |
-| `/` | Built: hero, the three MSDEVBUILD places, System Design preview, latest blog posts (blog RSS at build time), one-account section |
-| `/profile/` | Built: the shared `profiles/{uid}` document, edited with the shared `ProfileDialog`; noindex, rendered in the browser only |
+| `/` | Built: hero with Nimbus and an "Ask Nimbus" bar, stats, the three sites, how it works, System Design preview, latest blog posts, community, FAQ (FAQPage schema), about |
+| `/profile/` | Built: full-page editor for the shared private `profiles/{uid}`, plus the public profile (username with live availability, choose fields, preview, publish, update, take down) |
+| `/u/{username}/` | Built: opt-in public profile, static at deploy (ProfilePage + Person schema), re-checked live; new profiles served by `404.astro` until the next build |
+| `/u/` | Built: community list of public profiles |
 | `/system-design/` | Built: 9 groups, 52 topics from `src/data/system-design.ts`; topic pages still to write |
+| Ask Nimbus | Built: site guide on every page; FAQ first, then search over this site, System Design and the blog index (`/search-index.json`). No AI service, runs in the browser |
+| SEO / AEO | Built: share image, Twitter/OG cards, entity graph, FAQPage, `robots.txt`, `llms.txt`, sitemap; `check-seo --dist --strict` passes |
+| `/courses/` | Built: Coursera-style catalog of certification courses, simulations, guided projects, blog series and System Design tracks, from `azure.msdevbuild.com/catalog.json` and `blog.msdevbuild.com/series.json` (committed snapshots as fallback, `npm run sync:catalog`) |
+| Ads and analytics | Built: AdSense (same publisher as the blog, `ads.txt`), display + multiplex units on home and courses; ad-free on profile, `/u/`, privacy, 404 and System Design (until topics are written). GA4 `G-VDEZG46KTH`, the property www already reports to |
 | `/privacy/` | Forwards to the blog's privacy policy |
 
-Before `www.msdevbuild.com` goes live (other repos and consoles):
+Public profiles use two new collections, `publicProfiles/{uid}` and `usernames/{name}`, with rules and 31 tests in `msdevbuild-admin` (`tests/rules/home.mjs`). **Deploy the rules (`npm run rules:deploy`) before the site**, or publishing a profile fails.
 
-1. `msdevbuild-admin` `api/src/sso.js`: add `https://www.msdevbuild.com` to `SITE_ORIGINS`.
-2. `msdevbuild-admin` `api/src/sites.js`: add a `home` site so the portal can publish `siteConfig/home` (bell, promotions).
-3. Firebase → Authentication → Authorized domains: add `www.msdevbuild.com`.
-4. Google Cloud → OAuth web client: add redirect URI `https://www.msdevbuild.com/__/auth/handler`, then run `npm run auth-helper` here and commit `public/__/auth/`.
-5. `msdevbuild.com` is served by Blogger today. Map every old Blogger URL to its blog article before moving DNS, or existing links and search traffic break.
-6. Add the `FIREBASE_API_KEY` secret and a GitHub Pages deploy workflow (as on the blog), plus `public/CNAME`.
+Before `www.msdevbuild.com` goes live, in this order:
+
+1. **Azure and blog:** push `catalog.json.ts` (Azure) and `series.json.ts` (blog), so the catalog reads live data.
+2. **`msdevbuild-admin`:** `npm run rules:deploy` (public profiles), then push (SSO origin `www`, `home` site, user delete cleanup).
+3. **Firebase / Google Cloud:** add `www.msdevbuild.com` to Authorized domains and `https://www.msdevbuild.com/__/auth/handler` as a redirect URI; then `npm run auth-helper` here and commit `public/__/auth/`.
+4. **This repo:** add a GitHub Pages deploy workflow (as on the blog: `FIREBASE_API_KEY` secret, daily rebuild for new public profiles), and `public/CNAME` with `www.msdevbuild.com`.
+5. **Blogger move:** www is served by Blogger today. Redirect every old Blogger article URL (`/YYYY/MM/slug.html`) to its blog.msdevbuild.com article before DNS moves, or links and search traffic break.
+6. **AdSense console:** Auto ads for the site (anchor on, vignette off), URL exclusions for `/profile/`, `/u/`, `/system-design/`; Privacy & messaging GDPR message covers www. Optionally create home-only ad units for separate reporting.
+7. **Search Console:** submit `https://www.msdevbuild.com/sitemap-index.xml`; check the Blogger URLs show as redirected.
+
+Still to build:
+
+- System Design topic pages (52 are listed, none written yet); then remove `/system-design/` from `ADS.adFreePaths`.
+- Self-service account deletion (today: contact form).
+- Topic quiz progress saved to the profile (planned in 8.6).
 
 ---
 

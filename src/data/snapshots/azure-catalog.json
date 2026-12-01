@@ -1,0 +1,795 @@
+{
+    "site": "https://azure.msdevbuild.com",
+    "updated": "2026-12-01T05:59:25.768Z",
+    "courses": [
+        {
+            "code": "AZ-900",
+            "slug": "az-900",
+            "name": "Microsoft Azure Fundamentals",
+            "level": "Fundamentals",
+            "difficulty": "Beginner",
+            "status": "live",
+            "blurb": "Cloud concepts, Azure architecture and services, and Azure management and governance. The best place to start.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/azure-fundamentals/",
+            "next": false,
+            "featured": true,
+            "icon": "cloud",
+            "url": "https://azure.msdevbuild.com/az-900/",
+            "image": "https://azure.msdevbuild.com/og/az-900.png",
+            "subtitle": "Learn the cloud from zero and pass AZ-900 with lessons you can see, click and test yourself on. No Azure account needed.",
+            "outcomes": [
+                "Explain cloud computing, the shared responsibility model and the consumption-based model in plain words",
+                "Choose between public, private and hybrid cloud for a real business case",
+                "Tell IaaS, PaaS and SaaS apart and say who manages what",
+                "Describe high availability, scalability, elasticity, reliability and predictability",
+                "Explain regions, region pairs, availability zones and datacenters"
+            ],
+            "modules": [
+                {
+                    "title": "Describe cloud concepts",
+                    "weight": "25\u201330%",
+                    "topics": 24
+                },
+                {
+                    "title": "Describe Azure architecture and services",
+                    "weight": "35\u201340%",
+                    "topics": 38
+                },
+                {
+                    "title": "Describe Azure management and governance",
+                    "weight": "30\u201335%",
+                    "topics": 17
+                }
+            ],
+            "lessons": 79,
+            "questions": 340,
+            "labs": 26,
+            "sims3d": 8,
+            "tours": 50,
+            "examMinutes": 45,
+            "passingScore": 700,
+            "links": {
+                "learn": "https://azure.msdevbuild.com/az-900/learn/",
+                "practice": "https://azure.msdevbuild.com/az-900/practice/",
+                "labs": "https://azure.msdevbuild.com/az-900/labs/",
+                "mock": "https://azure.msdevbuild.com/az-900/mock-exam/",
+                "interview": "https://azure.msdevbuild.com/az-900/interview/",
+                "explorer3d": "https://azure.msdevbuild.com/az-900/3d-explorer/"
+            }
+        },
+        {
+            "code": "AI-901",
+            "slug": "ai-901",
+            "name": "Azure AI Fundamentals",
+            "level": "Fundamentals",
+            "difficulty": "Beginner",
+            "status": "live",
+            "blurb": "Responsible AI, generative and agentic AI, text, speech, vision and information extraction, built hands-on with Microsoft Foundry.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-fundamentals/",
+            "next": false,
+            "featured": false,
+            "icon": "ai",
+            "url": "https://azure.msdevbuild.com/ai-901/",
+            "image": "https://azure.msdevbuild.com/og/ai-901.png",
+            "subtitle": "Learn how AI works and build real AI apps with Microsoft Foundry: prompts, agents, speech, vision and document extraction. No Azure account needed.",
+            "outcomes": [
+                "Explain how generative AI models work: tokens, embeddings, attention, next-token prediction",
+                "Apply the six principles of responsible AI and the guardrails that enforce them",
+                "Choose the right model and deployment type, and tune temperature and max tokens",
+                "Tell AI workloads apart: generative, agentic, text, speech, vision and extraction",
+                "Create a Foundry resource and project, deploy a model and chat with it"
+            ],
+            "modules": [
+                {
+                    "title": "Identify AI concepts and capabilities",
+                    "weight": "40\u201345%",
+                    "topics": 14
+                },
+                {
+                    "title": "Implement AI solutions by using Microsoft Foundry",
+                    "weight": "55\u201360%",
+                    "topics": 16
+                }
+            ],
+            "lessons": 30,
+            "questions": 148,
+            "labs": 13,
+            "sims3d": 4,
+            "tours": 22,
+            "examMinutes": 45,
+            "passingScore": 700,
+            "links": {
+                "learn": "https://azure.msdevbuild.com/ai-901/learn/",
+                "practice": "https://azure.msdevbuild.com/ai-901/practice/",
+                "labs": "https://azure.msdevbuild.com/ai-901/labs/",
+                "mock": "https://azure.msdevbuild.com/ai-901/mock-exam/",
+                "interview": "https://azure.msdevbuild.com/ai-901/interview/",
+                "explorer3d": "https://azure.msdevbuild.com/ai-901/3d-explorer/"
+            }
+        },
+        {
+            "code": "DP-900",
+            "slug": "dp-900",
+            "name": "Azure Data Fundamentals",
+            "level": "Fundamentals",
+            "difficulty": "Beginner",
+            "status": "planned",
+            "blurb": "Core data concepts, relational and non-relational data, and analytics on Azure.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/azure-data-fundamentals/",
+            "next": false,
+            "featured": false,
+            "icon": "data"
+        },
+        {
+            "code": "AZ-104",
+            "slug": "az-104",
+            "name": "Azure Administrator Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "live",
+            "blurb": "Entra ID and RBAC, Azure Policy, storage security, VMs and Bicep, App Service and containers, VNets and load balancers, monitoring and backup.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/azure-administrator/",
+            "next": false,
+            "featured": true,
+            "icon": "admin",
+            "url": "https://azure.msdevbuild.com/az-104/",
+            "image": "https://azure.msdevbuild.com/og/az-104.png",
+            "subtitle": "Run Azure for real: Entra users and RBAC, Azure Policy, storage security, VMs and Bicep, App Service and containers, VNets, NSGs and load balancers, monitoring and backup. No Azure account needed.",
+            "outcomes": [
+                "Create and manage Microsoft Entra users and groups, licenses, guest users and self-service password reset",
+                "Assign built-in Azure roles at the right scope and read effective access like an auditor",
+                "Govern subscriptions with Azure Policy, locks, tags, management groups, budgets and Advisor",
+                "Secure storage with firewalls, SAS tokens, stored access policies, access keys and identity-based Azure Files access",
+                "Configure redundancy, object replication, encryption, tiers, lifecycle rules, soft delete, snapshots and versioning"
+            ],
+            "modules": [
+                {
+                    "title": "Manage Azure identities and governance",
+                    "weight": "20\u201325%",
+                    "topics": 9
+                },
+                {
+                    "title": "Implement and manage storage",
+                    "weight": "15\u201320%",
+                    "topics": 10
+                },
+                {
+                    "title": "Deploy and manage Azure compute resources",
+                    "weight": "20\u201325%",
+                    "topics": 12
+                },
+                {
+                    "title": "Implement and manage virtual networking",
+                    "weight": "15\u201320%",
+                    "topics": 9
+                },
+                {
+                    "title": "Monitor and maintain Azure resources",
+                    "weight": "10\u201315%",
+                    "topics": 7
+                }
+            ],
+            "lessons": 47,
+            "questions": 235,
+            "labs": 29,
+            "sims3d": 6,
+            "tours": 47,
+            "examMinutes": 100,
+            "passingScore": 700,
+            "links": {
+                "learn": "https://azure.msdevbuild.com/az-104/learn/",
+                "practice": "https://azure.msdevbuild.com/az-104/practice/",
+                "labs": "https://azure.msdevbuild.com/az-104/labs/",
+                "mock": "https://azure.msdevbuild.com/az-104/mock-exam/",
+                "interview": "https://azure.msdevbuild.com/az-104/interview/",
+                "explorer3d": "https://azure.msdevbuild.com/az-104/3d-explorer/"
+            }
+        },
+        {
+            "code": "AI-200",
+            "slug": "ai-200",
+            "name": "Azure AI Cloud Developer Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "live",
+            "blurb": "Containers, Cosmos DB, PostgreSQL and Redis vector search, messaging, Functions and monitoring for AI apps on Azure.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-cloud-developer-associate/",
+            "next": false,
+            "featured": true,
+            "icon": "code",
+            "url": "https://azure.msdevbuild.com/ai-200/",
+            "image": "https://azure.msdevbuild.com/og/ai-200.png",
+            "subtitle": "Build the back end of AI apps on Azure: containers, Cosmos DB, PostgreSQL and Redis vector search, Service Bus, Event Grid, Functions, Key Vault and monitoring. No Azure account needed.",
+            "outcomes": [
+                "Build, tag and manage images in Azure Container Registry, and build in the cloud with ACR Tasks",
+                "Run containers on App Service with app settings and Key Vault references",
+                "Deploy to Azure Container Apps, manage revisions and scale with KEDA rules",
+                "Deploy to AKS with manifest files and troubleshoot with logs, events and connectivity checks",
+                "Query Cosmos DB for NoSQL with the SDK and keep RU costs down with indexing and consistency choices"
+            ],
+            "modules": [
+                {
+                    "title": "Develop containerized solutions on Azure",
+                    "weight": "20\u201325%",
+                    "topics": 8
+                },
+                {
+                    "title": "Develop AI solutions by using Azure data management services",
+                    "weight": "30\u201335%",
+                    "topics": 11
+                },
+                {
+                    "title": "Connect to and consume Azure services",
+                    "weight": "20\u201325%",
+                    "topics": 5
+                },
+                {
+                    "title": "Secure, monitor, and troubleshoot Azure solutions",
+                    "weight": "20\u201325%",
+                    "topics": 4
+                }
+            ],
+            "lessons": 28,
+            "questions": 140,
+            "labs": 14,
+            "sims3d": 4,
+            "tours": 25,
+            "examMinutes": 100,
+            "passingScore": 700,
+            "links": {
+                "learn": "https://azure.msdevbuild.com/ai-200/learn/",
+                "practice": "https://azure.msdevbuild.com/ai-200/practice/",
+                "labs": "https://azure.msdevbuild.com/ai-200/labs/",
+                "mock": "https://azure.msdevbuild.com/ai-200/mock-exam/",
+                "interview": "https://azure.msdevbuild.com/ai-200/interview/",
+                "explorer3d": "https://azure.msdevbuild.com/ai-200/3d-explorer/"
+            }
+        },
+        {
+            "code": "SC-500",
+            "slug": "sc-500",
+            "name": "Cloud and AI Security Engineer Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Identity, Key Vault, storage, network and compute security, AI workload protection, Defender for Cloud and Sentinel.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/cloud-and-ai-security-engineer-associate/",
+            "next": false,
+            "featured": true,
+            "icon": "shield"
+        },
+        {
+            "code": "AI-103",
+            "slug": "ai-103",
+            "name": "Azure AI Apps and Agents Developer Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "live",
+            "blurb": "Generative AI apps and agents built with Microsoft Foundry, plus RAG, vision, text, speech and content extraction.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-apps-and-agents-developer-associate/",
+            "next": false,
+            "featured": false,
+            "icon": "ai",
+            "url": "https://azure.msdevbuild.com/ai-103/",
+            "image": "https://azure.msdevbuild.com/og/ai-103.png",
+            "subtitle": "Build, deploy and govern AI apps and agents with Microsoft Foundry and Python: models, RAG, agents, vision, text and speech, and information extraction. No Azure account needed.",
+            "outcomes": [
+                "Choose the right model or Foundry Tool for a task, and the right Foundry service for grounding and agents",
+                "Plan retrieval, indexing and agent memory on Azure AI Search and Foundry IQ",
+                "Design Foundry resources and projects, and pick Global, Data Zone, Standard, Provisioned or Batch deployments",
+                "Configure model and agent deployments, versions and rollbacks, and release them through CI/CD with evaluation gates",
+                "Manage quotas, rate limits, scaling and cost, and monitor models, agents and search indexes"
+            ],
+            "modules": [
+                {
+                    "title": "Plan and manage an Azure AI solution",
+                    "weight": "25\u201330%",
+                    "topics": 11
+                },
+                {
+                    "title": "Implement generative AI and agentic solutions",
+                    "weight": "30\u201335%",
+                    "topics": 13
+                },
+                {
+                    "title": "Implement computer vision solutions",
+                    "weight": "10\u201315%",
+                    "topics": 5
+                },
+                {
+                    "title": "Implement text analysis solutions",
+                    "weight": "10\u201315%",
+                    "topics": 5
+                },
+                {
+                    "title": "Implement information extraction solutions",
+                    "weight": "10\u201315%",
+                    "topics": 5
+                }
+            ],
+            "lessons": 39,
+            "questions": 195,
+            "labs": 26,
+            "sims3d": 5,
+            "tours": 39,
+            "examMinutes": 100,
+            "passingScore": 700,
+            "links": {
+                "learn": "https://azure.msdevbuild.com/ai-103/learn/",
+                "practice": "https://azure.msdevbuild.com/ai-103/practice/",
+                "labs": "https://azure.msdevbuild.com/ai-103/labs/",
+                "mock": "https://azure.msdevbuild.com/ai-103/mock-exam/",
+                "interview": "https://azure.msdevbuild.com/ai-103/interview/",
+                "explorer3d": "https://azure.msdevbuild.com/ai-103/3d-explorer/"
+            }
+        },
+        {
+            "code": "AI-300",
+            "slug": "ai-300",
+            "name": "Machine Learning Operations Engineer Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "MLOps with Azure Machine Learning and GenAIOps with Microsoft Foundry: pipelines, deployment, evaluation and monitoring.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/operationalizing-machine-learning-and-generative-ai-solutions/",
+            "next": false,
+            "featured": false,
+            "icon": "devops"
+        },
+        {
+            "code": "AB-620",
+            "slug": "ab-620",
+            "name": "AI Agent Builder Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Enterprise agents in Copilot Studio: workflows, skills, MCP servers and connectors as tools, multi-agent collaboration, testing and ALM.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/ai-agent-builder-associate/",
+            "next": false,
+            "featured": false,
+            "icon": "ai"
+        },
+        {
+            "code": "AI-500",
+            "slug": "ai-500",
+            "name": "Multi-Agent AI Solutions Expert",
+            "level": "Expert",
+            "difficulty": "Advanced",
+            "status": "planned",
+            "blurb": "Architecting, building, evaluating and securing production multi-agent systems on Azure. The certification needs AI-103 as well.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/exams/ai-500/",
+            "next": false,
+            "featured": false,
+            "icon": "architect"
+        },
+        {
+            "code": "AB-100",
+            "slug": "ab-100",
+            "name": "Agentic AI Business Solutions Architect",
+            "level": "Expert",
+            "difficulty": "Advanced",
+            "status": "planned",
+            "blurb": "Planning, designing and deploying agent-first business solutions across Copilot Studio, Foundry, Power Platform and Dynamics 365.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/agentic-ai-business-solutions-architect/",
+            "next": false,
+            "featured": false,
+            "icon": "architect"
+        },
+        {
+            "code": "AZ-305",
+            "slug": "az-305",
+            "name": "Azure Solutions Architect Expert",
+            "level": "Expert",
+            "difficulty": "Advanced",
+            "status": "planned",
+            "blurb": "Designing identity, data, business continuity and infrastructure solutions.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/azure-solutions-architect/",
+            "next": false,
+            "featured": true,
+            "icon": "architect"
+        },
+        {
+            "code": "AZ-400",
+            "slug": "az-400",
+            "name": "DevOps Engineer Expert",
+            "level": "Expert",
+            "difficulty": "Advanced",
+            "status": "planned",
+            "blurb": "Source control, CI/CD, security and compliance, and instrumentation strategy.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/devops-engineer/",
+            "next": false,
+            "featured": false,
+            "icon": "devops"
+        },
+        {
+            "code": "SC-900",
+            "slug": "sc-900",
+            "name": "Security, Compliance, and Identity Fundamentals",
+            "level": "Fundamentals",
+            "difficulty": "Beginner",
+            "status": "planned",
+            "blurb": "Zero Trust, Microsoft Entra, Defender, Sentinel and Purview basics. The gentle way into Microsoft security.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/security-compliance-and-identity-fundamentals/",
+            "next": false,
+            "featured": false,
+            "icon": "shield"
+        },
+        {
+            "code": "SC-200",
+            "slug": "sc-200",
+            "name": "Security Operations Analyst Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Detect, investigate and hunt threats with Defender XDR, Microsoft Sentinel, KQL and Security Copilot.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/security-operations-analyst/",
+            "next": false,
+            "featured": false,
+            "icon": "shield"
+        },
+        {
+            "code": "SC-300",
+            "slug": "sc-300",
+            "name": "Identity and Access Administrator Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Microsoft Entra users, Conditional Access, workload identities, Global Secure Access and identity governance.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/identity-and-access-administrator/",
+            "next": false,
+            "featured": false,
+            "icon": "shield"
+        },
+        {
+            "code": "SC-401",
+            "slug": "sc-401",
+            "name": "Information Security Administrator Associate",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Microsoft Purview labels, DLP, retention and insider risk, plus protecting data used by AI with DSPM for AI.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/information-security-administrator/",
+            "next": false,
+            "featured": false,
+            "icon": "shield"
+        },
+        {
+            "code": "SC-100",
+            "slug": "sc-100",
+            "name": "Cybersecurity Architect Expert",
+            "level": "Expert",
+            "difficulty": "Advanced",
+            "status": "planned",
+            "blurb": "Zero Trust security design across identity, data, AI, apps and infrastructure. Needs SC-200 or SC-300 as well.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/cybersecurity-architect-expert/",
+            "next": false,
+            "featured": false,
+            "icon": "architect"
+        },
+        {
+            "code": "GH-900",
+            "slug": "gh-900",
+            "name": "GitHub Foundations",
+            "level": "Fundamentals",
+            "difficulty": "Beginner",
+            "status": "planned",
+            "blurb": "Git, repositories, pull requests, Actions, Copilot, Codespaces and projects. The starting point for every GitHub exam.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/",
+            "next": false,
+            "featured": false,
+            "icon": "code"
+        },
+        {
+            "code": "GH-200",
+            "slug": "gh-200",
+            "name": "GitHub Actions",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Author, consume and secure workflows and actions, then run GitHub Actions at enterprise scale.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/exams/gh-200/",
+            "next": false,
+            "featured": false,
+            "icon": "devops"
+        },
+        {
+            "code": "GH-500",
+            "slug": "gh-500",
+            "name": "GitHub Advanced Security",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Code Security with CodeQL, Secret Protection, supply chain security and running security campaigns.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/exams/gh-500/",
+            "next": false,
+            "featured": false,
+            "icon": "shield"
+        },
+        {
+            "code": "GH-100",
+            "slug": "gh-100",
+            "name": "GitHub Enterprise Administrator",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Identity and access, enterprise policies, secure development settings, Actions governance and usage.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/exams/gh-100/",
+            "next": false,
+            "featured": false,
+            "icon": "admin"
+        },
+        {
+            "code": "GH-300",
+            "slug": "gh-300",
+            "name": "GitHub Copilot",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "live",
+            "blurb": "Responsible AI, Copilot in the IDE and CLI, agent mode and MCP, prompt crafting, data flow, org policies and content exclusions.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/github-copilot/",
+            "next": false,
+            "featured": true,
+            "icon": "code",
+            "url": "https://azure.msdevbuild.com/gh-300/",
+            "image": "https://azure.msdevbuild.com/og/gh-300.png",
+            "subtitle": "Use GitHub Copilot well and safely: inline suggestions, chat, agent mode, the Copilot CLI, MCP, custom instructions, code review, prompts, data flow, policies and content exclusions. No GitHub account needed.",
+            "outcomes": [
+                "Explain the risks and limits of generative AI and how to use Copilot responsibly",
+                "Validate Copilot output with review, tests and scanning before it ships",
+                "Set up Copilot in VS Code and other IDEs and use inline suggestions, chat, Edit and Agent mode",
+                "Use Copilot Chat slash commands, participants, context variables and the model picker",
+                "Install and use GitHub Copilot CLI: sessions, -p, tool permissions, scripts and files"
+            ],
+            "modules": [
+                {
+                    "title": "Use GitHub Copilot responsibly",
+                    "weight": "15\u201320%",
+                    "topics": 3
+                },
+                {
+                    "title": "Use GitHub Copilot features",
+                    "weight": "25\u201330%",
+                    "topics": 12
+                },
+                {
+                    "title": "Understand GitHub Copilot data and architecture",
+                    "weight": "10\u201315%",
+                    "topics": 4
+                },
+                {
+                    "title": "Apply prompt engineering and context crafting",
+                    "weight": "10\u201315%",
+                    "topics": 3
+                },
+                {
+                    "title": "Improve developer productivity with GitHub Copilot",
+                    "weight": "10\u201315%",
+                    "topics": 4
+                },
+                {
+                    "title": "Configure privacy, content exclusions, and safeguards",
+                    "weight": "10\u201315%",
+                    "topics": 4
+                }
+            ],
+            "lessons": 30,
+            "questions": 150,
+            "labs": 8,
+            "sims3d": 4,
+            "tours": 28,
+            "examMinutes": 100,
+            "passingScore": 700,
+            "links": {
+                "learn": "https://azure.msdevbuild.com/gh-300/learn/",
+                "practice": "https://azure.msdevbuild.com/gh-300/practice/",
+                "labs": "https://azure.msdevbuild.com/gh-300/labs/",
+                "mock": "https://azure.msdevbuild.com/gh-300/mock-exam/",
+                "interview": "https://azure.msdevbuild.com/gh-300/interview/",
+                "explorer3d": "https://azure.msdevbuild.com/gh-300/3d-explorer/"
+            }
+        },
+        {
+            "code": "GH-600",
+            "slug": "gh-600",
+            "name": "GitHub Agentic AI Developer",
+            "level": "Associate",
+            "difficulty": "Intermediate",
+            "status": "planned",
+            "blurb": "Running coding agents inside the SDLC: tools and MCP servers, memory and state, evaluation, multi-agent orchestration and guardrails.",
+            "officialUrl": "https://learn.microsoft.com/en-us/credentials/certifications/agentic-ai-developer/",
+            "next": true,
+            "featured": true,
+            "icon": "ai"
+        }
+    ],
+    "features": [
+        {
+            "id": "lessons",
+            "icon": "\ud83d\udcd8",
+            "title": "Step-by-step lessons",
+            "text": "Each lesson opens with a 30-second answer, then a story, a plain explanation, a business scenario and when not to use it. Beginner view hides the deep parts until you want them."
+        },
+        {
+            "id": "practice",
+            "icon": "\ud83e\udde0",
+            "title": "Topic-wise practice questions",
+            "text": "Original exam-style questions grouped by topic and domain. Smart practice brings back the ones you miss until they stick, and gives you a readiness score."
+        },
+        {
+            "id": "quiz",
+            "icon": "\u2705",
+            "title": "Interactive quizzes",
+            "text": "A short quiz closes every lesson. You see why each option is right or wrong straight away, and a good score marks the lesson complete."
+        },
+        {
+            "id": "labs",
+            "icon": "\ud83e\uddea",
+            "title": "Hands-on practice labs",
+            "text": "Guided tasks you complete by clicking and typing, with each step ticked off as you go. Create VMs, storage and web apps and watch the cost meter move."
+        },
+        {
+            "id": "portal",
+            "icon": "\ud83d\udda5\ufe0f",
+            "title": "Azure portal simulation",
+            "text": "Walk through a simulated Azure portal screen by screen. You learn where things live before you ever sign in to the real one. For education only."
+        },
+        {
+            "id": "shell",
+            "icon": "\u2328\ufe0f",
+            "title": "Cloud Shell simulation",
+            "text": "Type real Azure CLI commands in a practice Cloud Shell. Chain them with &&, break things on purpose and read the same errors you would see at work."
+        },
+        {
+            "id": "3d",
+            "icon": "\ud83e\uddca",
+            "title": "3D cloud and datacenter explorer",
+            "text": "Walk through a datacenter, fail an availability zone, move data between regions and watch identity checks happen, all in 3D with text steps beside it."
+        },
+        {
+            "id": "mock",
+            "icon": "\u23f1\ufe0f",
+            "title": "Mock examinations",
+            "text": "A timed exam room weighted like the real exam, with mark-for-review, a review grid and a score report by domain. Pass it to earn the practice certificate."
+        },
+        {
+            "id": "interview",
+            "icon": "\ud83d\udcbc",
+            "title": "Interview preparation",
+            "text": "Beginner to architect-level questions with model answers and the follow-ups interviewers really ask, so the exam turns into job conversations."
+        },
+        {
+            "id": "resources",
+            "icon": "\ud83d\udcda",
+            "title": "Learning resources",
+            "text": "Printable cheat sheets, flashcards, a glossary, service comparisons, a study plan with calendar reminders and an exam day guide."
+        }
+    ],
+    "projects": [
+        {
+            "id": "startup-on-azure",
+            "icon": "\ud83d\ude80",
+            "title": "Put a small startup on Azure",
+            "story": "A two-person bakery wants its order site in the cloud without a surprise bill. You set up the basics properly from day one.",
+            "outcome": "A web app, safe storage, a lock on production and a budget alert, plus the habit of checking cost.",
+            "level": "Beginner",
+            "exams": [
+                "az-900"
+            ],
+            "steps": 6,
+            "url": "https://azure.msdevbuild.com/projects/#startup-on-azure"
+        },
+        {
+            "id": "secure-web-app",
+            "icon": "\ud83c\udf10",
+            "title": "Launch a secure web app",
+            "story": "Marketing needs a new campaign site by Friday. It has to be on its own domain with HTTPS, survive a bad deployment and alert the team if it slows down.",
+            "outcome": "A scaled App Service with slots, a custom domain and TLS, backups and private networking, locked-down network rules and alerts.",
+            "level": "Intermediate",
+            "exams": [
+                "az-104"
+            ],
+            "steps": 5,
+            "url": "https://azure.msdevbuild.com/projects/#secure-web-app"
+        },
+        {
+            "id": "landing-zone",
+            "icon": "\ud83c\udfdb\ufe0f",
+            "title": "Build a governed landing zone",
+            "story": "Contoso is moving three teams to Azure. Before anyone deploys, you set up who can do what, the rules everyone follows and a network they all share.",
+            "outcome": "Role assignments at the right scopes, policy and budgets, a hub and spoke network with private access, and central logging.",
+            "level": "Intermediate",
+            "exams": [
+                "az-104"
+            ],
+            "steps": 5,
+            "url": "https://azure.msdevbuild.com/projects/#landing-zone"
+        },
+        {
+            "id": "protect-data",
+            "icon": "\ud83d\udee1\ufe0f",
+            "title": "Protect a company\u2019s data",
+            "story": "An auditor asks: if someone deletes the invoices or a region goes down tomorrow, what happens? You make sure the answer is \u201cwe restore it\u201d.",
+            "outcome": "Locked-down storage, undo for deletes, VM backups and a disaster recovery failover you have actually tested.",
+            "level": "Intermediate",
+            "exams": [
+                "az-104"
+            ],
+            "steps": 4,
+            "url": "https://azure.msdevbuild.com/projects/#protect-data"
+        },
+        {
+            "id": "support-agent",
+            "icon": "\ud83e\udd16",
+            "title": "Build a customer-service agent",
+            "story": "An online shop wants an assistant that answers order questions politely, uses real tools and never says anything harmful.",
+            "outcome": "A deployed model, prompts that work, an agent with tools, a small client app and responsible AI guardrails.",
+            "level": "Beginner",
+            "exams": [
+                "ai-901"
+            ],
+            "steps": 5,
+            "url": "https://azure.msdevbuild.com/projects/#support-agent"
+        },
+        {
+            "id": "rag-backend",
+            "icon": "\ud83e\udde0",
+            "title": "Ship a RAG chatbot back end",
+            "story": "A support team wants a chatbot that answers from their own manuals. You build the back end that stores, searches and serves the answers.",
+            "outcome": "A deployed model, vectors in a database, a serverless pipeline, secrets kept safe and traces you can debug.",
+            "level": "Intermediate",
+            "exams": [
+                "ai-901",
+                "ai-200"
+            ],
+            "steps": 5,
+            "url": "https://azure.msdevbuild.com/projects/#rag-backend"
+        }
+    ],
+    "simulations": [
+        {
+            "q": "What happens if an Azure region goes down?",
+            "emoji": "\ud83c\udf2a\ufe0f",
+            "url": "https://azure.msdevbuild.com/simulator/region-goes-down/"
+        },
+        {
+            "q": "What happens if a datacenter loses power (pull the plug)?",
+            "emoji": "\ud83d\udd0c",
+            "url": "https://azure.msdevbuild.com/simulator/pull-the-plug-zone/"
+        },
+        {
+            "q": "What happens if traffic spikes on Black Friday?",
+            "emoji": "\ud83d\udcc8",
+            "url": "https://azure.msdevbuild.com/simulator/black-friday-traffic-spike/"
+        },
+        {
+            "q": "What happens if I forget to stop my Azure VM?",
+            "emoji": "\ud83d\ude31",
+            "url": "https://azure.msdevbuild.com/simulator/forgot-to-stop-vm/"
+        },
+        {
+            "q": "How much latency do I get from my city to each Azure region?",
+            "emoji": "\ud83c\udf0d",
+            "url": "https://azure.msdevbuild.com/simulator/latency-world-map/"
+        },
+        {
+            "q": "What happens to my data if the datacenter catches fire?",
+            "emoji": "\ud83d\udd25",
+            "url": "https://azure.msdevbuild.com/simulator/datacenter-fire-data/"
+        },
+        {
+            "q": "What happens in an Azure datacenter during a power cut?",
+            "emoji": "\u26a1",
+            "url": "https://azure.msdevbuild.com/simulator/power-cut-datacenter/"
+        },
+        {
+            "q": "What happens if a hacker tries to RDP into my VM?",
+            "emoji": "\ud83d\udda5\ufe0f",
+            "url": "https://azure.msdevbuild.com/simulator/hacker-tries-rdp/"
+        },
+        {
+            "q": "What happens if someone tries to walk into an Azure datacenter?",
+            "emoji": "\ud83d\udeb6",
+            "url": "https://azure.msdevbuild.com/simulator/intruder-at-datacenter/"
+        }
+    ]
+}

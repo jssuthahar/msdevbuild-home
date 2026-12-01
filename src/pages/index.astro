@@ -2,80 +2,222 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteLive from '@msdevbuild/config/components/SiteLive.astro';
 import SocialLinks from '@msdevbuild/config/components/SocialLinks.astro';
+import NimbusBot from '@msdevbuild/config/components/NimbusBot.astro';
 import { BRAND } from '@msdevbuild/config';
+import { flagOf } from '@msdevbuild/config/country';
 import { SITE } from '../config';
 import { SYSTEM_DESIGN, topicCount } from '../data/system-design';
-import { latestPosts } from '../lib/blog-feed';
+import { FAQ } from '../data/faq';
+import { latestPosts, articleCount } from '../lib/blog-feed';
+import { listPublicProfiles } from '../lib/public-profile';
+import { loadCatalog } from '../lib/catalog';
+import CourseCard from '../components/CourseCard.astro';
+import AdSlot from '../components/AdSlot.astro';
+import SupportCoffee from '@msdevbuild/config/components/SupportCoffee.astro';
 
-const posts = await latestPosts(6);
+const [posts, articles, members, catalog] = await Promise.all([latestPosts(6), articleCount(), listPublicProfiles(), loadCatalog()]);
+const { items, totals, azure } = catalog;
+const byKind = (k: string) => items.filter((i) => i.kind === k);
+const liveCourses = byKind('course').filter((i) => i.live);
+const soonCourses = byKind('course').filter((i) => !i.live);
+const sims = byKind('simulation').slice(0, 4);
+const projects = byKind('project').slice(0, 4);
+const series = byKind('series').slice(0, 4);
+const POPULAR = ['AZ-900', 'AZ-104', 'AI-103', 'GitHub Copilot', 'Agents', 'System Design'];
+/** Why MSDEVBUILD: what is actually different, with the real numbers behind it. */
+const WHY = [
+  { icon: '⚡', title: 'Feel Azure without an Azure account', text: `${totals.simulations} "what happens if…" simulations, a simulated Azure portal and Cloud Shell. Break things on purpose, safely, with no bill.`, href: `${BRAND.azure}/simulator/` },
+  { icon: '🧊', title: 'See it in 3D', text: `${totals.sims3d} 3D scenes: walk a datacenter, fail an availability zone, follow a prompt through Copilot.`, href: `${BRAND.azure}/az-900/3d-explorer/` },
+  { icon: '🧪', title: 'Hands-on labs and projects', text: `${totals.labs} guided labs and ${totals.projects} real-world projects, each step ticked off as you go.`, href: `${BRAND.azure}/projects/` },
+  { icon: '⏱️', title: 'Exam-ready practice', text: `${totals.questions.toLocaleString()} original practice questions, timed mock exams weighted like the real thing, and interview prep.`, href: '/courses/?kind=course' },
+  { icon: '✎', title: 'Real engineering stories', text: `${totals.series} blog series (${totals.seriesParts} parts) on what broke in production, why, and how it was fixed.`, href: '/courses/?kind=series' },
+  { icon: '◆', title: 'Think like an architect', text: `${topicCount} System Design topics, each with trade-offs and how to build it on Azure.`, href: '/system-design/' },
+  { icon: '☺', title: 'One account, your own page', text: 'Sign in once for every MSDEVBUILD site, then share your public profile at msdevbuild.com/u/you.', href: '/profile/#public' },
+  { icon: '♥', title: 'Free. Really.', text: 'No paywall, no trial, no certificate fee. Built by a working architect, supported by readers.', href: '/#faq-free' },
+];
+const COMPARE = [
+  ['Watch videos', 'Do it: simulations, labs, a practice Cloud Shell'],
+  ['Needs a cloud account and a card', 'Runs in your browser, no account needed'],
+  ['Generic examples', 'Real production stories and trade-offs'],
+  ['Paid certificate', 'Free, with a practice certificate on Azure Academy'],
+];
 const fmt = (d: Date | null) => (d && !isNaN(+d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
-const SITES = [
-  {
-    icon: '▲',
-    eyebrow: 'Practise',
-    title: 'Azure Academy',
-    text: 'Lessons and practice exams for Azure certifications, starting with AZ-900. Your progress follows your account.',
-    href: BRAND.azure,
-    cta: 'Open Azure Academy',
-  },
-  {
-    icon: '◆',
-    eyebrow: 'Understand',
-    title: 'System Design',
-    text: `${SYSTEM_DESIGN.length} topic groups and ${topicCount} topics, from caching basics to AI agent architectures, each mapped to Azure.`,
-    href: '/system-design/',
-    cta: 'Explore topics',
-  },
-  {
-    icon: '✎',
-    eyebrow: 'Read',
-    title: 'Blog',
-    text: 'Real engineering stories on .NET, MAUI, Flutter, Azure and AI: what broke, why, and how it got fixed.',
-    href: BRAND.blog,
-    cta: 'Read the blog',
-  },
+const STATS = [
+  { n: `${totals.courses}`, label: 'Certification courses' },
+  { n: totals.lessons.toLocaleString(), label: 'Lessons' },
+  { n: totals.questions.toLocaleString(), label: 'Practice questions' },
+  { n: `${totals.labs + totals.simulations}`, label: 'Labs and simulations' },
+  ...(articles ? [{ n: `${articles}+`, label: 'Articles' }] : []),
+  { n: 'Free', label: 'Always, no paywall' },
 ];
+const STEPS = [
+  { n: '1', title: 'Learn', text: 'Pick a System Design topic or an article. Every one starts from a real problem.', href: '/system-design/', cta: 'Start learning' },
+  { n: '2', title: 'Practise', text: 'Test yourself on Azure Academy with practice exams that track your progress.', href: BRAND.azure, cta: 'Practise Azure' },
+  { n: '3', title: 'Show it', text: 'Publish your own public profile at msdevbuild.com/u/you and share it on LinkedIn.', href: '/profile/#public', cta: 'Make my page' },
+];
+const faqSchema = [{
+  '@type': 'FAQPage',
+  '@id': `${SITE.url}/#faq`,
+  mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+}];
 ---
-<BaseLayout title={SITE.title}>
+<BaseLayout title={SITE.title} schema={faqSchema}>
   <!-- Hero -->
-  <section class="mx-auto max-w-6xl px-4 pt-14 pb-10 sm:px-6 sm:pt-20">
-    <p class="eyebrow text-accent">MSDEVBUILD · Multi-Stack Dev Build</p>
-    <h1 class="display mt-4 max-w-3xl text-4xl leading-[1.08] tracking-tight sm:text-6xl">
-      Don't just learn to code. <span class="gradient-text">Learn to build.</span>
-    </h1>
-    <p class="mt-5 max-w-2xl text-lg text-muted">
-      Understand technology, work with AI and build real-world solutions. Cloud, AI, mobile and system design,
-      free, with one account for every MSDEVBUILD site.
-    </p>
-    <div class="mt-8 flex flex-wrap items-center gap-3">
-      <a href="/system-design/" class="btn btn-primary">Start with System Design</a>
-      <a href={BRAND.azure} class="btn btn-outline">Practise Azure</a>
-      <!-- Signed out: create the one account. Signed in: go to the profile. -->
-      <button type="button" class="btn btn-outline home-signed-out" data-account-signin>Create free account</button>
-      <a href="/profile/" class="btn btn-outline home-signed-in">My profile</a>
+  <section class="relative overflow-hidden">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pt-12 pb-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.15fr_1fr]">
+      <div>
+        <p class="eyebrow text-accent">MSDEVBUILD · Multi-Stack Dev Build</p>
+        <h1 class="display mt-4 text-4xl leading-[1.05] tracking-tight sm:text-6xl">
+          Don't just learn to code. <span class="gradient-text">Learn to build.</span>
+        </h1>
+        <p class="mt-5 max-w-xl text-lg text-muted">
+          Cloud, AI, mobile and system design, explained from real projects by {BRAND.author}. Free, with one account
+          for every MSDEVBUILD site.
+        </p>
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a href="/courses/" class="btn btn-primary">Explore courses</a>
+          <a href="/system-design/" class="btn btn-outline">System Design</a>
+          <button type="button" class="btn btn-outline home-signed-out" data-account-signin>Create free account</button>
+          <a href="/profile/" class="btn btn-outline home-signed-in">My profile</a>
+        </div>
+        <!-- Ask bar: opens Nimbus with the question. -->
+        <form class="ask-bar mt-7" data-ask-bar>
+          <label for="ask-hero" class="sr-only">Ask Nimbus</label>
+          <span class="ask-bar-ico" aria-hidden="true">✦</span>
+          <input id="ask-hero" maxlength="200" placeholder="Ask Nimbus: “RAG on Azure”, “AZ-900”, “public profile”…" autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-sm">Ask</button>
+        </form>
+        <p class="popular mt-4"><span>Popular:</span>{POPULAR.map((t) => <a href={`/courses/?q=${encodeURIComponent(t)}`}>{t}</a>)}</p>
+        <SiteLive class="mt-4" />
+      </div>
+
+      <!-- Nimbus on a glass stage, with what the site offers floating around. -->
+      <div class="stage" aria-hidden="true">
+        <div class="stage-ring"></div>
+        <div class="stage-bot"><NimbusBot size={210} mood="wave" tap /></div>
+        <a class="float f1" href="/system-design/" tabindex="-1"><b>{topicCount}</b> System Design topics</a>
+        <a class="float f2" href="/courses/" tabindex="-1"><b>{totals.courses}</b> certification courses</a>
+        <a class="float f3" href="/profile/#public" tabindex="-1"><b>/u/you</b> your public page</a>
+      </div>
     </div>
-    <SiteLive class="mt-6" />
   </section>
 
-  <!-- The three MSDEVBUILD places -->
-  <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6" aria-labelledby="sites-h">
-    <h2 id="sites-h" class="sr-only">Where to go next</h2>
-    <div class="grid gap-5 md:grid-cols-3">
-      {SITES.map((s) => (
-        <a href={s.href} class="tile">
-          <span class="tile-ico" aria-hidden="true">{s.icon}</span>
-          <span class="eyebrow text-accent">{s.eyebrow}</span>
-          <span class="text-xl font-bold">{s.title}</span>
-          <span class="text-sm text-muted">{s.text}</span>
-          <span class="mt-auto pt-2 text-sm font-semibold text-accent">{s.cta} →</span>
-        </a>
-      ))}
+  <!-- Stats -->
+  <section class="mx-auto max-w-6xl px-4 sm:px-6" aria-label="MSDEVBUILD in numbers">
+    <dl class="stats">
+      {STATS.map((s) => <div><dt>{s.label}</dt><dd>{s.n}</dd></div>)}
+    </dl>
+  </section>
+
+  <!-- Certification courses (Azure Academy) -->
+  <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6" aria-labelledby="courses-h">
+    <div class="section-head border-default">
+      <div>
+        <p class="eyebrow text-accent">Azure Academy</p>
+        <h2 id="courses-h" class="display mt-2 text-3xl">Certification courses</h2>
+        <p class="mt-1 text-sm text-muted">Lessons, quizzes, labs, 3D scenes and mock exams for Microsoft Azure, AI and GitHub exams.</p>
+      </div>
+      <a href="/courses/?kind=course" class="text-sm font-semibold text-accent hover:underline">View all {totals.courses + totals.planned} →</a>
+    </div>
+    <ul class="row-scroll mt-6">
+      {liveCourses.map((it, i) => <li><CourseCard item={it} eager={i < 2} /></li>)}
+    </ul>
+  </section>
+
+  <!-- Coming next -->
+  <section class="mx-auto max-w-6xl px-4 pt-10 sm:px-6" aria-labelledby="soon-h">
+    <h3 id="soon-h" class="text-lg font-bold">On the roadmap <span class="text-sm font-normal text-muted">{soonCourses.length} more certifications</span></h3>
+    <ul class="soon mt-3">
+      {soonCourses.map((c) => <li><span class="soon-code">{c.badge}</span>{c.title}{c.facts[0] === 'Up next' && <span class="soon-next">Up next</span>}</li>)}
+    </ul>
+  </section>
+
+  <!-- Why MSDEVBUILD -->
+  <section class="band mt-14 py-14" aria-labelledby="why-h">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <p class="eyebrow text-accent">Why MSDEVBUILD</p>
+      <h2 id="why-h" class="display mt-2 max-w-3xl text-3xl sm:text-4xl">Don't just watch. Do it, break it, and understand why.</h2>
+      <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {WHY.map((w) => (
+          <li class="flex">
+            <a href={w.href} class="tile w-full">
+              <span class="tile-ico" aria-hidden="true">{w.icon}</span>
+              <span class="font-bold leading-snug">{w.title}</span>
+              <span class="text-sm text-muted">{w.text}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div class="compare mt-10">
+        <div class="compare-col"><p class="compare-h">A typical online course</p><ul>{COMPARE.map(([a]) => <li>✕ {a}</li>)}</ul></div>
+        <div class="compare-col compare-us"><p class="compare-h">MSDEVBUILD</p><ul>{COMPARE.map(([, b]) => <li>✓ {b}</li>)}</ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Simulations -->
+  <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6" aria-labelledby="sim-h">
+    <div class="section-head border-default">
+      <div>
+        <p class="eyebrow text-accent">Azure Simulator</p>
+        <h2 id="sim-h" class="display mt-2 text-3xl">What happens if…?</h2>
+        <p class="mt-1 text-sm text-muted">One click and you see the consequence. No Azure account, no bill.</p>
+      </div>
+      <a href="/courses/?kind=simulation" class="text-sm font-semibold text-accent hover:underline">All {totals.simulations} simulations →</a>
+    </div>
+    <ul class="row-scroll mt-6">{sims.map((it) => <li><CourseCard item={it} /></li>)}</ul>
+  </section>
+
+  <!-- Guided projects -->
+  <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6" aria-labelledby="proj-h">
+    <div class="section-head border-default">
+      <div>
+        <p class="eyebrow text-accent">Guided projects</p>
+        <h2 id="proj-h" class="display mt-2 text-3xl">Build something real</h2>
+        <p class="mt-1 text-sm text-muted">Real-world builds made of hands-on labs, done in order.</p>
+      </div>
+      <a href="/courses/?kind=project" class="text-sm font-semibold text-accent hover:underline">All {totals.projects} projects →</a>
+    </div>
+    <ul class="row-scroll mt-6">{projects.map((it) => <li><CourseCard item={it} /></li>)}</ul>
+  </section>
+
+  <!-- Blog series -->
+  <section class="mx-auto max-w-6xl px-4 pt-14 pb-4 sm:px-6" aria-labelledby="series-h">
+    <div class="section-head border-default">
+      <div>
+        <p class="eyebrow text-accent">Blog series</p>
+        <h2 id="series-h" class="display mt-2 text-3xl">Step-by-step guides, read in order</h2>
+        <p class="mt-1 text-sm text-muted">Multi-part series on Azure, AI agents, GitHub Copilot and mobile, from real projects.</p>
+      </div>
+      <a href="/courses/?kind=series" class="text-sm font-semibold text-accent hover:underline">All {totals.series} series →</a>
+    </div>
+    <ul class="row-scroll mt-6">{series.map((it) => <li><CourseCard item={it} /></li>)}</ul>
+  </section>
+
+  <AdSlot unit="display" />
+
+  <!-- How it works -->
+  <section class="band py-14" aria-labelledby="how-h">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <p class="eyebrow text-accent">How it works</p>
+      <h2 id="how-h" class="display mt-2 text-3xl">Learn it, practise it, show it</h2>
+      <ol class="mt-8 grid gap-5 md:grid-cols-3">
+        {STEPS.map((s) => (
+          <li class="tile">
+            <span class="step-n" aria-hidden="true">{s.n}</span>
+            <span class="text-xl font-bold">{s.title}</span>
+            <span class="text-sm text-muted">{s.text}</span>
+            <a href={s.href} class="mt-auto pt-2 text-sm font-semibold text-accent hover:underline">{s.cta} →</a>
+          </li>
+        ))}
+      </ol>
     </div>
   </section>
 
   <!-- System Design preview -->
-  <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6" aria-labelledby="sd-h">
+  <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="sd-h">
     <div class="section-head border-default">
       <div>
         <p class="eyebrow text-accent">System Design</p>
@@ -86,11 +228,11 @@ const SITES = [
     <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {SYSTEM_DESIGN.map((g) => (
         <li>
-          <a href={`/system-design/#${g.id}`} class="flex items-start gap-3 rounded-xl border border-default p-4 transition-colors hover:border-[var(--accent)]">
+          <a href={`/system-design/#${g.id}`} class="flex h-full items-start gap-3 rounded-xl border border-default bg-[var(--glass)] p-4 transition-colors hover:border-[var(--accent)]">
             <span class="tile-ico shrink-0 !size-9 !text-base" aria-hidden="true">{g.icon}</span>
             <span>
               <span class="block font-semibold">{g.title}</span>
-              <span class="block text-sm text-muted">{g.topics.length} topics</span>
+              <span class="block text-sm text-muted">{g.summary}</span>
             </span>
           </a>
         </li>
@@ -100,7 +242,7 @@ const SITES = [
 
   <!-- Latest from the blog (build-time feed; hidden if the feed is down) -->
   {posts.length > 0 && (
-    <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6" aria-labelledby="blog-h">
+    <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="blog-h">
       <div class="section-head border-default">
         <div>
           <p class="eyebrow text-accent">From the blog</p>
@@ -122,47 +264,256 @@ const SITES = [
     </section>
   )}
 
-  <!-- One account -->
-  <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6" aria-labelledby="acct-h">
-    <div class="glass-premium grid gap-6 rounded-3xl p-8 md:grid-cols-[1.3fr_1fr] md:items-center">
+  <!-- Community + your own page: claim a URL, see a live preview -->
+  <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="com-h">
+    <div class="claim-grid glass-premium grid gap-10 rounded-3xl p-6 sm:p-10 lg:grid-cols-[1.05fr_1fr] lg:items-center">
       <div>
-        <p class="eyebrow text-accent">One account</p>
-        <h2 id="acct-h" class="display mt-2 text-3xl">Sign in once, everywhere</h2>
+        <p class="eyebrow text-accent">Your professional profile</p>
+        <h2 id="com-h" class="display mt-2 text-3xl sm:text-4xl">Claim your own page on MSDEVBUILD</h2>
         <p class="mt-3 text-muted">
-          Your MSDEVBUILD account works on this site, the blog and Azure Academy. Sign in on one and you are
-          signed in on all of them. One profile, kept private to you.
+          Experience, skills and your Azure Academy certifications on one page, at a link you choose. Share it on
+          LinkedIn with its own preview card. You decide what is public and whether search engines show it.
         </p>
+        <form class="claim mt-6" data-claim autocomplete="off">
+          <label for="claim-name" class="sr-only">Choose your profile URL</label>
+          <span class="claim-pre" aria-hidden="true">msdevbuild.com/u/</span>
+          <input id="claim-name" maxlength="30" placeholder="your-name" spellcheck="false" autocapitalize="none" aria-describedby="claim-status" />
+          <button type="submit" class="btn btn-primary btn-sm">Claim it</button>
+        </form>
+        <p id="claim-status" class="claim-status" role="status" aria-live="polite">3 to 30 characters: letters, numbers and dashes.</p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <a href="/u/" class="btn btn-outline btn-sm">Meet the community</a>
+          <a href="/profile/" class="btn btn-outline btn-sm home-signed-in">Edit my profile</a>
+        </div>
       </div>
-      <ul class="space-y-2 text-sm">
-        <li>✓ Optional: everything here works without an account.</li>
-        <li>✓ Azure Academy progress synced across devices.</li>
-        <li>✓ One profile for every MSDEVBUILD site.</li>
-        <li class="pt-2">
-          <button type="button" class="btn btn-primary home-signed-out" data-account-signin>Sign in with Google</button>
-          <a href="/profile/" class="btn btn-primary home-signed-in">Open my profile</a>
-        </li>
-      </ul>
+
+      <!-- Compact preview; the URL bar follows what the visitor types. -->
+      <figure class="mini" aria-label="Preview of a profile page">
+        <div class="mini-bar" aria-hidden="true"><i></i><i></i><i></i><span class="mini-url">msdevbuild.com/u/<b data-claim-preview>your-name</b></span></div>
+        <div class="mini-cover"></div>
+        <div class="mini-body">
+          <span class="avatar mini-avatar" aria-hidden="true"><span>Y</span></span>
+          <p class="mini-name">Your Name</p>
+          <p class="mini-headline">Cloud Engineer · learning AZ-104</p>
+          <p class="mini-meta">🇲🇾 Kuala Lumpur, Malaysia</p>
+          <p class="mini-open"><b>Open to</b> Cloud engineer roles</p>
+          <ul class="mini-skills" aria-label="Skills"><li>Azure</li><li>Bicep</li><li>C#</li><li>Kubernetes</li></ul>
+          <div class="mini-cert"><span aria-hidden="true">🏅</span><span><b>AZ-900 Ready</b><small>Practice certificate · Azure Academy</small></span></div>
+        </div>
+      </figure>
     </div>
+
+    {members.length > 0 && (
+      <div class="mt-8">
+        <h3 class="text-lg font-bold">Newest members</h3>
+        <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {members.filter((p) => p.searchable !== 'no').slice(0, 6).map((p) => (
+            <li>
+              <a href={`/u/${p.username}/`} class="flex items-center gap-3 rounded-xl border border-default bg-[var(--bg)] p-3 hover:border-[var(--accent)]">
+                <span class="avatar avatar-sm">{p.photo ? <img src={p.photo} alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer" /> : <span>{p.name.charAt(0).toUpperCase()}</span>}</span>
+                <span class="min-w-0">
+                  <span class="block truncate text-sm font-semibold">{p.name} {p.country && flagOf(p.country)}</span>
+                  <span class="block truncate text-xs text-muted">{p.headline || `@${p.username}`}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
   </section>
+
+  <!-- FAQ (visible answers + FAQPage schema: what answer engines quote) -->
+  <section class="mx-auto max-w-4xl px-4 py-14 sm:px-6" aria-labelledby="faq-h">
+    <p class="eyebrow text-accent">Questions</p>
+    <h2 id="faq-h" class="display mt-2 text-3xl">Frequently asked</h2>
+    <div class="mt-6 space-y-3">
+      {FAQ.map((f, i) => (
+        <details id={`faq-${f.id}`} class="faq" open={i === 0}>
+          <summary>{f.q}</summary>
+          <p>{f.a}</p>
+          {f.link && <a href={f.link.href} class="text-sm font-semibold text-accent hover:underline">{f.link.label} →</a>}
+        </details>
+      ))}
+    </div>
+    <p class="mt-6 text-sm text-muted">Something else? <button type="button" class="font-semibold text-accent underline" data-nimbus-open>Ask Nimbus</button></p>
+  </section>
+
+  <AdSlot unit="multiplex" />
 
   <!-- About -->
   <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6" aria-labelledby="about-h">
-    <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
+    <div class="tile flex-col gap-6 sm:flex-row sm:items-center">
       <img src="/author.jpg" alt={BRAND.author} width="96" height="96" loading="lazy" class="size-24 rounded-full object-cover ring-4 ring-[var(--accent-soft)]" />
       <div class="space-y-2">
+        <p class="eyebrow text-accent">Behind MSDEVBUILD</p>
         <h2 id="about-h" class="text-xl font-bold">{BRAND.author}</h2>
         <p class="text-muted">{BRAND.authorTitle} · {BRAND.authorLocation}. MSDEVBUILD is where I teach what I build.</p>
         <SocialLinks />
       </div>
     </div>
   </section>
+
+  <!-- Thank-you, never a gate: last thing on the page, away from the ad units. -->
+  <div class="mx-auto max-w-6xl px-4 pt-4 pb-6 sm:px-6"><SupportCoffee inPage /></div>
 </BaseLayout>
 
+<script>
+  import { usernameProblem, usernameOwner } from '../lib/public-profile';
+
+  // Claim a profile URL: live preview, format check, then availability (public read of usernames/{name}).
+  const claim = document.querySelector<HTMLFormElement>('[data-claim]');
+  if (claim) {
+    const input = claim.querySelector('input')!;
+    const out = document.getElementById('claim-status')!;
+    const preview = document.querySelector('[data-claim-preview]')!;
+    const say = (t: string, kind: '' | 'good' | 'bad' = '') => { out.textContent = t; out.dataset.kind = kind; };
+    let timer = 0, ok = false;
+    const check = async (name: string) => {
+      try {
+        const owner = await usernameOwner(name);
+        if (input.value !== name) return;
+        ok = !owner;
+        say(owner ? `msdevbuild.com/u/${name} is taken. Try another.` : `msdevbuild.com/u/${name} is available.`, owner ? 'bad' : 'good');
+      } catch { ok = true; say('Looks good. Claim it to check and reserve it.'); }
+    };
+    input.addEventListener('input', () => {
+      const v = input.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 30);
+      if (v !== input.value) input.value = v;
+      preview.textContent = v || 'your-name';
+      ok = false; clearTimeout(timer);
+      const problem = v ? usernameProblem(v) : '';
+      if (!v) return say('3 to 30 characters: letters, numbers and dashes.');
+      if (problem) return say(problem, 'bad');
+      say('Checking…');
+      timer = window.setTimeout(() => void check(v), 350);
+    });
+    claim.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = input.value;
+      if (!v || usernameProblem(v)) { say(usernameProblem(v) || 'Pick a name first.', 'bad'); input.focus(); return; }
+      if (!ok && out.dataset.kind === 'bad') { input.focus(); return; }
+      location.href = `/profile/?u=${encodeURIComponent(v)}#visibility`;
+    });
+  }
+
+  const bar = document.querySelector<HTMLFormElement>('[data-ask-bar]');
+  bar?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = bar.querySelector('input')!;
+    const q = input.value.trim();
+    // Hand the question to Ask Nimbus (AskNimbus.astro listens for [data-nimbus-open]).
+    const b = document.createElement('button');
+    b.hidden = true; b.dataset.nimbusOpen = q;
+    document.body.append(b); b.click(); b.remove();
+    input.value = '';
+  });
+</script>
+
 <style is:global>
-  /* Show the right call to action for signed-in and signed-out visitors
-     (<html data-auth> is set by @msdevbuild/config/account). */
   .home-signed-in { display: none !important; }
   html[data-auth='in'] .home-signed-in { display: inline-flex !important; }
   html[data-auth='in'] .home-signed-out,
   html[data-auth='none'] .home-signed-out { display: none !important; }
+</style>
+
+<style>
+  .hero-glow {
+    position: absolute; inset: -20% -10% auto auto; width: 60vmax; height: 60vmax; border-radius: 999px;
+    background: radial-gradient(closest-side, rgb(0 120 212 / .18), rgb(75 63 192 / .10) 55%, transparent 70%);
+    pointer-events: none;
+  }
+  .ask-bar {
+    display: flex; align-items: center; gap: .5rem; max-width: 34rem; padding: .35rem .35rem .35rem 1rem;
+    border-radius: 999px; border: 1px solid var(--glass-line); background: var(--glass); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px);
+  }
+  .ask-bar:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ask-bar-ico { color: var(--accent); }
+  .ask-bar input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .95rem; outline: none; }
+
+  .stage { position: relative; display: grid; place-items: center; min-height: 22rem; }
+  .stage-ring {
+    position: absolute; width: min(22rem, 80vw); aspect-ratio: 1; border-radius: 999px;
+    background: var(--gp-fill); border: 1px solid var(--glass-line); box-shadow: var(--gp-shadow);
+  }
+  .stage-ring::after {
+    content: ''; position: absolute; inset: 12%; border-radius: inherit;
+    background: radial-gradient(circle at 35% 30%, var(--gp-blob-b), transparent 60%), radial-gradient(circle at 70% 75%, var(--gp-blob-a), transparent 55%);
+    filter: blur(18px); opacity: .7;
+  }
+  .stage-bot { position: relative; z-index: 1; }
+  .float {
+    position: absolute; z-index: 2; padding: .55rem .9rem; border-radius: 1rem; font-size: .82rem; white-space: nowrap;
+    border: 1px solid var(--glass-line); background: var(--gp-fill); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px);
+    animation: bob 6s ease-in-out infinite;
+  }
+  .float b { color: var(--accent-deep); margin-right: .25rem; }
+  .f1 { top: 8%; left: 2%; }
+  .f2 { top: 46%; right: 0; animation-delay: -2s; }
+  .f3 { bottom: 6%; left: 10%; animation-delay: -4s; }
+  @keyframes bob { 50% { transform: translateY(-8px); } }
+  @media (max-width: 1023px) { .stage { display: none; } }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1px; overflow: hidden; border-radius: 1.25rem; border: 1px solid var(--glass-line); background: var(--border); box-shadow: var(--glass-shadow); }
+  .stats > div { display: flex; flex-direction: column-reverse; gap: .2rem; padding: 1.1rem 1.3rem; background: var(--bg); }
+  .stats dd { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; background: var(--gp-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stats dt { font-size: .82rem; color: var(--text-muted); }
+
+  .band { background: var(--band-subtle); border-block: 1px solid var(--border); }
+  .step-n { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 999px; background: var(--nav-active); color: #fff; font-weight: 800; }
+
+  .popular { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .85rem; }
+  .popular span { color: var(--text-muted); margin-right: .2rem; }
+  .popular a { padding: .25rem .7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-weight: 600; }
+  .popular a:hover { border-color: var(--accent); color: var(--accent-deep); }
+  .soon { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .soon li { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .75rem; border-radius: 999px; border: 1px dashed var(--border); font-size: .82rem; color: var(--text-muted); }
+  .soon-code { font-weight: 800; color: var(--text); }
+  .soon-next { padding: 0 .45rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); font-weight: 700; font-size: .72rem; }
+  .compare { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .compare-col { padding: 1.3rem 1.5rem; border-radius: 1.2rem; border: 1px solid var(--border); background: var(--bg); }
+  .compare-col ul { display: grid; gap: .55rem; font-size: .92rem; }
+  .compare-col:not(.compare-us) li { color: var(--text-muted); }
+  .compare-us { border-color: var(--accent); background: var(--gp-fill); box-shadow: var(--glass-shadow); }
+  .compare-us li { font-weight: 600; }
+  .compare-h { margin-bottom: .8rem; font-weight: 800; }
+  /* Grid and flex children may shrink below their text width (the preview URL bar is one line). */
+  .claim-grid > *, .mini-url { min-width: 0; }
+  .claim { display: flex; align-items: center; gap: .4rem; max-width: 30rem; padding: .3rem .3rem .3rem 1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); box-shadow: var(--glass-shadow); }
+  .claim:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .claim-pre { color: var(--text-muted); font-size: .92rem; white-space: nowrap; }
+  .claim input { flex: 1; min-width: 0; padding: .55rem 0; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 700; outline: none; }
+  .claim-status { min-height: 1.2rem; margin: .5rem 0 0 1rem; font-size: .84rem; color: var(--text-muted); }
+  .claim-status[data-kind='good'] { color: #107c10; }
+  .claim-status[data-kind='bad'] { color: #c42b1c; }
+  :global([data-theme='dark']) .claim-status[data-kind='good'] { color: #6ccb5f; }
+  @media (max-width: 420px) { .claim-pre { font-size: .78rem; } }
+
+  .mini { width: 100%; max-width: 26rem; margin: 0 auto; overflow: hidden; border-radius: 1.1rem; border: 1px solid var(--border); background: var(--bg); box-shadow: var(--gp-shadow); }
+  .mini-bar { display: flex; align-items: center; gap: .3rem; padding: .55rem .8rem; border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
+  .mini-bar i { width: .55rem; height: .55rem; border-radius: 999px; background: var(--border); }
+  .mini-url { flex: 1; margin-left: .5rem; padding: .2rem .7rem; overflow: hidden; border-radius: 999px; background: var(--bg); font-size: .78rem; color: var(--text-muted); white-space: nowrap; text-overflow: ellipsis; }
+  .mini-url b { color: var(--accent-deep); }
+  .mini-cover { height: 4.5rem; background: linear-gradient(120deg, #4b3fc0, #0ea5e9 55%, #22c55e); }
+  .mini-body { display: flex; flex-direction: column; gap: .2rem; padding: 0 1.2rem 1.2rem; }
+  .mini-avatar { position: relative; z-index: 1; width: 4.5rem; height: 4.5rem; margin-top: -2.25rem; font-size: 1.8rem; box-shadow: 0 0 0 4px var(--bg); }
+  .mini-name { margin: .4rem 0 0; font-size: 1.2rem; font-weight: 800; }
+  .mini-headline { margin: 0; font-size: .9rem; }
+  .mini-meta { margin: 0; font-size: .8rem; color: var(--text-muted); }
+  .mini-open { align-self: flex-start; margin: .5rem 0 0; padding: .35rem .7rem; border-radius: .6rem; background: var(--accent-soft); font-size: .78rem; }
+  .mini-open b { margin-right: .3rem; }
+  .mini-skills { display: flex; flex-wrap: wrap; gap: .35rem; margin: .6rem 0 0; padding: 0; list-style: none; }
+  .mini-skills li { padding: .2rem .6rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-subtle); font-size: .75rem; font-weight: 600; }
+  .mini-cert { display: flex; align-items: center; gap: .6rem; margin-top: .7rem; padding: .55rem .7rem; border-radius: .7rem; border: 1px solid var(--border); font-size: .82rem; }
+  .mini-cert span:last-child { display: grid; }
+  .mini-cert small { color: var(--text-muted); }
+
+  .faq { border-radius: 1rem; border: 1px solid var(--border); background: var(--glass); padding: 0 1.1rem; }
+  .faq[open] { border-color: var(--accent); }
+  .faq summary { cursor: pointer; padding: 1rem 0; font-weight: 650; list-style: none; display: flex; justify-content: space-between; gap: 1rem; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; font-size: 1.3rem; line-height: 1; color: var(--accent); }
+  .faq[open] summary::after { content: '–'; }
+  .faq p { margin: 0 0 .7rem; color: var(--text-muted); }
+  .faq a { display: inline-block; margin-bottom: 1rem; }
 </style>

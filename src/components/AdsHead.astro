@@ -1,0 +1,42 @@
+---
+/**
+ * Google AdSense and Analytics, once per page, in <head>.
+ * Sets <html data-ads="live|debug|off"> before paint so ad slots reserve space
+ * only when an ad can actually load. Rules and console settings: ADS in src/config.ts.
+ */
+import { ADS, GA_ID, isAdFreePath } from '../config';
+interface Props { noAds?: boolean }
+const adFree = !ADS.enabled || Astro.props.noAds || isAdFreePath(Astro.url.pathname);
+const { client, liveHost } = ADS;
+const ga = GA_ID;
+---
+<meta name="google-adsense-account" content={client} />
+<link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin="anonymous" />
+<script is:inline define:vars={{ adFree, client, liveHost, ga }}>
+  (() => {
+    const d = document.documentElement;
+    const live = location.hostname === liveHost;
+    const debug = /[?&]ads=debug\b/.test(location.search);
+    const on = !adFree && navigator.onLine !== false && (live || debug);
+    d.dataset.ads = on ? (debug ? 'debug' : 'live') : 'off';
+    if (on && !debug) {
+      const s = document.createElement('script');
+      s.async = true;
+      s.crossOrigin = 'anonymous';
+      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + client;
+      d.firstElementChild.appendChild(s);
+    }
+    // Analytics: live site only, never localhost or previews; respects Do Not Track / GPC.
+    const dnt = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+    if (ga && live && !dnt) {
+      const g = document.createElement('script');
+      g.async = true;
+      g.src = 'https://www.googletagmanager.com/gtag/js?id=' + ga;
+      d.firstElementChild.appendChild(g);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', ga);
+    }
+  })();
+</script>

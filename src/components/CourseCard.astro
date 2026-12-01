@@ -1,0 +1,35 @@
+---
+/** One card in the catalog (Coursera-style): artwork, provider, title, facts, level and type. */
+import { KIND_LABEL, type Item } from '../lib/catalog';
+interface Props { item: Item; eager?: boolean }
+const { item: it, eager = false } = Astro.props;
+const Tag = it.live && it.url ? 'a' : 'div';
+const hue: Record<string, string> = { azure: '#0078d4', ai: '#6b3fd4', security: '#0f7b6c', github: '#24292f', architecture: '#c2410c', 'dotnet-mobile': '#512bd4' };
+---
+<Tag
+  href={Tag === 'a' ? it.url : undefined}
+  class:list={['ccard', { 'ccard-soon': !it.live }]}
+  data-card
+  data-kind={it.kind}
+  data-topic={it.topic}
+  data-level={it.level}
+  data-live={it.live ? '1' : '0'}
+  data-q={`${it.title} ${it.badge ?? ''} ${it.keywords}`.toLowerCase()}
+  aria-disabled={it.live ? undefined : 'true'}
+>
+  <div class="ccard-art" style={`--hue:${hue[it.topic]}`}>
+    {it.image ? (
+      <img src={it.image} alt="" width="1200" height="630" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+    ) : (
+      <span class="ccard-ico" aria-hidden="true">{it.icon}</span>
+    )}
+    {it.badge && !it.image && <span class="ccard-badge">{it.badge}</span>}
+    {!it.live && <span class="ccard-soon-tag">Coming soon</span>}
+  </div>
+  <div class="ccard-body">
+    <p class="ccard-provider"><img src="/favicon.svg" alt="" width="16" height="16" />{it.provider}</p>
+    <p class="ccard-title">{it.title}</p>
+    {it.facts.length > 0 && <p class="ccard-facts">{it.facts.filter(Boolean).join(' · ')}</p>}
+    <p class="ccard-meta">{it.level} · {KIND_LABEL[it.kind]}</p>
+  </div>
+</Tag>

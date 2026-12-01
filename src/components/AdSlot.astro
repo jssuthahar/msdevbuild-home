@@ -1,0 +1,33 @@
+---
+/**
+ * One AdSense unit, clearly labelled and set apart from site content.
+ *   display    responsive unit between page sections
+ *   multiplex  "you may also like" grid, end of page only
+ * Shows nothing unless <html data-ads> is live or debug (AdsHead.astro), and
+ * collapses if Google has no ad to fill it with.
+ */
+import { ADS } from '../config';
+interface Props { unit: 'display' | 'multiplex'; class?: string }
+const { unit, class: cls = '' } = Astro.props;
+const slot = ADS.slots[unit];
+---
+{slot && (
+  <aside class:list={['ad-host', cls]} data-unit={unit} data-msdb-feature="ads" aria-label="Advertisement">
+    <span class="ad-label">Advertisement</span>
+    <div class="ad-debug" aria-hidden="true">AdSense · {unit} · slot {slot}</div>
+    {unit === 'display' ? (
+      <ins class="adsbygoogle" style="display:block" data-ad-client={ADS.client} data-ad-slot={slot} data-ad-format="auto" data-full-width-responsive="true"></ins>
+    ) : (
+      <ins class="adsbygoogle" style="display:block" data-ad-client={ADS.client} data-ad-slot={slot} data-ad-format="autorelaxed"></ins>
+    )}
+  </aside>
+)}
+
+<script>
+  // One fill request per unit, live only (debug draws the grey box instead).
+  if (document.documentElement.dataset.ads === 'live') {
+    document.querySelectorAll('ins.adsbygoogle:not([data-adsbygoogle-status])').forEach(() => {
+      try { ((window as any).adsbygoogle = (window as any).adsbygoogle || []).push({}); } catch { /* blocked */ }
+    });
+  }
+</script>
