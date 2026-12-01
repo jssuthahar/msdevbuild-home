@@ -1,252 +1,66 @@
 ---
 /**
- * Timed practice exam for a live Python Academy path. Questions are drawn at
- * random from the course's lesson quizzes, options are shuffled, the timer
- * auto-submits, and every answer is explained afterwards. Attempts are kept in
- * this browser. Ad-free (config.ts adFreePaths): an exam is a form.
+ * Python Academy examination: certification (strict) and practice modes.
+ * The screen and engine are shared by every MSDEVBUILD exam
+ * (@msdevbuild/config: components/exam/ExamRunner.astro + src/exam/); this page
+ * supplies the course, its sealed paper URL, the Python highlighter and the
+ * progress hook that certificates read. Bank: src/data/python/exam/.
+ * Ad-free (config.ts adFreePaths).
  */
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
-import { PY_COURSES, DISCLAIMER, questionPool, courseLessons, type PyCourse } from '../../../data/python';
+import ExamRunner from '@msdevbuild/config/components/exam/ExamRunner.astro';
+import { PY_COURSES, DISCLAIMER, type PyCourse } from '../../../data/python';
+import { EXAMS } from '../../../data/python/exam';
 import { breadcrumbSchema } from '../../../lib/python/schema';
 import { pyLearnChrome } from '../../../lib/python/learn-course';
-import CertPromo from '../../../components/python/CertPromo.astro';
 
 export function getStaticPaths() {
-  return PY_COURSES.filter((c) => c.status === 'live' && c.exam).map((course) => ({ params: { course: course.slug }, props: { course } }));
+  return PY_COURSES.filter((c) => c.status === 'live' && EXAMS[c.slug]).map((course) => ({ params: { course: course.slug }, props: { course } }));
 }
 const { course: c } = Astro.props as { course: PyCourse };
-const exam = c.exam!;
-const pool = questionPool(c);
-const count = Math.min(exam.questions, pool.length);
-const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `/python/${c.slug}/` }, { name: 'Practice exam', href: `/python/exam/${c.slug}/` }];
-const config = { course: c.slug, count, minutes: exam.minutes, pass: exam.pass, lessons: courseLessons(c).length };
+const spec = EXAMS[c.slug];
+const cert = spec.modes.cert;
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `/python/${c.slug}/` }, { name: 'Examination', href: `/python/exam/${c.slug}/` }];
 ---
 <BaseLayout
-  title={`${c.code} Python Practice Exam: ${count} Questions`}
-  description={`Free timed ${c.code} ${c.name} practice exam: ${count} random multiple-choice questions, ${exam.minutes} minutes, ${exam.pass}% to pass, every answer explained.`}
+  title={`${c.code} ${c.name} Certification Exam`}
+  description={`${c.code} ${c.name} examination: one question at a time, ${cert.minutes}-minute timer that cannot be paused, mixed question formats and a ${cert.pass}% pass mark.`}
   schema={[breadcrumbSchema(crumbs)]}
   learn={pyLearnChrome(c)}
 >
-  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6" data-exam>
-    <script type="application/json" data-pool set:html={JSON.stringify(pool).replace(/</g, '\\u003c')} />
-    <script type="application/json" data-config set:html={JSON.stringify(config)} />
-
-    <!-- Intro -->
-    <section data-screen="intro">
-      <Breadcrumbs items={crumbs} />
-      <p class="eyebrow mt-6 text-accent">{c.code} · {c.name}</p>
-      <h1 class="display mt-2 text-4xl tracking-tight">{c.code} practice exam</h1>
-      <p class="mt-3 text-lg text-muted">{count} multiple-choice questions picked at random from {pool.length}, covering every lesson in {c.code}. Four options each, one correct answer.</p>
-      <ul class="exam-rules">
-        <li><strong>{exam.minutes} min</strong><span>Countdown timer. The exam submits itself at zero.</span></li>
-        <li><strong>{exam.pass}%</strong><span>Pass mark ({Math.ceil((count * exam.pass) / 100)} of {count}).</span></li>
-        <li><strong>Random</strong><span>New questions and option order on every attempt.</span></li>
-        <li><strong>Explained</strong><span>See why each answer is right after you submit.</span></li>
-      </ul>
-      <button type="button" class="btn btn-primary mt-6" data-start>Start the exam</button>
-      <div class="mt-8" data-history hidden>
-        <h2 class="text-lg font-bold">Your attempts</h2>
-        <table class="exam-hist mt-2"><thead><tr><th scope="col">Date</th><th scope="col">Score</th><th scope="col">Time</th><th scope="col">Result</th></tr></thead><tbody></tbody></table>
-      </div>
-      <div class="mt-8"><CertPromo course={c} variant="slim" tracker heading="Pass this exam, get your certificate" /></div>
-      <p class="mt-8 text-xs text-muted">{DISCLAIMER} Questions are original and written for MSDEVBUILD.</p>
-    </section>
-
-    <!-- Exam -->
-    <section data-screen="exam" hidden>
-      <div class="exam-top">
-        <p class="font-bold">{c.code} · Question <span data-qn>1</span> of {count}</p>
-        <p class="exam-timer" data-timer role="timer" aria-live="off">--:--</p>
-      </div>
-      <div class="exam-bar" aria-hidden="true"><span data-answered-bar></span></div>
-      <form data-qform class="mt-6">
-        <fieldset>
-          <legend class="text-xl font-bold" data-qtext></legend>
-          <div class="exam-opts mt-4" data-opts></div>
-        </fieldset>
-      </form>
-      <div class="mt-6 flex flex-wrap items-center gap-3">
-        <button type="button" class="btn btn-outline" data-prev>← Previous</button>
-        <button type="button" class="btn btn-outline" data-flag aria-pressed="false">⚑ Flag for review</button>
-        <button type="button" class="btn btn-primary" data-next>Next →</button>
-        <button type="button" class="btn btn-primary" data-submit>Submit exam</button>
-      </div>
-      <nav class="exam-grid mt-8" aria-label="Jump to question" data-grid></nav>
-    </section>
-
-    <!-- Result -->
-    <section data-screen="result" hidden>
-      <div class="exam-result" data-result-box>
-        <p class="eyebrow" data-verdict></p>
-        <p class="exam-score" data-score></p>
-        <p class="text-muted" data-meta></p>
-        <p class="mt-2 text-sm" data-cert></p>
-        <div class="mt-4 flex flex-wrap gap-3">
-          <button type="button" class="btn btn-primary" data-retake>Take a new exam</button>
-          <a href={`/python/${c.slug}/`} class="btn btn-outline">Back to {c.code}</a>
-        </div>
-      </div>
-      <h2 class="mt-10 text-2xl font-bold">Review your answers</h2>
-      <ol class="exam-review mt-4" data-review></ol>
-    </section>
-  </div>
+  <ExamRunner
+    course={c.slug}
+    code={c.code}
+    name={c.name}
+    title={spec.title}
+    bankSize={spec.bank.length}
+    modes={spec.modes}
+    paperUrl={`/python/exam/${c.slug}/paper.json`}
+    revisionHref={`/python/${c.slug}/{lesson}/`}
+    certHref={`/python/certificate/?course=${c.slug}`}
+    courseHref={`/python/${c.slug}/`}
+    note={`${DISCLAIMER} Questions are original and written for Python Academy.`}
+  >
+    <Breadcrumbs items={crumbs} />
+  </ExamRunner>
 </BaseLayout>
 
 <script>
-  import { load, update, XP } from '../../../lib/python/progress';
-  type Q = { q: string; options: string[]; answer: number; why: string; from: string };
-  type Item = { q: string; options: string[]; correct: number; why: string; from: string };
+  import { mountExam } from '@msdevbuild/config/exam';
+  import { highlight } from '../../../lib/python/highlight';
+  import { update, XP } from '../../../lib/python/progress';
 
-  const root = document.querySelector<HTMLElement>('[data-exam]')!;
-  const pool: Q[] = JSON.parse(root.querySelector('[data-pool]')!.textContent!);
-  const cfg = JSON.parse(root.querySelector('[data-config]')!.textContent!) as { course: string; count: number; minutes: number; pass: number; lessons: number };
-  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const screens = ['intro', 'exam', 'result'].map((s) => $(`[data-screen="${s}"]`));
-  const show = (name: string) => { screens.forEach((s) => (s.hidden = s.dataset.screen !== name)); window.scrollTo({ top: 0 }); };
-
-  const shuffle = <T,>(a: T[]) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-
-  let items: Item[] = [], answers: (number | null)[] = [], flags: boolean[] = [], cur = 0, endAt = 0, startAt = 0, tick = 0, done = false;
-
-  function history() {
-    const list = load().exams[cfg.course] ?? [];
-    const box = $('[data-history]');
-    box.hidden = !list.length;
-    box.querySelector('tbody')!.innerHTML = list.slice().reverse().slice(0, 10).map((a) =>
-      `<tr><td>${new Date(a.at).toLocaleString()}</td><td>${a.score}/${a.total} (${a.pct}%)</td><td>${mmss(a.secs)}</td><td>${a.passed ? '✓ Passed' : 'Not passed'}</td></tr>`).join('');
-  }
-
-  function start() {
-    items = shuffle(pool).slice(0, cfg.count).map((q) => {
-      const order = shuffle([0, 1, 2, 3]);
-      return { q: q.q, options: order.map((i) => q.options[i]), correct: order.indexOf(q.answer), why: q.why, from: q.from };
-    });
-    answers = items.map(() => null);
-    flags = items.map(() => false);
-    cur = 0; done = false;
-    startAt = Date.now();
-    endAt = startAt + cfg.minutes * 60_000;
-    $('[data-grid]').innerHTML = items.map((_, i) => `<button type="button" data-go="${i}" aria-label="Question ${i + 1}">${i + 1}</button>`).join('');
-    show('exam');
-    render();
-    clearInterval(tick);
-    tick = window.setInterval(timer, 500);
-    timer();
-  }
-
-  function timer() {
-    const left = Math.max(0, Math.round((endAt - Date.now()) / 1000));
-    const t = $('[data-timer]');
-    t.textContent = mmss(left);
-    t.dataset.low = String(left <= 60);
-    if (left === 60) t.setAttribute('aria-live', 'assertive');
-    if (left <= 0) submit(true);
-  }
-
-  function render() {
-    const it = items[cur];
-    $('[data-qn]').textContent = String(cur + 1);
-    $('[data-qtext]').textContent = it.q;
-    $('[data-opts]').innerHTML = it.options.map((o, i) =>
-      `<label><input type="radio" name="opt" value="${i}" ${answers[cur] === i ? 'checked' : ''}/> <span>${esc(o)}</span></label>`).join('');
-    $<HTMLButtonElement>('[data-prev]').disabled = cur === 0;
-    $<HTMLButtonElement>('[data-next]').hidden = cur === items.length - 1;
-    const flag = $('[data-flag]');
-    flag.setAttribute('aria-pressed', String(flags[cur]));
-    const n = answers.filter((a) => a !== null).length;
-    $('[data-answered-bar]').style.width = `${(n / items.length) * 100}%`;
-    root.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b, i) => {
-      b.dataset.answered = String(answers[i] !== null);
-      b.dataset.flagged = String(flags[i]);
-      b.toggleAttribute('aria-current', i === cur);
-    });
-  }
-
-  function submit(auto = false) {
-    if (done) return;
-    if (!auto) {
-      const open = answers.filter((a) => a === null).length;
-      if (!confirm(open ? `${open} question${open > 1 ? 's are' : ' is'} unanswered. Submit anyway?` : 'Submit your exam?')) return;
-    }
-    done = true;
-    clearInterval(tick);
-    const score = items.reduce((s, it, i) => s + Number(answers[i] === it.correct), 0);
-    const pct = Math.round((score / items.length) * 100);
-    const passed = pct >= cfg.pass;
-    const secs = Math.min(cfg.minutes * 60, Math.round((Date.now() - startAt) / 1000));
-    const p = update((p) => {
-      const firstPass = passed && !(p.exams[cfg.course] ?? []).some((a) => a.passed);
-      (p.exams[cfg.course] ??= []).push({ score, total: items.length, pct, passed, secs, at: new Date().toISOString() });
-      if (firstPass) p.xp += XP.examPass;
-    });
-    const lessonsDone = Object.entries(p.lessons).filter(([k, v]) => k.startsWith(cfg.course + '/') && v.done).length;
-    $('[data-result-box]').dataset.passed = String(passed);
-    $('[data-verdict]').textContent = passed ? 'Passed' : 'Not passed yet';
-    $('[data-score]').textContent = `${pct}%`;
-    $('[data-meta]').textContent = `${score} of ${items.length} correct · pass mark ${cfg.pass}% · ${mmss(secs)}${auto ? ' · time ran out' : ''}`;
-    const certEl = $('[data-cert]');
-    if (passed) {
-      certEl.innerHTML = `<a class="btn btn-accent mt-2" href="/python/certificate/?course=${cfg.course}">🏆 Get your certificate</a>`
-        + (lessonsDone < cfg.lessons ? `<span class="ml-3 text-muted">${lessonsDone} of ${cfg.lessons} lessons done: finishing them makes the certificate mean more.</span>` : '');
-    } else {
-      certEl.textContent = 'Review the explanations below, revisit those lessons, then try a fresh set of questions.';
-    }
-    $('[data-review]').innerHTML = items.map((it, i) => {
-      const a = answers[i];
-      const ok = a === it.correct;
-      return `<li data-ok="${ok}"><p class="font-bold">${i + 1}. ${esc(it.q)}</p>
-        <p>${ok ? '✓' : '✗'} Your answer: ${a === null ? '<em>not answered</em>' : esc(it.options[a])}</p>
-        ${ok ? '' : `<p>Correct answer: <strong>${esc(it.options[it.correct])}</strong></p>`}
-        <p class="text-muted">${esc(it.why)} <span class="text-xs">(Lesson: ${esc(it.from)})</span></p></li>`;
-    }).join('');
-    show('result');
-    history();
-  }
-
-  $('[data-opts]').addEventListener('change', (e) => { answers[cur] = Number((e.target as HTMLInputElement).value); render(); });
-  $('[data-prev]').addEventListener('click', () => { if (cur > 0) { cur--; render(); } });
-  $('[data-next]').addEventListener('click', () => { if (cur < items.length - 1) { cur++; render(); } });
-  $('[data-flag]').addEventListener('click', () => { flags[cur] = !flags[cur]; render(); });
-  $('[data-grid]').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (b) { cur = Number(b.dataset.go); render(); } });
-  $('[data-submit]').addEventListener('click', () => submit());
-  $('[data-start]').addEventListener('click', start);
-  $('[data-retake]').addEventListener('click', start);
-  window.addEventListener('beforeunload', (e) => { if (!screens[1].hidden && !done) e.preventDefault(); });
-  history();
+  mountExam({
+    highlight,
+    // Certification results feed the course certificate (src/lib/python/certificate.ts).
+    onResult: ({ course, certifies, result }) => {
+      if (!certifies) return;
+      update((p) => {
+        const firstPass = result.passed && !(p.exams[course] ?? []).some((a) => a.passed);
+        (p.exams[course] ??= []).push({ score: result.score, total: result.max, pct: result.pct, passed: result.passed, secs: result.secs, at: result.at });
+        if (firstPass) p.xp += XP.examPass;
+      });
+    },
+  });
 </script>
-
-<style>
-  .exam-rules { display: grid; gap: .75rem; margin-top: 1.5rem; padding: 0; list-style: none; }
-  @media (min-width: 640px) { .exam-rules { grid-template-columns: repeat(4, 1fr); } }
-  .exam-rules li { display: flex; flex-direction: column; gap: .2rem; padding: 1rem; border-radius: 1rem; border: 1px solid var(--border); background: var(--glass); }
-  .exam-rules strong { font-size: 1.4rem; color: var(--accent); }
-  .exam-rules span { font-size: .85rem; color: var(--text-muted); }
-  .exam-hist { width: 100%; border-collapse: collapse; font-size: .9rem; }
-  .exam-hist :is(th, td) { padding: .45rem .6rem; border-bottom: 1px solid var(--border); text-align: left; }
-  .exam-top { position: sticky; top: var(--header-h); z-index: 5; display: flex; justify-content: space-between; align-items: center; padding: .6rem 0; background: var(--bg); }
-  .exam-timer { padding: .35rem .8rem; border-radius: 999px; background: var(--ink); color: var(--ink-text); font: 700 1rem/1 var(--font-mono, ui-monospace, monospace); }
-  .exam-timer[data-low='true'] { background: #b42318; color: #fff; }
-  .exam-bar { height: .35rem; overflow: hidden; border-radius: 999px; background: var(--bg-subtle); }
-  .exam-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #0078d4, #00b7c3); transition: width .3s; }
-  .exam-opts { display: grid; gap: .6rem; }
-  .exam-opts :global(label) { display: flex; gap: .7rem; padding: .85rem 1rem; border-radius: .9rem; border: 1px solid var(--border); background: var(--glass); cursor: pointer; }
-  .exam-opts :global(label:has(input:checked)) { border-color: var(--accent); background: var(--accent-soft); }
-  .exam-opts :global(input) { accent-color: var(--accent); }
-  .exam-grid { display: flex; flex-wrap: wrap; gap: .4rem; }
-  .exam-grid :global(button) { width: 2.4rem; height: 2.4rem; border-radius: .6rem; border: 1px solid var(--border); background: var(--bg); font-weight: 700; font-size: .85rem; cursor: pointer; }
-  .exam-grid :global(button[data-answered='true']) { background: var(--accent-soft); border-color: var(--accent); }
-  .exam-grid :global(button[data-flagged='true']) { box-shadow: inset 0 -3px 0 #c27c0e; }
-  .exam-grid :global(button[aria-current]) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .exam-result { padding: 1.5rem; border-radius: 1.25rem; border: 1px solid var(--border); background: var(--glass); }
-  .exam-result[data-passed='true'] { border-color: #107c10; }
-  .exam-result[data-passed='true'] .eyebrow { color: #107c10; }
-  .exam-result[data-passed='false'] .eyebrow { color: #b42318; }
-  .exam-score { margin: .3rem 0; font-size: 3rem; font-weight: 800; line-height: 1; }
-  .exam-review { display: grid; gap: .8rem; padding: 0; list-style: none; }
-  .exam-review :global(li) { display: grid; gap: .3rem; padding: 1rem; border-radius: 1rem; border: 1px solid var(--border); border-left: 4px solid #107c10; }
-  .exam-review :global(li[data-ok='false']) { border-left-color: #b42318; }
-  .exam-review :global(p) { margin: 0; }
-</style>

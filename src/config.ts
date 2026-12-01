@@ -6,8 +6,8 @@ import { BRAND, ADSENSE, ANALYTICS } from '@msdevbuild/config';
 
 export const SITE = {
   id: 'home',
-  url: 'https://msdevbuild.com',
-  host: 'msdevbuild.com',
+  url: 'https://www.msdevbuild.com',
+  host: 'www.msdevbuild.com',
   title: 'MSDEVBUILD',
   tagline: 'Learn. Think. Build.',
   description:
@@ -61,7 +61,7 @@ export const ADS = {
   enabled: true,
   /** Publisher account, shared by every MSDEVBUILD site (@msdevbuild/config ADSENSE). */
   client: ADSENSE.client,
-  liveHost: 'msdevbuild.com',
+  liveHost: 'www.msdevbuild.com',
   slots: {
     display: '6724417913',
     multiplex: '4098254574',

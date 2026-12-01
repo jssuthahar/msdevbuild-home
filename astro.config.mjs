@@ -9,7 +9,7 @@ const PY_UPDATED = readFileSync(new URL('./src/data/python/courses.ts', import.m
 
 export default defineConfig({
   
-  site: 'https://msdevbuild.com',
+  site: 'https://www.msdevbuild.com',
   trailingSlash: 'ignore',
   build: { format: 'directory' },
   // The profile page is personal: keep it out of the sitemap.

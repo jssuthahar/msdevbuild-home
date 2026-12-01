@@ -38,7 +38,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
 const schema = [
   breadcrumbSchema(crumbs),
   kids
-    ? { '@type': 'LearningResource', name: `${c.title}: Python learning path`, description: c.intro, url: abs(`/python/careers/${c.slug}/`), audience: { '@type': 'EducationalAudience', educationalRole: 'student', suggestedMinAge: 8, suggestedMaxAge: 14 }, isAccessibleForFree: true, provider: { '@id': 'https://msdevbuild.com/#organization' } }
+    ? { '@type': 'LearningResource', name: `${c.title}: Python learning path`, description: c.intro, url: abs(`/python/careers/${c.slug}/`), audience: { '@type': 'EducationalAudience', educationalRole: 'student', suggestedMinAge: 8, suggestedMaxAge: 14 }, isAccessibleForFree: true, provider: { '@id': 'https://www.msdevbuild.com/#organization' } }
     : { '@type': 'Occupation', name: c.title, description: c.intro, skills: c.skills.map((s) => s.name).join(', '), responsibilities: c.responsibilities.join('; '), occupationalCategory: '15-1252 Software Developers', url: abs(`/python/careers/${c.slug}/`) },
   faqSchema(faq),
 ];

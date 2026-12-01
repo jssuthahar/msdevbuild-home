@@ -15,7 +15,7 @@ import type { PublicProfile } from './public-profile';
 import { PRO_LIMITS } from './public-profile';
 
 export const AZURE = 'https://azure.msdevbuild.com';
-export const SITE_URL = 'https://msdevbuild.com';
+export const SITE_URL = 'https://www.msdevbuild.com';
 
 /* ------------------------------------------------------------ escaping */
 

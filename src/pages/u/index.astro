@@ -9,9 +9,9 @@ import { listPublicProfiles } from '../../lib/public-profile';
 // Only members who allow search engines are listed here (the rest are reachable by link only).
 const people = (await listPublicProfiles()).filter((p) => p.searchable !== 'no');
 const schema = [{
-  '@type': 'CollectionPage', name: 'MSDEVBUILD community', url: 'https://msdevbuild.com/u/',
+  '@type': 'CollectionPage', name: 'MSDEVBUILD community', url: 'https://www.msdevbuild.com/u/',
   mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: people.slice(0, 100).map((p, i) => ({
-    '@type': 'ListItem', position: i + 1, url: `https://msdevbuild.com/u/${p.username}/`, name: p.name,
+    '@type': 'ListItem', position: i + 1, url: `https://www.msdevbuild.com/u/${p.username}/`, name: p.name,
   })) },
 }];
 ---
