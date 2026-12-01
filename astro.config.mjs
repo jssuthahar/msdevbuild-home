@@ -4,6 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+  
   site: 'https://msdevbuild.com',
   trailingSlash: 'ignore',
   build: { format: 'directory' },
