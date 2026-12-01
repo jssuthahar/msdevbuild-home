@@ -139,16 +139,29 @@ class _StepLimit(Exception):
     pass
 
 
+def _items(value):
+    """Structured contents for the scene: list/tuple/set items, dict pairs (first 8)."""
+    try:
+        if isinstance(value, (list, tuple, set)):
+            return [repr(v)[:24] for v in list(value)[:8]]
+        if isinstance(value, dict):
+            return [[repr(k)[:16], repr(v)[:16]] for k, v in list(value.items())[:8]]
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def _describe(name, value):
+    text = repr(value)
+    return [name, type(value).__name__, text if len(text) <= 80 else text[:77] + "...", _items(value)]
+
+
+def _skip(name, value):
+    return name.startswith("__") or name == "input" or isinstance(value, (types.ModuleType, types.FunctionType, type))
+
+
 def _snapshot(frame):
-    out = []
-    for name, value in frame.f_locals.items():
-        if name.startswith("__") or name == "input":
-            continue
-        if isinstance(value, (types.ModuleType, types.FunctionType, type)):
-            continue
-        text = repr(value)
-        out.append([name, type(value).__name__, text if len(text) <= 80 else text[:77] + "..."])
-    return out
+    return [_describe(k, v) for k, v in frame.f_locals.items() if not _skip(k, v)]
 
 
 def __msdb_trace(code, stdin=""):
@@ -167,6 +180,9 @@ def __msdb_trace(code, stdin=""):
                 raise _StepLimit()
             scope = "global" if frame.f_code.co_name == "<module>" else f"{frame.f_code.co_name}()"
             steps.append({"line": frame.f_lineno, "scope": scope, "vars": _snapshot(frame), "out": sink.value()})
+        elif event == "return" and frame.f_code.co_name != "<module>":
+            # A function hands back its result: the scene shows it leaving the machine.
+            steps.append({"line": frame.f_lineno, "scope": f"{frame.f_code.co_name}()", "vars": _snapshot(frame), "out": sink.value(), "ret": repr(arg)[:40]})
         return tracer
 
     error = None
@@ -185,7 +201,6 @@ def __msdb_trace(code, stdin=""):
         except BaseException as exc:  # noqa: BLE001
             error = _format_error(exc)
     # A final step: the state after the last line ran.
-    final = [[k, type(v).__name__, repr(v)[:80]] for k, v in ns.items()
-             if not k.startswith("__") and k != "input" and not isinstance(v, (types.ModuleType, types.FunctionType, type))]
+    final = [_describe(k, v) for k, v in ns.items() if not _skip(k, v)]
     steps.append({"line": 0, "scope": "global", "vars": final, "out": sink.value()})
     return {"steps": steps, "error": error, "truncated": state["truncated"]}

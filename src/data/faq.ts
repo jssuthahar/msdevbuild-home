@@ -23,6 +23,13 @@ export const FAQ: Faq[] = [
     keys: ['what is', 'msdevbuild', 'about', 'who', 'platform'],
   },
   {
+    id: 'python',
+    q: 'Can I learn Python on MSDEVBUILD?',
+    a: 'Yes. Python Academy teaches Python free from zero to job-ready: every lesson runs real Python in your browser and animates what the code does, then you solve a challenge and take a quiz. Roadmaps cover AI, development, data, automation and cloud, and there is a path for children aged 8 to 14.',
+    keys: ['python', 'learn python', 'coding', 'programming', 'kids', 'children'],
+    link: { label: 'Open Python Academy', href: '/python/' },
+  },
+  {
     id: 'free',
     q: 'Is MSDEVBUILD free?',
     a: 'Yes. Every lesson, System Design topic, practice question and article is free, and an account is optional. Signing in only adds things like synced progress and a public profile.',

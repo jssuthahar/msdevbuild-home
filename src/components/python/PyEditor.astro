@@ -59,7 +59,8 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
 </section>
 
 <script>
-  import { highlight } from '../../lib/python/highlight';
+  import { attachEditor } from '../../lib/python/editor-keys';
+  import { sfx } from '../../lib/python/sfx';
   import { run, warm, onStatus, stop, type RunResult } from '../../lib/python/runner';
 
   for (const el of document.querySelectorAll<HTMLElement>('[data-pye]')) {
@@ -77,31 +78,9 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
     const initialCode = src.value;
     const initialStdin = stdin?.value ?? '';
     let busy = false;
-    let escaped = false;
 
-    const paint = () => { hl.innerHTML = highlight(src.value) + '\n'; hl.scrollTop = src.scrollTop; hl.scrollLeft = src.scrollLeft; };
-    src.addEventListener('input', paint);
-    src.addEventListener('scroll', () => { hl.scrollTop = src.scrollTop; hl.scrollLeft = src.scrollLeft; });
-
-    // Editing keys: Tab indents (Escape first to tab out), Enter keeps indentation, Ctrl/Cmd+Enter runs.
-    const insert = (text: string) => {
-      const { selectionStart: a, selectionEnd: b, value } = src;
-      src.value = value.slice(0, a) + text + value.slice(b);
-      src.selectionStart = src.selectionEnd = a + text.length;
-      paint();
-    };
-    src.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { escaped = true; return; }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); go(mode === 'challenge'); return; }
-      if (e.key === 'Tab' && !escaped && !e.shiftKey) { e.preventDefault(); insert('    '); return; }
-      if (e.key === 'Enter' && !e.shiftKey) {
-        const line = src.value.slice(0, src.selectionStart).split('\n').pop()!;
-        const indent = line.match(/^\s*/)![0] + (/:\s*(#.*)?$/.test(line) ? '    ' : '');
-        e.preventDefault();
-        insert('\n' + indent);
-      }
-      escaped = false;
-    });
+    // Typing behaviour (Tab, auto-indent, Ctrl/Cmd+Enter) is shared with the playground.
+    const { paint } = attachEditor(src, hl, () => go(mode === 'challenge'));
     const warmUp = () => warm();
     el.addEventListener('pointerenter', warmUp, { once: true });
     src.addEventListener('focus', warmUp, { once: true });
@@ -157,6 +136,7 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
         result.hidden = false;
         result.dataset.kind = r.test.pass ? 'pass' : 'fail';
         result.textContent = (r.test.pass ? '✓ ' : '✗ ') + r.test.message;
+        (r.test.pass ? sfx.correct : sfx.wrong)();
         if (!r.test.pass && solBtn) solBtn.hidden = false;
       }
       el.dispatchEvent(new CustomEvent('pye:ran', { detail: { result: r, mode }, bubbles: true }));

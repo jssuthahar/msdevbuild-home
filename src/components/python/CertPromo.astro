@@ -1,0 +1,102 @@
+---
+/**
+ * Certificate promotion: a real sample certificate (same SVG as /python/certificate/),
+ * what you get, and how to earn it. variant "full" for hub/course pages, "slim" for exam/dashboard.
+ * The "tracker" option adds a personal status (lessons done, exam passed, claimed) filled in the browser.
+ */
+import { certSvg, badgeSvg } from '../../lib/python/certificate';
+import type { PyCourse } from '../../data/python';
+import { courseLessons } from '../../data/python';
+interface Props { course: PyCourse; variant?: 'full' | 'slim'; tracker?: boolean; heading?: string }
+const { course: c, variant = 'full', tracker = false, heading = 'Earn a verifiable certificate' } = Astro.props;
+const total = courseLessons(c).length;
+const sample = certSvg({ name: 'Your Name', id: 'MSDB-PY101-XXXXXXX', course: c.slug, code: c.code, title: c.name, percent: 92, date: '2026-12-01' });
+const badge = badgeSvg({ code: c.code, title: c.name }, 120);
+---
+<section class:list={['cp', `cp-${variant}`]} aria-labelledby={`cp-h-${variant}`} data-cp data-course={c.slug} data-total={total} data-pass={c.exam?.pass ?? 70}>
+  <div class="cp-text">
+    <p class="cp-eyebrow"><span aria-hidden="true">🏆</span> {c.credential}</p>
+    <h2 id={`cp-h-${variant}`} class="cp-h">{heading}</h2>
+    <p class="cp-p">Finish {c.code} {c.name}, pass the {c.exam?.questions}-question final exam with {c.exam?.pass}% or more, and get a certificate with your name, a certificate ID anyone can verify, a PDF to download and one click to add it to LinkedIn.</p>
+    <ul class="cp-perks">
+      <li>📄 PDF and PNG download</li>
+      <li>🔎 Verifiable ID and link</li>
+      <li>in Add to LinkedIn</li>
+      <li>🏅 Shareable badge</li>
+    </ul>
+    {tracker ? (
+      <ol class="cp-track" aria-label="Your progress to the certificate">
+        <li data-cp-step="lessons"><span class="cp-dot"></span><span><b>Lessons</b><small data-cp-lessons>0 / {total} done</small></span></li>
+        <li data-cp-step="exam"><span class="cp-dot"></span><span><b>Final exam</b><small data-cp-exam>Not passed yet</small></span></li>
+        <li data-cp-step="cert"><span class="cp-dot"></span><span><b>Certificate</b><small data-cp-cert>Not claimed yet</small></span></li>
+      </ol>
+    ) : null}
+    <div class="cp-ctas">
+      <a href={`/python/exam/${c.slug}/`} class="btn btn-accent" data-cp-cta>Take the final exam</a>
+      <a href="/python/certificate/" class="btn btn-outline">See the certificate</a>
+    </div>
+  </div>
+  {variant === 'full' ? (
+    <a href="/python/certificate/" class="cp-art" aria-label="See the certificate">
+      <div class="cp-cert" set:html={sample} />
+      <div class="cp-badge" set:html={badge} />
+    </a>
+  ) : (
+    <a href="/python/certificate/" class="cp-art cp-art-slim" aria-label="See the certificate"><div class="cp-badge-only" set:html={badge} /></a>
+  )}
+</section>
+
+<script>
+  import { load } from '../../lib/python/progress';
+  import { loadCert, certUrl } from '../../lib/python/certificate';
+  for (const el of document.querySelectorAll<HTMLElement>('[data-cp]')) {
+    const course = el.dataset.course!, total = Number(el.dataset.total);
+    const paint = () => {
+      const p = load();
+      const done = Object.entries(p.lessons).filter(([k, v]) => k.startsWith(`${course}/`) && v.done).length;
+      const best = (p.exams[course] ?? []).reduce((m, a) => Math.max(m, a.pct), -1);
+      const passed = (p.exams[course] ?? []).some((a) => a.passed);
+      const cert = loadCert(course);
+      const set = (sel: string, v: string) => { const n = el.querySelector(sel); if (n) n.textContent = v; };
+      set('[data-cp-lessons]', `${done} / ${total} done`);
+      set('[data-cp-exam]', passed ? `Passed (${best}%)` : best >= 0 ? `Best ${best}%, keep going` : 'Not passed yet');
+      set('[data-cp-cert]', cert ? `Claimed: ${cert.id}` : passed ? 'Ready to claim!' : 'Not claimed yet');
+      el.querySelector('[data-cp-step="lessons"]')?.toggleAttribute('data-done', done >= total);
+      el.querySelector('[data-cp-step="exam"]')?.toggleAttribute('data-done', passed);
+      el.querySelector('[data-cp-step="cert"]')?.toggleAttribute('data-done', !!cert);
+      const cta = el.querySelector<HTMLAnchorElement>('[data-cp-cta]')!;
+      if (cert) { cta.href = certUrl(cert).replace(location.origin, ''); cta.textContent = '🏆 View my certificate'; }
+      else if (passed) { cta.href = '/python/certificate/'; cta.textContent = '🏆 Claim my certificate'; }
+    };
+    paint();
+    addEventListener('pyprogress', paint);
+  }
+</script>
+
+<style>
+  .cp { position: relative; display: grid; gap: 1.5rem; align-items: center; padding: 1.6rem; border-radius: 24px; border: 2px solid #e0a800; background: radial-gradient(30rem 16rem at 100% 0%, rgb(255 215 94 / .35), transparent 70%), linear-gradient(135deg, var(--pastel-yellow), var(--bg) 60%); overflow: hidden; }
+  @media (min-width: 900px) { .cp-full { grid-template-columns: 1.05fr 1fr; } .cp-slim { grid-template-columns: 1fr auto; } }
+  .cp-eyebrow { font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a5a00; }
+  :global([data-theme='dark']) .cp-eyebrow { color: #ffd75e; }
+  .cp-h { margin-top: .3rem; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+  .cp-p { margin-top: .6rem; max-width: 60ch; line-height: 1.6; color: var(--text-muted); }
+  .cp-perks { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .9rem; }
+  .cp-perks li { padding: .3rem .75rem; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); font-size: .85rem; font-weight: 600; }
+  .cp-ctas { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
+  .cp-art { position: relative; display: block; transition: transform .25s; }
+  .cp-art:hover { transform: rotate(-1deg) scale(1.02); }
+  .cp-cert { transform: rotate(2deg); border-radius: 12px; overflow: hidden; box-shadow: 0 30px 50px -24px rgb(60 40 0 / .5); background: #fff; }
+  .cp-cert :global(svg) { display: block; width: 100%; height: auto; }
+  .cp-badge { position: absolute; right: -0.4rem; bottom: -1rem; width: 6.5rem; filter: drop-shadow(0 10px 18px rgb(0 40 90 / .45)); animation: cp-bob 4s ease-in-out infinite; }
+  .cp-badge :global(svg), .cp-badge-only :global(svg) { display: block; width: 100%; height: auto; }
+  .cp-badge-only { width: 8rem; filter: drop-shadow(0 12px 20px rgb(0 40 90 / .4)); animation: cp-bob 4s ease-in-out infinite; }
+  @keyframes cp-bob { 50% { transform: translateY(-6px) rotate(-4deg); } }
+  @media (prefers-reduced-motion: reduce) { .cp-badge, .cp-badge-only { animation: none; } }
+  .cp-track { display: grid; gap: .5rem; margin-top: 1rem; max-width: 30rem; }
+  .cp-track li { display: flex; align-items: center; gap: .7rem; padding: .55rem .8rem; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+  .cp-track b { display: block; font-size: .9rem; }
+  .cp-track small { display: block; font-size: .8rem; color: var(--text-muted); }
+  .cp-dot { flex: none; width: 1.3rem; height: 1.3rem; border-radius: 999px; border: 2px solid var(--border); }
+  .cp-track li[data-done] .cp-dot { background: #10b981; border-color: #10b981; box-shadow: inset 0 0 0 3px var(--bg); }
+  @media (max-width: 899px) { .cp-art-slim { display: none; } }
+</style>

@@ -1,0 +1,331 @@
+---
+/**
+ * "Learn it step by step": a lesson as a run of small screens, one idea each,
+ * answered by tapping (mobile first). Progress bar on top, one big button at
+ * the bottom (Check → Continue), instant feedback with the reason, XP at the end.
+ * Steps come from src/data/python/steps/. Code steps run real Python (runner.ts).
+ */
+import type { Step } from '../../data/python';
+import { highlight } from '../../lib/python/highlight';
+interface Props { steps: Step[]; lessonKey: string; title: string; nextHref?: string }
+const { steps, lessonKey, title, nextHref } = Astro.props;
+const minutes = Math.max(2, Math.round(steps.length * 0.45));
+const hl = (s: string) => highlight(s);
+---
+<div class="pls-launch" data-pls-launch data-slide-skip>
+  <span class="pls-launch-ic" aria-hidden="true">⚡</span>
+  <span class="min-w-0 flex-1">
+    <span class="block font-bold">Learn it step by step</span>
+    <span class="block text-sm text-muted">{steps.length} bite-sized steps · about {minutes} min · tap to answer</span>
+  </span>
+  <button type="button" class="btn btn-accent" data-pls-open>Start</button>
+</div>
+
+<dialog class="pls" data-slide-skip data-pls data-key={lessonKey} data-next={nextHref} aria-label={`${title}: step by step`}>
+  <div class="pls-top">
+    <button type="button" class="pls-x" data-pls-close aria-label="Close">✕</button>
+    <div class="pls-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax={steps.length} aria-valuenow="0">
+      {steps.map(() => <span></span>)}
+    </div>
+    <span class="pls-xp" aria-live="polite"><span aria-hidden="true">⚡</span> <b data-pls-xp>0</b> XP</span>
+  </div>
+
+  <div class="pls-body">
+    {steps.map((s, i) => (
+      <section class="pls-step" data-step={i} data-kind={s.kind} hidden={i !== 0}
+        data-answer={s.kind === 'choice' ? String(s.answer) : s.kind === 'fill' ? JSON.stringify(s.answer) : s.kind === 'order' ? JSON.stringify(s.lines) : undefined}
+        data-why={'why' in s ? s.why : undefined} data-test={s.kind === 'code' ? s.test : undefined}>
+        <p class="pls-kind">{({ learn: 'Learn', choice: 'Quick check', fill: 'Fill the gaps', order: 'Put in order', code: 'Write code' } as const)[s.kind]}</p>
+        <h2 class="pls-title">{s.title}</h2>
+        {'text' in s && s.text && <p class="pls-text" set:html={s.text.replace(/</g, '&lt;').replace(/`([^`]+)`/g, '<code>$1</code>')} />}
+
+        {(s.kind === 'learn' || s.kind === 'choice') && s.code && <pre class="pls-code"><code set:html={hl(s.code)} /></pre>}
+
+        {s.kind === 'choice' && (
+          <div class="pls-opts" role="radiogroup" aria-label="Answers">
+            {s.options.map((o, j) => <button type="button" role="radio" aria-checked="false" class="pls-opt" data-opt={j}><code>{o}</code></button>)}
+          </div>
+        )}
+
+        {s.kind === 'fill' && (
+          <>
+            <pre class="pls-code pls-fill">{s.template.split('___').map((part, j, arr) => (
+              <><span set:html={hl(part)} />{j < arr.length - 1 && <button type="button" class="pls-blank" data-blank={j} aria-label={`Gap ${j + 1}, empty`}>&nbsp;</button>}</>
+            ))}</pre>
+            <div class="pls-tokens">{s.tokens.map((t, j) => <button type="button" class="pls-tok" data-tok={j}><code>{t}</code></button>)}</div>
+          </>
+        )}
+
+        {s.kind === 'order' && (
+          <>
+            <ol class="pls-built" data-built aria-label="Your program"></ol>
+            <div class="pls-tokens pls-lines" data-pool>
+              {[...s.lines].map((l, j) => ({ l, j, k: (j * 7 + 3) % s.lines.length })).sort((a, b) => a.k - b.k).map(({ l }) => <button type="button" class="pls-tok" data-line={l}><code>{l}</code></button>)}
+            </div>
+          </>
+        )}
+
+        {s.kind === 'code' && (
+          <div class="pls-coder">
+            <textarea data-pls-src spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your code" rows="5">{s.starter}</textarea>
+            <pre class="pls-out" data-pls-out aria-live="polite"></pre>
+            <details class="pls-hint"><summary>Hint</summary><code>{s.hint}</code></details>
+          </div>
+        )}
+      </section>
+    ))}
+
+    <section class="pls-step pls-end" data-end hidden>
+      <p class="pls-trophy" aria-hidden="true">🏆</p>
+      <h2 class="pls-title">Lesson steps complete!</h2>
+      <p class="pls-stats"><span><b data-pls-xp-end>0</b> XP</span><span><b data-pls-acc>100%</b> first-try</span></p>
+      <p class="pls-text">Now lock it in: run the examples and take the 5-question quiz.</p>
+      <div class="pls-end-btns">
+        <button type="button" class="btn btn-accent" data-pls-quiz>Take the quiz</button>
+        {nextHref && <a href={nextHref} class="btn btn-outline">Next lesson →</a>}
+      </div>
+    </section>
+  </div>
+
+  <div class="pls-foot" data-pls-foot>
+    <p class="pls-fb" data-pls-fb role="status" aria-live="polite"></p>
+    <button type="button" class="pls-go" data-pls-go disabled>Check</button>
+  </div>
+</dialog>
+
+<script>
+  import { update, XP } from '../../lib/python/progress';
+  import { run } from '../../lib/python/runner';
+  import { sfx } from '../../lib/python/sfx';
+
+  for (const dlg of document.querySelectorAll<HTMLDialogElement>('[data-pls]')) {
+    const steps = [...dlg.querySelectorAll<HTMLElement>('.pls-step[data-step]')];
+    const end = dlg.querySelector<HTMLElement>('[data-end]')!;
+    const bar = dlg.querySelector<HTMLElement>('.pls-bar')!;
+    const segs = [...bar.children] as HTMLElement[];
+    const go = dlg.querySelector<HTMLButtonElement>('[data-pls-go]')!;
+    const fb = dlg.querySelector<HTMLElement>('[data-pls-fb]')!;
+    const foot = dlg.querySelector<HTMLElement>('[data-pls-foot]')!;
+    const xpEl = dlg.querySelector<HTMLElement>('[data-pls-xp]')!;
+    let i = 0, xp = 0, firstTry = 0, graded = 0, missed = false;
+    let mode: 'check' | 'continue' = 'check';
+
+    const step = () => steps[i];
+    const setFoot = (state: '' | 'right' | 'wrong', text = '') => { foot.dataset.state = state; fb.textContent = text; };
+    const ready = (on: boolean) => { go.disabled = !on; };
+
+    function show(n: number) {
+      i = n;
+      steps.forEach((s, k) => (s.hidden = k !== n));
+      end.hidden = true;
+      segs.forEach((s, k) => s.toggleAttribute('data-done', k < n));
+      segs[n]?.setAttribute('data-now', '');
+      bar.setAttribute('aria-valuenow', String(n));
+      setFoot('');
+      missed = false;
+      const kind = step().dataset.kind!;
+      mode = kind === 'learn' ? 'continue' : 'check';
+      go.textContent = kind === 'learn' ? 'Continue' : kind === 'code' ? 'Run & check' : 'Check';
+      ready(kind === 'learn' || kind === 'code');
+      step().querySelector<HTMLElement>('.pls-title')?.focus();
+    }
+
+    function finish() {
+      steps.forEach((s) => (s.hidden = true));
+      segs.forEach((s) => s.setAttribute('data-done', ''));
+      end.hidden = false;
+      foot.hidden = true;
+      sfx.done();
+      dlg.querySelector('[data-pls-xp-end]')!.textContent = String(xp);
+      dlg.querySelector('[data-pls-acc]')!.textContent = `${graded ? Math.round((firstTry / graded) * 100) : 100}%`;
+      update((p) => { const l = (p.lessons[dlg.dataset.key!] ??= {}); if (!l.steps) p.xp += xp; l.steps = true; });
+    }
+
+    // --- answering
+    dlg.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const s = step();
+      if (mode !== 'check' || !s || s.contains(t) === false) return;
+      const opt = t.closest<HTMLElement>('.pls-opt');
+      if (opt) { s.querySelectorAll('.pls-opt').forEach((o) => o.setAttribute('aria-checked', String(o === opt))); ready(true); return; }
+      const placed = t.closest<HTMLElement>('.pls-placed');
+      if (placed) {
+        const back = [...s.querySelectorAll<HTMLElement>('[data-pool] .pls-tok')].find((b) => b.dataset.line === placed.dataset.line && b.hidden);
+        if (back) back.hidden = false;
+        placed.closest('li')!.remove();
+        ready(false);
+        return;
+      }
+      const tok = t.closest<HTMLButtonElement>('.pls-tok');
+      if (tok && s.dataset.kind === 'fill') {
+        const blank = s.querySelector<HTMLElement>('.pls-blank:not([data-filled])');
+        if (!blank) return;
+        blank.dataset.filled = tok.dataset.tok!;
+        blank.innerHTML = tok.innerHTML;
+        blank.setAttribute('aria-label', `Gap filled with ${tok.textContent}`);
+        tok.disabled = true;
+        ready(!s.querySelector('.pls-blank:not([data-filled])'));
+        return;
+      }
+      const blank = t.closest<HTMLElement>('.pls-blank[data-filled]');
+      if (blank) {
+        s.querySelector<HTMLButtonElement>(`.pls-tok[data-tok="${blank.dataset.filled}"]`)!.disabled = false;
+        delete blank.dataset.filled; blank.innerHTML = '&nbsp;';
+        ready(false);
+        return;
+      }
+      if (tok && s.dataset.kind === 'order') {
+        const li = document.createElement('li');
+        li.innerHTML = `<button type="button" class="pls-tok pls-placed" data-line="${tok.dataset.line!.replace(/"/g, '&quot;')}">${tok.innerHTML}</button>`;
+        s.querySelector('[data-built]')!.append(li);
+        tok.hidden = true;
+        ready(!s.querySelector('[data-pool] .pls-tok:not([hidden])'));
+        return;
+      }
+    });
+
+    async function check(): Promise<boolean> {
+      const s = step();
+      const kind = s.dataset.kind;
+      if (kind === 'choice') return s.querySelector('.pls-opt[aria-checked="true"]')?.getAttribute('data-opt') === s.dataset.answer;
+      if (kind === 'fill') {
+        const want: string[] = JSON.parse(s.dataset.answer!);
+        const got = [...s.querySelectorAll<HTMLElement>('.pls-blank')].map((b) => s.querySelector(`.pls-tok[data-tok="${b.dataset.filled}"]`)?.textContent);
+        return got.every((g, k) => g === want[k]);
+      }
+      if (kind === 'order') {
+        const want: string[] = JSON.parse(s.dataset.answer!);
+        const got = [...s.querySelectorAll<HTMLElement>('[data-built] .pls-tok')].map((b) => b.dataset.line);
+        return got.every((g, k) => g === want[k]);
+      }
+      if (kind === 'code') {
+        const out = s.querySelector<HTMLElement>('[data-pls-out]')!;
+        go.disabled = true; go.textContent = 'Running…';
+        const r = await run({ code: s.querySelector<HTMLTextAreaElement>('[data-pls-src]')!.value, test: s.dataset.test });
+        out.textContent = (r.stdout || '') + (r.error ? `\n${r.error}` : '') || '(no output)';
+        s.dataset.why = r.test?.message ?? 'Fix the error and try again.';
+        go.disabled = false;
+        return !!r.test?.pass;
+      }
+      return true;
+    }
+
+    function resetAnswer(s: HTMLElement) {
+      s.querySelectorAll('.pls-opt').forEach((o) => o.setAttribute('aria-checked', 'false'));
+      s.querySelectorAll<HTMLElement>('.pls-blank[data-filled]').forEach((b) => { delete b.dataset.filled; b.innerHTML = '&nbsp;'; });
+      s.querySelectorAll<HTMLButtonElement>('.pls-tok').forEach((b) => { b.disabled = false; b.hidden = false; });
+      s.querySelector('[data-built]')?.replaceChildren();
+      ready(s.dataset.kind === 'code');
+    }
+
+    go.addEventListener('click', async () => {
+      const s = step();
+      if (mode === 'continue') {
+        if (s.dataset.kind !== 'learn' && foot.dataset.state === 'wrong') { resetAnswer(s); setFoot(''); mode = 'check'; go.textContent = s.dataset.kind === 'code' ? 'Run & check' : 'Check'; return; }
+        return i + 1 < steps.length ? show(i + 1) : finish();
+      }
+      const ok = await check();
+      if (ok) {
+        graded++;
+        if (!missed) { firstTry++; xp += 5; xpEl.textContent = String(xp); }
+        sfx.correct();
+        setFoot('right', `${missed ? 'Got it.' : 'Nice! +5 XP.'} ${s.dataset.kind === 'code' ? '' : s.dataset.why ?? ''}`.trim());
+        go.textContent = 'Continue';
+      } else {
+        missed = true;
+        sfx.wrong();
+        setFoot('wrong', `Not quite. ${s.dataset.why ?? ''}`);
+        go.textContent = 'Try again';
+      }
+      mode = 'continue';
+      go.focus();
+    });
+
+    // --- open / close
+    document.querySelectorAll('[data-pls-open]').forEach((b) => b.addEventListener('click', () => {
+      i = 0; xp = 0; firstTry = 0; graded = 0; xpEl.textContent = '0';
+      steps.forEach(resetAnswer);
+      foot.hidden = false;
+      segs.forEach((s) => { s.removeAttribute('data-done'); s.removeAttribute('data-now'); });
+      dlg.showModal();
+      document.documentElement.style.overflow = 'hidden';
+      show(0);
+    }));
+    const close = () => { dlg.close(); };
+    dlg.addEventListener('close', () => { document.documentElement.style.overflow = ''; });
+    dlg.querySelector('[data-pls-close]')!.addEventListener('click', close);
+    dlg.querySelector('[data-pls-quiz]')!.addEventListener('click', () => { close(); document.getElementById('knowledge-check')?.scrollIntoView({ behavior: 'smooth' }); });
+    if (location.hash === '#steps') dlg.querySelector<HTMLElement>('[data-pls-open]')?.click();
+  }
+</script>
+
+<style is:global>
+  .pls-launch { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1rem; margin-top: 1.25rem; padding: 1rem 1.15rem; border-radius: 18px; border: 1.5px solid var(--accent); background: linear-gradient(135deg, var(--pastel-blue), var(--pastel-lilac)); }
+  .pls-launch-ic { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 14px; background: var(--card); font-size: 1.6rem; box-shadow: 0 6px 16px -8px rgb(0 60 140 / .4); }
+
+  .pls { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); }
+  .pls[open] { display: flex; flex-direction: column; }
+  .pls::backdrop { background: rgb(5 15 30 / .5); }
+  @media (min-width: 720px) { .pls { inset: 4vh 0 auto; width: min(44rem, 94vw); height: 92vh; margin: auto; border-radius: 24px; box-shadow: 0 30px 80px -20px rgb(0 20 50 / .6); } }
+  .pls-top { display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; }
+  .pls-x { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 999px; font-size: 1.1rem; color: var(--text-muted); }
+  .pls-x:hover { background: var(--pastel-grey); }
+  .pls-bar { flex: 1; display: flex; gap: 4px; }
+  .pls-bar span { flex: 1; height: .6rem; border-radius: 999px; background: var(--pastel-grey); border: 1px solid var(--border); transition: background .3s; }
+  .pls-bar span[data-done] { background: linear-gradient(90deg, #00b7c3, #0078d4); border-color: transparent; }
+  .pls-xp { flex: none; font-size: .85rem; font-weight: 700; color: #c27c0e; }
+  .pls-body { flex: 1; overflow-y: auto; padding: .5rem 1.25rem 1.5rem; }
+  .pls-step { max-width: 36rem; margin: 0 auto; animation: pls-in .35s ease; }
+  @keyframes pls-in { from { opacity: 0; transform: translateX(24px); } }
+  @media (prefers-reduced-motion: reduce) { .pls-step { animation: none; } }
+  .pls-kind { font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .pls-title { margin-top: .3rem; font-size: 1.5rem; font-weight: 800; line-height: 1.25; outline: none; }
+  .pls-text { margin-top: .6rem; font-size: 1.05rem; line-height: 1.6; color: var(--text-muted); }
+  .pls-text code { padding: .05rem .35rem; border-radius: .35rem; background: var(--pastel-grey); }
+  .pls-code { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 16px; background: #0b1424; color: #e6edf3; font: 1rem/1.7 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); overflow-x: auto; white-space: pre; }
+  .pls-code code { background: none; padding: 0; border: 0; color: inherit; font: inherit; }
+  .pls-opts { display: grid; gap: .6rem; margin-top: 1.1rem; }
+  .pls-opt { display: block; width: 100%; min-height: 3.2rem; padding: .75rem 1rem; border-radius: 14px; border: 2px solid var(--border); border-bottom-width: 4px; background: var(--bg); text-align: left; font-size: 1.02rem; transition: transform .1s; }
+  .pls-opt code, .pls-tok code { background: none; padding: 0; font: 600 1rem var(--font-mono, ui-monospace, monospace); color: inherit; }
+  .pls-opt:hover { border-color: var(--accent); }
+  .pls-opt:active, .pls-tok:active { transform: translateY(2px); }
+  .pls-opt[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); }
+  .pls-blank { display: inline-block; min-width: 3.2rem; margin: 0 .15rem; padding: 0 .4rem; border-radius: 8px; border: 2px dashed #3fb8ff; background: rgb(63 184 255 / .12); color: #fff; font: inherit; vertical-align: baseline; line-height: 1.5; }
+  .pls-blank[data-filled] { border-style: solid; background: #0078d4; }
+  .pls-blank code { background: none; padding: 0; font: inherit; color: inherit; }
+  .pls-tokens { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.1rem; }
+  .pls-lines { flex-direction: column; align-items: stretch; }
+  .pls-tok { padding: .6rem .95rem; border-radius: 12px; border: 2px solid var(--border); border-bottom-width: 4px; background: var(--bg); text-align: left; }
+  .pls-tok:hover { border-color: var(--accent); }
+  .pls-tok:disabled { opacity: .3; }
+  .pls-built { display: grid; gap: .45rem; min-height: 3.4rem; margin-top: 1rem; padding: .6rem; border-radius: 14px; border: 2px dashed var(--border); counter-reset: ln; }
+  .pls-built li { display: flex; align-items: center; gap: .5rem; counter-increment: ln; }
+  .pls-built li::before { content: counter(ln); width: 1.2rem; font-size: .8rem; color: var(--text-muted); text-align: right; }
+  .pls-built .pls-tok { flex: 1; border-color: var(--accent); background: var(--pastel-blue); }
+  .pls-coder textarea { display: block; width: 100%; margin-top: 1rem; padding: .9rem 1rem; border-radius: 14px; border: 0; background: #0b1424; color: #e6edf3; caret-color: #fff; font: 1rem/1.6 var(--font-mono, ui-monospace, monospace); resize: vertical; }
+  .pls-out { min-height: 2.4rem; margin-top: .5rem; padding: .6rem .9rem; border-radius: 12px; background: #070e1a; color: #cfe3ff; font: .9rem/1.5 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; }
+  .pls-hint { margin-top: .6rem; } .pls-hint summary { cursor: pointer; font-weight: 700; color: var(--accent-deep); }
+  .pls-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--card-line); background: var(--bg); }
+  .pls-foot[data-state='right'] { background: var(--pastel-green); border-color: transparent; }
+  .pls-foot[data-state='wrong'] { background: #fde7e9; border-color: transparent; }
+  [data-theme='dark'] .pls-foot[data-state='wrong'] { background: #3a1418; }
+  .pls-fb { flex: 1 1 16rem; margin: 0; font-weight: 700; line-height: 1.45; }
+  .pls-foot[data-state='right'] .pls-fb { color: var(--ok); }
+  .pls-foot[data-state='wrong'] .pls-fb { color: #b42318; }
+  [data-theme='dark'] .pls-foot[data-state='wrong'] .pls-fb { color: #ffb4ab; }
+  .pls-go { flex: 1 1 12rem; min-height: 3.2rem; border-radius: 14px; border-bottom: 4px solid #004e8c; background: #0078d4; color: #fff; font-size: 1.05rem; font-weight: 800; letter-spacing: .02em; }
+  .pls-go:disabled { background: var(--pastel-grey); border-color: var(--card-line); color: var(--text-muted); }
+  .pls-foot[data-state='right'] .pls-go { background: #107c10; border-color: #0b5a0b; }
+  .pls-foot[data-state='wrong'] .pls-go { background: #c42b1c; border-color: #8a1d13; }
+  .pls-go:not(:disabled):active { transform: translateY(2px); border-bottom-width: 2px; }
+  .pls-end { text-align: center; padding-top: 2rem; }
+  .pls-trophy { font-size: 4.5rem; animation: pls-pop .6s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes pls-pop { from { transform: scale(.3); opacity: 0; } }
+  .pls-stats { display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; }
+  .pls-stats span { padding: .6rem 1rem; border-radius: 14px; background: var(--pastel-yellow); font-size: .95rem; }
+  .pls-stats b { font-size: 1.3rem; }
+  .pls-end-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: 1.5rem; }
+</style>
+<style is:global>
+  @media (max-width: 520px) { .pls-launch > .btn { flex: 1 1 100%; justify-content: center; min-height: 46px; } }
+</style>

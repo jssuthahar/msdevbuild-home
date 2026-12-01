@@ -370,3 +370,5 @@ html:has(ins.adsbygoogle[data-anchor-status='displayed'][style*='bottom: 0']) #n
 /* Shared learning screens (@msdevbuild/config learn): this site's --card is translucent glass,
    so the course summary card and learner card get a solid background, like Azure Academy. */
 .cd-card, .lc { background: var(--bg); }
+/* Lesson menu: frosted glass to match this site's header, opaque enough to read over the lesson. */
+.side-w3 { background: color-mix(in srgb, var(--side-bg) 92%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }

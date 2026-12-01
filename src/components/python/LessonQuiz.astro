@@ -9,6 +9,10 @@ interface Props { questions: McqQuestion[]; lessonKey: string; pass?: number }
 const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro.props;
 ---
 <form class="pyq" data-pyq data-key={lessonKey} data-pass={pass} novalidate>
+  <div class="pyq-top" data-stepper-ui hidden>
+    <span class="pyq-count">Question <b data-qnum>1</b> of {questions.length}</span>
+    <span class="pyq-dots" aria-hidden="true">{questions.map(() => <i></i>)}</span>
+  </div>
   <ol>
     {questions.map((q, i) => (
       <li>
@@ -22,8 +26,12 @@ const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro
       </li>
     ))}
   </ol>
+  <div class="pyq-step" data-stepper-ui hidden>
+    <button type="button" class="btn btn-outline btn-sm" data-qprev>← Back</button>
+    <button type="button" class="btn btn-primary btn-sm" data-qnext>Next →</button>
+  </div>
   <div class="pyq-foot">
-    <button type="submit" class="btn btn-primary">Check my answers</button>
+    <button type="submit" class="btn btn-primary" data-check>Check my answers</button>
     <button type="reset" class="btn btn-outline" hidden data-retry>Try again</button>
     <p class="pyq-score" data-score role="status" aria-live="polite"></p>
   </div>
@@ -31,15 +39,46 @@ const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro
 
 <script>
   import { update, XP } from '../../lib/python/progress';
+  import { sfx } from '../../lib/python/sfx';
   for (const form of document.querySelectorAll<HTMLFormElement>('[data-pyq]')) {
     const sets = [...form.querySelectorAll<HTMLFieldSetElement>('fieldset')];
     const score = form.querySelector<HTMLElement>('[data-score]')!;
     const retry = form.querySelector<HTMLButtonElement>('[data-retry]')!;
     const pass = Number(form.dataset.pass);
+    // One question at a time (the review after checking shows them all again).
+    const items = [...form.querySelectorAll<HTMLLIElement>('ol > li')];
+    const dots = [...form.querySelectorAll<HTMLElement>('.pyq-dots i')];
+    const prevB = form.querySelector<HTMLButtonElement>('[data-qprev]')!;
+    const nextB = form.querySelector<HTMLButtonElement>('[data-qnext]')!;
+    const check = form.querySelector<HTMLButtonElement>('[data-check]')!;
+    let cur = 0;
+    const answered = (i: number) => !!sets[i].querySelector('input:checked');
+    const go = (i: number) => {
+      cur = Math.max(0, Math.min(i, items.length - 1));
+      items.forEach((li, k) => (li.hidden = k !== cur));
+      dots.forEach((d, k) => { d.toggleAttribute('data-now', k === cur); d.toggleAttribute('data-done', answered(k)); });
+      form.querySelector('[data-qnum]')!.textContent = String(cur + 1);
+      prevB.disabled = cur === 0;
+      nextB.hidden = cur === items.length - 1;
+      check.hidden = cur !== items.length - 1;
+    };
+    const stepper = (on: boolean) => {
+      form.classList.toggle('is-stepper', on);
+      form.querySelectorAll<HTMLElement>('[data-stepper-ui]').forEach((el) => (el.hidden = !on));
+      if (on) go(0); else { items.forEach((li) => (li.hidden = false)); check.hidden = false; }
+    };
+    stepper(true);
+    prevB.addEventListener('click', () => go(cur - 1));
+    nextB.addEventListener('click', () => go(cur + 1));
+    form.addEventListener('change', () => {
+      dots.forEach((d, k) => d.toggleAttribute('data-done', answered(k)));
+      if (form.classList.contains('is-stepper') && answered(cur) && cur < items.length - 1) setTimeout(() => go(cur + 1), 450);
+    });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const unanswered = sets.filter((f) => !f.querySelector('input:checked'));
       if (unanswered.length) {
+        if (form.classList.contains('is-stepper')) go(sets.indexOf(unanswered[0]));
         score.textContent = `Answer all ${sets.length} questions first (${unanswered.length} left).`;
         unanswered[0].querySelector('input')!.focus();
         return;
@@ -58,7 +97,9 @@ const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro
         why.hidden = false;
         why.querySelector('[data-verdict]')!.textContent = ok ? 'Correct.' : 'Not quite.';
       }
+      stepper(false);
       const passed = right >= pass;
+      (passed ? sfx.done : sfx.wrong)();
       score.textContent = `${right} of ${sets.length} correct. ${passed ? 'Lesson complete!' : `You need ${pass} to complete the lesson.`}`;
       score.dataset.passed = String(passed);
       retry.hidden = false;
@@ -79,12 +120,26 @@ const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro
       }
       score.textContent = '';
       retry.hidden = true;
+      stepper(true);
       sets[0].querySelector('input')!.focus();
     });
   }
 </script>
 
 <style>
+  .pyq-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .8rem; }
+  .pyq-count { font-size: .85rem; font-weight: 700; color: var(--text-muted); }
+  .pyq-dots { display: flex; gap: .35rem; }
+  .pyq-dots i { width: 2rem; height: .45rem; border-radius: 999px; background: var(--pastel-grey); border: 1px solid var(--card-line); transition: background .25s; }
+  .pyq-dots i[data-done] { background: #5fd4e6; border-color: transparent; }
+  .pyq-dots i[data-now] { background: var(--accent); border-color: transparent; }
+  .pyq-step { display: flex; justify-content: space-between; margin-top: .8rem; }
+  .pyq.is-stepper fieldset { min-height: 17rem; padding: 1.3rem 1.4rem; border-radius: 20px; background: linear-gradient(160deg, var(--pastel-blue), var(--card)); animation: pyq-in .3s ease; }
+  .pyq.is-stepper legend { font-size: 1.15rem; }
+  .pyq.is-stepper label { padding: .7rem .9rem; margin-top: .35rem; border: 1.5px solid var(--card-line); background: var(--card); }
+  .pyq.is-stepper label:has(input:checked) { border-color: var(--accent); background: var(--pastel-blue); }
+  @keyframes pyq-in { from { opacity: 0; transform: translateX(14px); } }
+  @media (prefers-reduced-motion: reduce) { .pyq.is-stepper fieldset { animation: none; } }
   .pyq ol { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
   .pyq fieldset { padding: 1rem 1.1rem; border-radius: 1rem; border: 1px solid var(--border); background: var(--glass); }
   .pyq legend { float: left; width: 100%; margin-bottom: .6rem; font-weight: 700; }

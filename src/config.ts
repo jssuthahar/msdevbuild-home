@@ -18,7 +18,7 @@ export const SITE = {
 export const NAV = [
   { label: 'Home', href: '/' },
   { label: 'Courses', href: '/courses/' },
-  { label: 'Python', href: '/python/py-101/' },
+  { label: 'Python', href: '/python/' },
   { label: 'System Design', href: '/system-design/' },
   { label: 'Community', href: '/u/' },
   { label: 'Azure Academy', href: BRAND.azure, external: true },
@@ -72,7 +72,7 @@ export const ADS = {
    * mostly placeholders as thin content, which risks a policy strike on the whole account.
    * Remove it once topic pages are published.
    */
-  adFreePaths: ['/profile/', '/u/', '/privacy/', '/404', '/system-design/'],
+  adFreePaths: ['/profile/', '/u/', '/privacy/', '/404', '/system-design/', '/python/playground/', '/python/exam/', '/python/labs/', '/python/certificate/'],
 } as const;
 export const isAdFreePath = (path: string) => ADS.adFreePaths.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
 

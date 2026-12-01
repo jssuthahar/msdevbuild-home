@@ -53,7 +53,26 @@ export interface Lesson {
   quiz: McqQuestion[];
   faq: { q: string; a: string }[];
   docs: { label: string; href: string }[];
+  /** Interview questions (Full lesson view). Defaults to the FAQ plus two quiz questions. */
+  interview?: { level: 'beginner' | 'intermediate' | 'advanced'; q: string; a: string }[];
+  /** Step-by-step mode. Lessons without steps show only the full lesson. */
+  steps?: Step[];
 }
 
 /** Code block helper: keeps backslashes as typed (so "\n" stays two characters) and trims the edges. */
 export const py = (s: TemplateStringsArray) => s.raw[0].replace(/^\n/, '').replace(/\s+$/, '');
+
+/**
+ * "Learn it step by step": a lesson as small screens, one idea each, answered by tapping.
+ *   learn   an idea with a code sample
+ *   choice  pick one of the options (set `predict` when the options are the code's output; the checker runs it)
+ *   fill    tap tokens into the ___ blanks of `template`, in order
+ *   order   tap the lines into the right order (`lines` is the correct order)
+ *   code    write a few lines; `test` runs like a challenge test
+ */
+export type Step =
+  | { kind: 'learn'; title: string; text: string; code?: string }
+  | { kind: 'choice'; title: string; text?: string; code?: string; options: string[]; answer: number; why: string; predict?: boolean }
+  | { kind: 'fill'; title: string; text?: string; template: string; tokens: string[]; answer: string[]; why: string }
+  | { kind: 'order'; title: string; text?: string; lines: string[]; why: string }
+  | { kind: 'code'; title: string; text: string; starter: string; solution: string; test: string; hint: string };

@@ -10,6 +10,7 @@ import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.ast
 import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import PyEditor from '../../../components/python/PyEditor.astro';
+import CertPromo from '../../../components/python/CertPromo.astro';
 import { PY_COURSES, DISCLAIMER, PY_UPDATED, courseLessons, questionPool, lessonMinutes, ROBOT_LEVELS, type PyCourse } from '../../../data/python';
 import { pyLearnCourse } from '../../../lib/python/learn-course';
 import { breadcrumbSchema, courseSchema, faqSchema } from '../../../lib/python/schema';
@@ -27,16 +28,17 @@ const updatedText = new Date(PY_UPDATED).toLocaleDateString('en-GB', { month: 'l
 const includes: [string, string][] = [
   ['📘', `${lessons.length} step-by-step lessons`],
   ['▶', 'A live Python editor in every lesson'],
-  ['🔍', 'A visualiser that shows each line run'],
+  ['🎬', 'Animated scenes of your code running'],
   ['🎯', `${lessons.length} coding challenges checked by tests`],
   ['✅', `${pool} original quiz questions`],
   ['🎮', `Robot Maze game lab, ${ROBOT_LEVELS.length} levels`],
   ['⏱️', `Timed ${c.exam?.questions}-question practice exam`],
   ['🏅', 'XP, levels and a learning streak'],
+  ['🏆', 'Verifiable certificate (PDF) when you pass'],
 ];
 const ways: [string, string, string][] = [
   ['▶', 'Live code', 'Every example is real Python 3 you can edit and run. No install, nothing leaves your browser.'],
-  ['🔍', 'Visualise', 'Step through a program line by line and watch every variable change.'],
+  ['🎬', 'Code comes alive', 'Every example plays as an animation: variables are jars, loops spin, functions are machines.'],
   ['🎯', 'Challenges', 'A small task at the end of every lesson. Hidden tests tell you if you got it right.'],
   ['🎮', 'Game lab', 'Steer a robot through mazes with Python. Each level needs one new idea.'],
   ['✅', 'Quizzes', 'Five questions after each lesson, with the reason behind every answer.'],
@@ -51,21 +53,22 @@ const audience = [
 const sequence: [string, string, string][] = [
   ['⚡', 'Read the answer', 'Each lesson opens with a 30-second answer.'],
   ['▶', 'Run it', 'Run the example, change it, break it, fix it.'],
-  ['🔍', 'Watch it', 'Step through the code in the visualiser.'],
+  ['🎬', 'Watch it', 'See the code come alive, line by line.'],
   ['🎯', 'Prove it', 'Solve the challenge. The tests check your code.'],
   ['✅', 'Pass the quiz', '4 of 5 right and the lesson is complete.'],
   ['⏱️', 'Sit the exam', `Aim for ${c.exam?.pass}% or more.`],
+  ['🏆', 'Get your certificate', 'Download it as PDF and add it to LinkedIn.'],
 ];
 const faq = [
   { q: `Is ${c.code} ${c.name} free?`, a: `Yes. All ${lessons.length} lessons, the live editor, the visualiser, the challenges, the game lab and the practice exam are free. No account is needed.` },
   { q: `How long does ${c.code} take?`, a: `About ${Math.round(minutes / 60)} to ${c.hours} hours: ${lessons.length} lessons of roughly ${Math.round(minutes / lessons.length)} minutes, plus the game lab and the practice exam. Twenty minutes a day finishes it in two to three weeks.` },
   { q: `Do I need to install Python for ${c.code}?`, a: 'No. Every lesson runs real Python 3 in your browser using Pyodide (CPython compiled to WebAssembly). Install Python from python.org later, when you build programs on your own computer.' },
   { q: `Is the ${c.credential} an official certification?`, a: `No. ${DISCLAIMER} It shows you finished the path and passed its practice exam.` },
-  { q: 'What comes after PY-101?', a: 'PY-201 Python Logic & Programming (conditions, loops, functions, lists and dictionaries), then application development, data science, game development and AI paths.' },
+  { q: 'What comes after Python Core?', a: 'Pick a roadmap: AI (data analytics, machine learning, AI agents), Developer (APIs, full-stack), Data, or Automation & Cloud. Every roadmap starts from Python Core.' },
 ];
 const title = `${c.code} ${c.name}: Free Course`;
 const description = `Free ${c.code} ${c.name} course: ${lessons.length} lessons with a live Python editor, step-by-step visualiser, coding challenges and a practice exam.`;
-const crumbs = [{ name: 'Home', href: '/' }, { name: 'Courses', href: '/courses/' }, { name: c.code, href: `${x}/` }];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `${x}/` }];
 const schema = [breadcrumbSchema(crumbs), courseSchema(c), faqSchema(faq)];
 const course = pyLearnCourse(c);
 ---
@@ -83,6 +86,7 @@ const course = pyLearnCourse(c);
         <li class="cd-badge">{lessons.length} lessons</li>
         <li class="cd-badge">{pool} questions</li>
         <li class="cd-badge">No install needed</li>
+        <li class="cd-badge cd-badge-free">🏆 Certificate</li>
       </ul>
       <p class="cd-by">Updated {updatedText} · Python 3 · English · by Suthahar Jegatheesan</p>
     </Fragment>
@@ -167,6 +171,8 @@ const course = pyLearnCourse(c);
         {sequence.map(([ic, t, d], i) => <li><span class="cd-seq-ic" aria-hidden="true">{ic}</span><span class="cd-seq-n">Step {i + 1}</span><span class="font-semibold">{t}</span><span class="text-sm text-muted">{d}</span></li>)}
       </ol>
     </section>
+
+    <div class="cd-sec"><CertPromo course={c} /></div>
 
     <section class="cd-sec" aria-labelledby="faq-h">
       <h2 id="faq-h" class="cd-h2">Frequently asked questions</h2>

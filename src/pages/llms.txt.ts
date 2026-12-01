@@ -8,6 +8,7 @@ import { SITE } from '../config';
 import { SYSTEM_DESIGN, topicCount } from '../data/system-design';
 import { FAQ } from '../data/faq';
 import { loadCatalog } from '../lib/catalog';
+import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain, DISCLAIMER } from '../data/python';
 
 export const GET: APIRoute = async () => {
   const { azure, series } = await loadCatalog();
@@ -20,6 +21,7 @@ export const GET: APIRoute = async () => {
     '',
     '## Sites',
     `- [Home](${SITE.url}/): System Design hub, member profiles, one account for every site`,
+    `- [Python Academy](${SITE.url}/python/): free interactive Python, from zero to job-ready, with live code in every lesson`,
     `- [Azure Academy](${BRAND.azure}/): Azure certification lessons and practice exams, starting with AZ-900`,
     `- [Blog](${BRAND.blog}/): engineering articles on .NET, MAUI, Flutter, Azure and AI (full text: ${BRAND.blog}/llms-full.txt)`,
     '',
@@ -29,6 +31,22 @@ export const GET: APIRoute = async () => {
     `## Courses (free, ${SITE.url}/courses/)`,
     ...azure.courses.filter((c) => c.status === 'live').map((c) => `- [${c.code}: ${c.name}](${c.url}): ${c.blurb} ${c.lessons} lessons, ${c.questions} practice questions, ${c.labs} labs.`),
     `- Planned: ${azure.courses.filter((c) => c.status !== 'live').map((c) => c.code).join(', ')}`,
+    '',
+    '## Python Academy (free, interactive)',
+    `Learn Python from zero to job-ready at ${SITE.url}/python/. Every lesson runs real Python 3 in the browser (Pyodide), animates the code ("code comes alive": variables as jars, loops, function machines), and ends with a coding challenge checked by tests and a quiz. ${DISCLAIMER}`,
+    `- [Python Academy home](${SITE.url}/python/): why Python matters in the AI era, roadmaps, courses`,
+    `- [Python roadmaps](${SITE.url}/python/roadmaps/): start with Python Core, then ${PY_ROADMAPS.map((r) => r.name).join(', ')}`,
+    `- [Python playground](${SITE.url}/python/playground/): online Python editor with several files, input(), numpy, pandas and matplotlib`,
+    `- [Robot Maze](${SITE.url}/python/labs/robot-maze/): a game that teaches functions, for and while loops and if/else`,
+    `- [Python certificate](${SITE.url}/python/certificate/): pass the PY-101 final exam (70%+) to get a free certificate with a verifiable ID, PDF download and LinkedIn link`,
+    ...PY_COURSES.filter((c) => c.status === 'live').map((c) => `- [${c.code} ${c.name}](${SITE.url}/python/${c.slug}/): ${c.blurb}`),
+    '',
+    '### Python lessons (30-second answers)',
+    ...allLessonRefs().map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
+    '',
+    '### Python career paths',
+    ...CAREERS.map((c) => `- [${c.title}](${SITE.url}/python/careers/${c.slug}/): ${c.tagline}`),
+    `- Planned Python courses: ${PY_COURSES.filter((c) => c.status !== 'live').map((c) => `${c.code} ${c.name}`).join('; ')}`,
     '',
     '## Blog series',
     ...series.map((s) => `- [${s.title}](${s.url}): ${s.description} (${s.parts} parts)`),

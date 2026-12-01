@@ -13,9 +13,12 @@ export interface RunResult {
   lab: string | null;
   ms: number;
   trace?: TraceResult;
+  /** Playground: matplotlib figures as base64 PNG. */
+  images?: string[];
   timedOut?: boolean;
 }
-export interface TraceStep { line: number; scope: string; vars: [string, string, string][]; out: string }
+/** One traced line: variables as [name, type, repr, items?] (items for list/tuple/set/dict); ret when a function returns. */
+export interface TraceStep { line: number; scope: string; vars: [string, string, string, (string | [string, string])[] | null][]; out: string; ret?: string }
 export interface TraceResult { steps: TraceStep[]; error: string | null; truncated: boolean }
 export interface RunOptions {
   code: string;
@@ -26,6 +29,8 @@ export interface RunOptions {
   timeoutMs?: number;
   /** Visualiser: record every line instead of streaming output. */
   trace?: boolean;
+  /** Playground: other files (name → text) written next to main.py so it can import them. */
+  files?: Record<string, string>;
 }
 type State = 'idle' | 'loading' | 'ready' | 'running' | 'failed';
 
@@ -97,7 +102,7 @@ export function run(opts: RunOptions): Promise<RunResult> {
       },
       resolve: (r) => { clearTimeout(timer); resolve(r); },
     });
-    worker!.postMessage({ id, code: opts.code, stdin: opts.stdin ?? '', test: opts.test ?? '', prelude: opts.prelude ?? '', trace: !!opts.trace });
+    worker!.postMessage({ id, code: opts.code, stdin: opts.stdin ?? '', test: opts.test ?? '', prelude: opts.prelude ?? '', trace: !!opts.trace, files: opts.files ?? null });
   });
 }
 

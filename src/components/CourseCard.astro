@@ -4,7 +4,7 @@ import { KIND_LABEL, type Item } from '../lib/catalog';
 interface Props { item: Item; eager?: boolean }
 const { item: it, eager = false } = Astro.props;
 const Tag = it.live && it.url ? 'a' : 'div';
-const hue: Record<string, string> = { azure: '#0078d4', ai: '#6b3fd4', security: '#0f7b6c', github: '#24292f', architecture: '#c2410c', 'dotnet-mobile': '#512bd4' };
+const hue: Record<string, string> = { python: '#2f6f9f', azure: '#0078d4', ai: '#6b3fd4', security: '#0f7b6c', github: '#24292f', architecture: '#c2410c', 'dotnet-mobile': '#512bd4' };
 ---
 <Tag
   href={Tag === 'a' ? it.url : undefined}

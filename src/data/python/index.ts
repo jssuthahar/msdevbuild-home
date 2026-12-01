@@ -1,13 +1,26 @@
 /** Python Academy lookups: courses, their lessons in order, and the exam question pool. */
 import { PY_COURSES, type PyCourse, type PyModule } from './courses';
 import { PY101_LESSONS } from './lessons/py-101';
+import { CONTROL_LESSONS } from './lessons/py-101-control';
+import { FUNCTION_LESSONS } from './lessons/py-101-functions';
+import { COLLECTION_LESSONS } from './lessons/py-101-collections';
+import { TEXT_FILE_LESSONS } from './lessons/py-101-text-files';
+import { MODULE_LESSONS, ADVANCED_LESSONS, TESTING_LESSONS } from './lessons/py-101-pro';
+import { OOP_LESSONS } from './lessons/py-101-oop';
+import { PY101_STEPS } from './steps/py-101';
 import type { Lesson, McqQuestion } from './lessons/types';
 
 export * from './courses';
 export * from './robot';
-export type { Lesson, McqQuestion } from './lessons/types';
+export * from './playground';
+export * from './careers';
+export * from './tools';
+export * from './roadmaps';
+export type { Lesson, McqQuestion, Step } from './lessons/types';
 
-const BY_COURSE: Record<string, Lesson[]> = { 'py-101': PY101_LESSONS };
+const BY_COURSE: Record<string, Lesson[]> = {
+  'py-101': [...PY101_LESSONS, ...CONTROL_LESSONS, ...FUNCTION_LESSONS, ...COLLECTION_LESSONS, ...TEXT_FILE_LESSONS, ...MODULE_LESSONS, ...OOP_LESSONS, ...ADVANCED_LESSONS, ...TESTING_LESSONS].map((l) => ({ ...l, steps: l.steps ?? PY101_STEPS[l.slug] })),
+};
 
 export interface LessonRef { course: PyCourse; module: PyModule; lesson: Lesson; index: number; href: string }
 

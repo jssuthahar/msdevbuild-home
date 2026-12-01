@@ -7,7 +7,7 @@ const KEY = 'msdb:python:v1';
 
 export interface ExamAttempt { score: number; total: number; pct: number; passed: boolean; secs: number; at: string }
 export interface Progress {
-  lessons: Record<string, { quiz?: number; done?: boolean; challenge?: boolean; at?: string }>;
+  lessons: Record<string, { quiz?: number; done?: boolean; challenge?: boolean; steps?: boolean; at?: string }>;
   exams: Record<string, ExamAttempt[]>;
   labs: Record<string, number>;
   xp: number;

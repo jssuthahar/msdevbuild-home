@@ -3,7 +3,16 @@ import BrandLine from '@msdevbuild/config/components/BrandLine.astro';
 import SocialLinks from '@msdevbuild/config/components/SocialLinks.astro';
 import { BRAND } from '@msdevbuild/config';
 const year = new Date().getFullYear();
+const { compact = false } = Astro.props as { compact?: boolean };
 ---
+{compact ? (
+  <footer class="mt-12 border-t border-default">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6">
+      <span>© {year} MSDEVBUILD · Python Academy</span>
+      <span class="flex gap-4"><a class="hover:underline" href="/python/">Python home</a><a class="hover:underline" href="/privacy/">Privacy</a></span>
+    </div>
+  </footer>
+) : (
 <footer class="mt-20 border-t border-default">
   <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
     <div class="space-y-3">
@@ -32,6 +41,7 @@ const year = new Date().getFullYear();
   </div>
   <p class="pb-8 text-center text-xs text-muted">© {year} {BRAND.org}. {BRAND.orgFull}.</p>
 </footer>
+)}
 
 <style>
   .footer-coffee { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .9rem; border-radius: 999px; border: 2px solid #1b1205; background: #ffdd00; color: #1b1205 !important; font-weight: 700; box-shadow: 3px 3px 0 #1b1205; }

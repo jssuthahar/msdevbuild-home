@@ -5,11 +5,13 @@
  */
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import LearnerCard from '@msdevbuild/config/components/learn/LearnerCard.astro';
+import LearnShell from '@msdevbuild/config/components/learn/LearnShell.astro';
 import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
 import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
+import CertPromo from '../../../components/python/CertPromo.astro';
 import { PY_COURSES, courseLessons, questionPool, type PyCourse } from '../../../data/python';
-import { pyLearnCourse } from '../../../lib/python/learn-course';
+import { pyLearnCourse, pyLearnChrome } from '../../../lib/python/learn-course';
 import { breadcrumbSchema, abs } from '../../../lib/python/schema';
 
 export function getStaticPaths() {
@@ -20,19 +22,20 @@ const x = `/python/${c.slug}`;
 const course = pyLearnCourse(c);
 const lessons = courseLessons(c);
 const tools: [string, string, string, string][] = [
-  ['▶', 'Python playground', `${lessons[0].href}#sim-live`, 'Live editor: run any Python'],
-  ['🔍', 'Visualiser', `${lessons[3].href}#sim-visual`, 'Watch code run line by line'],
+  ['▶', 'Python playground', '/python/playground/', 'Full editor: files, numpy, charts'],
+  ['🎬', 'Code comes alive', `${lessons[3].href}#sim-watch`, 'Watch variables, loops and output animate'],
   ['🎮', 'Robot Maze', '/python/labs/robot-maze/', 'Game lab: steer a robot with Python'],
-  ['⏱️', 'Practice exam', `/python/exam/${c.slug}/`, `${c.exam?.questions} timed questions, explained`],
-  ['📖', 'Course overview', `${x}/`, 'What the course covers and why'],
+  ['⏱️', 'Final exam', `/python/exam/${c.slug}/`, `${c.exam?.questions} timed questions, explained`],
+  ['🏆', 'Certificate', '/python/certificate/', 'Pass the final exam, download your certificate'],
 ];
-const crumbs = [{ name: 'Home', href: '/' }, { name: c.code, href: `${x}/` }, { name: 'Learn', href: `${x}/learn/` }];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `${x}/` }, { name: 'Learn', href: `${x}/learn/` }];
 const title = `${c.code} Python Learning Dashboard`;
 const description = `Your ${c.code} ${c.name} learning space: all ${lessons.length} lessons in order, your progress, XP and streak, plus the game lab and practice exam.`;
 const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, description, url: abs(`${x}/learn/`), isPartOf: { '@id': `${abs(`${x}/`)}#course` } }];
 ---
-<BaseLayout title={title} description={description} schema={schema}>
-  <div class="mx-auto max-w-[1000px] px-4 py-8 sm:px-6">
+<BaseLayout title={title} description={description} schema={schema} learn={pyLearnChrome(c)}>
+  <LearnShell course={course}>
+  <div class="mx-auto max-w-[1000px]">
     <Breadcrumbs items={crumbs} />
     <h1 class="mt-3 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">{c.code} learning dashboard</h1>
     <p class="mt-2 text-muted">Pick up where you left off, or open any lesson below. Everything stays on this device.</p>
@@ -40,6 +43,8 @@ const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, des
     <div class="mt-6">
       <LearnerCard course={course} finalTitle="Time for the practice exam" stats={[['challenges', 'Challenges solved', '0'], ['robot', 'Robot Maze levels', '0 / 5'], ['exam', 'Best exam score', 'Not yet']]} />
     </div>
+
+    <div class="mt-8"><CertPromo course={c} variant="slim" tracker heading="Your road to the certificate" /></div>
 
     <section class="mt-10" aria-labelledby="tools-h">
       <h2 id="tools-h" class="text-xl font-bold">Learning tools</h2>
@@ -56,6 +61,7 @@ const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, des
       <div class="mt-4"><Curriculum course={course} summary={`${c.modules.length} modules · ${lessons.length} lessons · ${questionPool(c).length} practice questions`} unit="modules" /></div>
     </section>
   </div>
+  </LearnShell>
   <PyLearnProgress />
 </BaseLayout>
 

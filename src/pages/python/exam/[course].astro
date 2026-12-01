@@ -9,6 +9,8 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
 import { PY_COURSES, DISCLAIMER, questionPool, courseLessons, type PyCourse } from '../../../data/python';
 import { breadcrumbSchema } from '../../../lib/python/schema';
+import { pyLearnChrome } from '../../../lib/python/learn-course';
+import CertPromo from '../../../components/python/CertPromo.astro';
 
 export function getStaticPaths() {
   return PY_COURSES.filter((c) => c.status === 'live' && c.exam).map((course) => ({ params: { course: course.slug }, props: { course } }));
@@ -17,13 +19,14 @@ const { course: c } = Astro.props as { course: PyCourse };
 const exam = c.exam!;
 const pool = questionPool(c);
 const count = Math.min(exam.questions, pool.length);
-const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/py-101/' }, { name: c.code, href: `/python/${c.slug}/` }, { name: 'Practice exam', href: `/python/exam/${c.slug}/` }];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `/python/${c.slug}/` }, { name: 'Practice exam', href: `/python/exam/${c.slug}/` }];
 const config = { course: c.slug, count, minutes: exam.minutes, pass: exam.pass, lessons: courseLessons(c).length };
 ---
 <BaseLayout
   title={`${c.code} Python Practice Exam: ${count} Questions`}
   description={`Free timed ${c.code} ${c.name} practice exam: ${count} random multiple-choice questions, ${exam.minutes} minutes, ${exam.pass}% to pass, every answer explained.`}
   schema={[breadcrumbSchema(crumbs)]}
+  learn={pyLearnChrome(c)}
 >
   <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6" data-exam>
     <script type="application/json" data-pool set:html={JSON.stringify(pool).replace(/</g, '\\u003c')} />
@@ -46,6 +49,7 @@ const config = { course: c.slug, count, minutes: exam.minutes, pass: exam.pass, 
         <h2 class="text-lg font-bold">Your attempts</h2>
         <table class="exam-hist mt-2"><thead><tr><th scope="col">Date</th><th scope="col">Score</th><th scope="col">Time</th><th scope="col">Result</th></tr></thead><tbody></tbody></table>
       </div>
+      <div class="mt-8"><CertPromo course={c} variant="slim" tracker heading="Pass this exam, get your certificate" /></div>
       <p class="mt-8 text-xs text-muted">{DISCLAIMER} Questions are original and written for MSDEVBUILD.</p>
     </section>
 
@@ -183,11 +187,13 @@ const config = { course: c.slug, count, minutes: exam.minutes, pass: exam.pass, 
     $('[data-verdict]').textContent = passed ? 'Passed' : 'Not passed yet';
     $('[data-score]').textContent = `${pct}%`;
     $('[data-meta]').textContent = `${score} of ${items.length} correct · pass mark ${cfg.pass}% · ${mmss(secs)}${auto ? ' · time ran out' : ''}`;
-    $('[data-cert]').textContent = passed
-      ? lessonsDone >= cfg.lessons
-        ? '✓ You meet the requirements for the course credential. Certificates are being built; this result is saved on this device.'
-        : `To qualify for the course credential, also complete all ${cfg.lessons} lessons (${lessonsDone} done).`
-      : 'Review the explanations below, revisit those lessons, then try a fresh set of questions.';
+    const certEl = $('[data-cert]');
+    if (passed) {
+      certEl.innerHTML = `<a class="btn btn-accent mt-2" href="/python/certificate/?course=${cfg.course}">🏆 Get your certificate</a>`
+        + (lessonsDone < cfg.lessons ? `<span class="ml-3 text-muted">${lessonsDone} of ${cfg.lessons} lessons done: finishing them makes the certificate mean more.</span>` : '');
+    } else {
+      certEl.textContent = 'Review the explanations below, revisit those lessons, then try a fresh set of questions.';
+    }
     $('[data-review]').innerHTML = items.map((it, i) => {
       const a = answers[i];
       const ok = a === it.correct;

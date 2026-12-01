@@ -9,9 +9,11 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import PyEditor from '../../../components/python/PyEditor.astro';
 import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
 import { ROBOT_LEVELS } from '../../../data/python';
+import { pyCourse } from '../../../data/python';
+import { pyLearnChrome } from '../../../lib/python/learn-course';
 import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
 
-const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/py-101/' }, { name: 'Robot Maze', href: '/python/labs/robot-maze/' }];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: 'Robot Maze', href: '/python/labs/robot-maze/' }];
 const faq = [
   { q: 'Is Robot Maze a good way to learn Python loops?', a: 'Yes. Each level is built so the obvious copy-paste answer stops working: level 3 rewards a for loop, level 4 changes length every run so only a while loop wins, and level 5 needs if/else inside a loop.' },
   { q: 'Is this real Python?', a: 'Yes. Your code runs in real CPython 3 in your browser (Pyodide). The only extra things are the robot commands: move(), turn_left(), turn_right(), front_is_clear() and at_goal().' },
@@ -24,13 +26,13 @@ const schema = [
 ];
 const first = ROBOT_LEVELS[0];
 ---
-<BaseLayout title="Python Robot Maze Game for Beginners" description="Free Python game for beginners: steer a robot through 5 mazes with real Python code. Learn functions, for loops, while loops and if/else as you play." schema={schema}>
+<BaseLayout learn={pyLearnChrome(pyCourse('py-101')!)} title="Python Robot Maze Game for Beginners" description="Free Python game for beginners: steer a robot through 5 mazes with real Python code. Learn functions, for loops, while loops and if/else as you play." schema={schema}>
   <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6" data-robot>
     <script type="application/json" data-levels set:html={JSON.stringify(ROBOT_LEVELS)} />
     <Breadcrumbs items={crumbs} />
     <div class="mt-5 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="eyebrow text-accent">Game lab · PY-101 to PY-201</p>
+        <p class="eyebrow text-accent">Game lab · Python Core</p>
         <h1 class="display mt-2 text-4xl tracking-tight">Robot Maze</h1>
         <p class="mt-2 max-w-2xl text-muted">Write Python to get the robot to the flag. Each level needs one new idea.</p>
       </div>
@@ -75,6 +77,7 @@ const first = ROBOT_LEVELS[0];
 <script>
   import { buildPrelude, gridFor, type RobotLevel } from '../../../data/python/robot';
   import { load, update, XP } from '../../../lib/python/progress';
+  import { sfx } from '../../../lib/python/sfx';
 
   const root = document.querySelector<HTMLElement>('[data-robot]')!;
   const levels: RobotLevel[] = JSON.parse(root.querySelector('[data-levels]')!.textContent!);
@@ -145,13 +148,14 @@ const first = ROBOT_LEVELS[0];
     const speed = Math.max(60, Math.min(260, 4000 / Math.max(1, lab.actions.length)));
     animating = window.setInterval(() => {
       const a = lab.actions[i++];
-      if (a === 'F') { x += D[d][0]; y += D[d][1]; place(x, y, d); }
+      if (a === 'F') { x += D[d][0]; y += D[d][1]; place(x, y, d); sfx.step(); }
       else if (a === 'L') { d = (d + 3) % 4; place(x, y, d); }
       else if (a === 'R') { d = (d + 1) % 4; place(x, y, d); }
-      else if (a === 'X') place(x, y, d, true);
+      else if (a === 'X') { place(x, y, d, true); sfx.crash(); }
       if (i >= lab.actions.length) {
         clearInterval(animating);
         if (lab.won) {
+          sfx.done();
           const best = load().labs['robot-maze'] ?? 0;
           update((p) => { if (level.n > best) { p.labs['robot-maze'] = level.n; p.xp += XP.labLevel; } });
           msg.textContent = level.n < levels.length ? `🎉 Level ${level.n} done in ${lab.actions.length} commands. On to level ${level.n + 1}!` : '🏆 You finished every level. You now know functions, for, while and if/else.';

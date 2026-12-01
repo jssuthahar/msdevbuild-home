@@ -1,0 +1,303 @@
+---
+/**
+ * Python playground: a small IDE in the browser. Real CPython (Pyodide) in a worker,
+ * several files (main.py can import the others), numpy/pandas/matplotlib on demand,
+ * input box, examples, saved in this browser, share links that carry the code in the
+ * URL (nothing is uploaded) and download. Ad-free: it is a tool (config.ts adFreePaths).
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/python/Breadcrumbs.astro';
+import { PLAYGROUND_EXAMPLES } from '../../data/python/playground';
+import { pyCourse } from '../../data/python';
+import { pyLearnChrome } from '../../lib/python/learn-course';
+import { highlight } from '../../lib/python/highlight';
+import { breadcrumbSchema, faqSchema, abs } from '../../lib/python/schema';
+
+const first = PLAYGROUND_EXAMPLES[0];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: 'Playground', href: '/python/playground/' }];
+const faq = [
+  { q: 'Is this a real Python compiler?', a: 'Yes. It runs CPython 3 compiled to WebAssembly (Pyodide) inside your browser. Your code never leaves your device and nothing is installed.' },
+  { q: 'Can I use numpy, pandas and matplotlib online here?', a: 'Yes. Import them and they download the first time (a few seconds). matplotlib charts appear under the output. Packages that need a network or a GPU will not work in a browser.' },
+  { q: 'Can I use input() in an online Python editor?', a: 'Yes. Type the answers in the Input box before you press Run, one line for each input() call.' },
+  { q: 'How do I share my Python code?', a: 'Press Share. The link holds your files inside the address itself, so anyone who opens it sees your code. Nothing is stored on a server.' },
+  { q: 'Is my code saved?', a: 'Yes, in this browser, every time you type. Clearing your browser data removes it, so download files you want to keep.' },
+];
+const schema = [
+  breadcrumbSchema(crumbs),
+  { '@type': 'WebApplication', name: 'MSDEVBUILD Python playground', url: abs('/python/playground/'), applicationCategory: 'DeveloperApplication', operatingSystem: 'Any (web browser)', browserRequirements: 'Requires JavaScript and WebAssembly', offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, isAccessibleForFree: true, featureList: ['Python 3 in the browser', 'Multiple files and imports', 'numpy, pandas and matplotlib', 'input() support', 'Share links', 'Download'], creator: { '@id': 'https://msdevbuild.com/#person' }, publisher: { '@id': 'https://msdevbuild.com/#organization' } },
+  faqSchema(faq),
+];
+---
+<BaseLayout learn={pyLearnChrome(pyCourse('py-101')!)} title="Online Python Editor: Run Code in Browser" description="Free online Python editor: run Python 3 in your browser with several files, input(), numpy, pandas and matplotlib charts. Save, share or download it." schema={schema} wide>
+  <div class="pg-wrap" data-pg>
+    <script type="application/json" data-pg-examples set:html={JSON.stringify(PLAYGROUND_EXAMPLES).replace(/</g, '\\u003c')} />
+    <div class="pg-head">
+      <div>
+        <Breadcrumbs items={crumbs} />
+        <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Python playground</h1>
+        <p class="text-sm text-muted">Real Python 3 in your browser. Nothing to install, nothing uploaded.</p>
+      </div>
+      <div class="pg-tools" role="toolbar" aria-label="Playground">
+        <label class="pg-ex"><span class="sr-only">Load an example</span>
+          <select data-pg-example>
+            <option value="">Examples…</option>
+            {PLAYGROUND_EXAMPLES.map((e) => <option value={e.id}>{e.title}</option>)}
+          </select>
+        </label>
+        <button type="button" class="pg-btn" data-pg-share title="Copy a link with your code">🔗 Share</button>
+        <button type="button" class="pg-btn" data-pg-download title="Download the open file">⬇ Download</button>
+        <button type="button" class="pg-btn" data-pg-reset title="Start again with the first example">↺ Reset</button>
+        <button type="button" class="pg-btn pg-run" data-pg-run title="Run main.py (Ctrl+Enter)"><span aria-hidden="true">▶</span> <span data-pg-run-label>Run</span></button>
+      </div>
+    </div>
+
+    <div class="pg-ide">
+      <nav class="pg-files" aria-label="Files">
+        <p class="pg-label">Files</p>
+        <ul data-pg-files></ul>
+        <button type="button" class="pg-add" data-pg-add>+ New file</button>
+      </nav>
+
+      <section class="pg-editor" aria-label="Code editor">
+        <div class="pg-tab"><span class="pg-dot" aria-hidden="true"></span><span data-pg-name>main.py</span><span class="pg-status" data-pg-status aria-live="polite"></span></div>
+        <div class="pg-code">
+          <pre class="pg-hl" aria-hidden="true" data-pg-hl set:html={highlight(first.files['main.py']) + '\n'}></pre>
+          <textarea data-pg-src spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Python code. Press Escape then Tab to leave the editor." aria-keyshortcuts="Control+Enter Meta+Enter">{first.files['main.py']}</textarea>
+        </div>
+      </section>
+
+      <section class="pg-side" aria-label="Input and output">
+        <div class="pg-panel">
+          <p class="pg-label">Input <span>one line per input()</span></p>
+          <textarea data-pg-stdin rows="3" spellcheck="false" aria-label="Program input, one line per input() call"></textarea>
+        </div>
+        <div class="pg-panel pg-out-panel">
+          <p class="pg-label">Output <button type="button" class="pg-clear" data-pg-clear>Clear</button></p>
+          <pre class="pg-out" data-pg-out role="log" aria-live="polite" aria-label="Program output"><span class="pg-hint">Press Run (or Ctrl+Enter). The first run loads Python, about 10 MB.</span></pre>
+          <div class="pg-imgs" data-pg-imgs></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="pg-about" aria-labelledby="about-h">
+      <h2 id="about-h" class="text-xl font-bold">What you can do here</h2>
+      <ul class="pg-feats">
+        <li><b>▶ Run Python 3</b> with the full standard library.</li>
+        <li><b>📁 Several files:</b> add <code>helpers.py</code> and <code>import helpers</code> from <code>main.py</code>.</li>
+        <li><b>📊 numpy, pandas, matplotlib:</b> import them; charts show under the output.</li>
+        <li><b>⌨️ input():</b> type answers in the Input box.</li>
+        <li><b>🔗 Share and ⬇ download</b> your code. It also saves in this browser as you type.</li>
+      </ul>
+      <p class="mt-4">New to Python? Start with <a href="/python/py-101/" class="font-semibold text-accent hover:underline">PY-101 Python Fundamentals</a>, free, with a live editor in every lesson.</p>
+      <h2 class="mt-8 text-xl font-bold">Questions people ask</h2>
+      <div class="faq mt-3">
+        {faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { attachEditor } from '../../lib/python/editor-keys';
+  import { run, warm, stop, onStatus } from '../../lib/python/runner';
+
+  type Ex = { id: string; title: string; stdin?: string; files: Record<string, string> };
+  type State = { files: Record<string, string>; active: string; stdin: string };
+  const KEY = 'msdb:python:playground:v1';
+  const root = document.querySelector<HTMLElement>('[data-pg]')!;
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(`[data-pg-${s}]`)!;
+  const examples: Ex[] = JSON.parse($('examples').textContent!);
+  const src = $<HTMLTextAreaElement>('src');
+  const stdinEl = $<HTMLTextAreaElement>('stdin');
+  const out = $('out');
+  const status = $('status');
+  const fromExample = (e: Ex): State => ({ files: { ...e.files }, active: 'main.py', stdin: e.stdin ?? '' });
+  let state: State = fromExample(examples[0]);
+  let busy = false;
+
+  const editor = attachEditor(src, $('hl'), () => go());
+
+  // ---------- share links: files packed into the URL hash (deflate + base64url), nothing uploaded
+  const b64 = (u8: Uint8Array) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  async function pack(s: State) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ f: s.files, i: s.stdin }));
+    const z = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    return b64(z);
+  }
+  async function unpack(code: string): Promise<State | null> {
+    try {
+      const text = await new Response(new Blob([unb64(code)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      const d = JSON.parse(text);
+      if (!d.f || typeof d.f['main.py'] !== 'string') return null;
+      return { files: d.f, active: 'main.py', stdin: d.i ?? '' };
+    } catch { return null; }
+  }
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ } };
+
+  function renderFiles() {
+    const list = $('files');
+    list.innerHTML = '';
+    for (const name of Object.keys(state.files)) {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pg-file'; b.textContent = name;
+      if (name === state.active) b.setAttribute('aria-current', 'true');
+      b.onclick = () => open(name);
+      li.append(b);
+      if (name !== 'main.py') {
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'pg-del'; x.textContent = '✕'; x.setAttribute('aria-label', `Delete ${name}`);
+        x.onclick = () => { if (!confirm(`Delete ${name}?`)) return; delete state.files[name]; if (state.active === name) state.active = 'main.py'; renderAll(); save(); };
+        li.append(x);
+      }
+      list.append(li);
+    }
+  }
+  function open(name: string) {
+    state.active = name;
+    editor.set(state.files[name]);
+    $('name').textContent = name;
+    renderFiles();
+    save();
+  }
+  function renderAll() { open(state.active); stdinEl.value = state.stdin; }
+
+  src.addEventListener('input', () => { state.files[state.active] = src.value; save(); });
+  stdinEl.addEventListener('input', () => { state.stdin = stdinEl.value; save(); });
+  src.addEventListener('focus', () => warm(), { once: true });
+
+  $('add').addEventListener('click', () => {
+    let name = prompt('File name (for example helpers.py):', 'helpers.py')?.trim();
+    if (!name) return;
+    if (!/\.\w+$/.test(name)) name += '.py';
+    if (!/^[\w.-]+$/.test(name)) { alert('Use letters, numbers, _ - and . only.'); return; }
+    if (state.files[name] !== undefined) { open(name); return; }
+    state.files[name] = name.endsWith('.py') ? `# ${name}\n` : '';
+    open(name);
+  });
+
+  $<HTMLSelectElement>('example').addEventListener('change', (e) => {
+    const ex = examples.find((x) => x.id === (e.target as HTMLSelectElement).value);
+    (e.target as HTMLSelectElement).value = '';
+    if (!ex) return;
+    state = fromExample(ex);
+    renderAll(); save();
+    out.textContent = ''; $('imgs').replaceChildren();
+  });
+  $('reset').addEventListener('click', () => { if (!confirm('Replace your files with the first example?')) return; state = fromExample(examples[0]); renderAll(); save(); });
+  $('clear').addEventListener('click', () => { out.textContent = ''; $('imgs').replaceChildren(); });
+
+  $('download').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([state.files[state.active]], { type: 'text/x-python' }));
+    a.download = state.active;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('share').addEventListener('click', async () => {
+    const url = `${location.origin}${location.pathname}#c=${await pack(state)}`;
+    history.replaceState(null, '', url);
+    try { await navigator.clipboard.writeText(url); status.textContent = 'Link copied. Anyone with it sees your code.'; }
+    catch { prompt('Copy this link:', url); }
+  });
+
+  onStatus((s, text) => { if (!busy || s === 'loading') { status.textContent = text; status.dataset.state = s; } });
+
+  const write = (text: string, cls?: string) => {
+    const span = document.createElement('span');
+    if (cls) span.className = cls;
+    span.textContent = text;
+    out.append(span);
+    out.scrollTop = out.scrollHeight;
+  };
+
+  async function go() {
+    if (busy) { stop(); return; }
+    busy = true;
+    $('run').dataset.busy = '1';
+    $('run-label').textContent = 'Stop';
+    out.textContent = '';
+    $('imgs').replaceChildren();
+    status.textContent = 'Running…';
+    status.dataset.state = 'running';
+    const others = Object.fromEntries(Object.entries(state.files).filter(([n]) => n !== 'main.py'));
+    const r = await run({ code: state.files['main.py'], stdin: stdinEl.value, files: others, timeoutMs: 30000, onOut: (t) => write(t) });
+    busy = false;
+    delete $('run').dataset.busy;
+    $('run-label').textContent = 'Run';
+    if (!out.textContent && r.stdout) write(r.stdout);
+    if (r.error) write((out.textContent && !out.textContent.endsWith('\n') ? '\n' : '') + r.error, 'pg-err');
+    for (const png of r.images ?? []) {
+      const img = document.createElement('img');
+      img.src = `data:image/png;base64,${png}`; img.alt = 'Chart drawn by your program';
+      $('imgs').append(img);
+    }
+    if (!out.textContent && !(r.images ?? []).length) write('(no output)', 'pg-hint');
+    status.textContent = r.error ? (r.timedOut ? 'Stopped: time limit (30 s)' : 'Finished with an error') : `Finished in ${r.ms} ms`;
+    status.dataset.state = r.error ? 'error' : 'ok';
+  }
+  $('run').addEventListener('click', () => go());
+
+  // ---------- start: shared link > saved work > first example
+  (async () => {
+    const m = location.hash.match(/^#c=([\w-]+)$/);
+    const shared = m ? await unpack(m[1]) : null;
+    if (shared) { state = shared; status.textContent = 'Opened shared code.'; }
+    else {
+      try { const saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved?.files?.['main.py'] !== undefined) state = saved; } catch { /* ignore */ }
+    }
+    renderAll();
+  })();
+</script>
+
+<style is:global>
+  .pg-wrap { max-width: 1640px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+  @media (min-width: 640px) { .pg-wrap { padding-inline: 1.5rem; } }
+  .pg-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+  .pg-tools { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .pg-btn, .pg-ex select { min-height: 40px; padding: 0 .85rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+  .pg-btn:hover, .pg-ex select:hover { border-color: var(--accent); }
+  .pg-run { border-color: transparent; background: linear-gradient(135deg, #0078d4, #00a3c4); color: #fff; padding-inline: 1.2rem; }
+  .pg-run[data-busy] { background: #b42318; }
+  .pg-ide { display: grid; gap: .75rem; margin-top: 1rem; }
+  @media (min-width: 1100px) { .pg-ide { grid-template-columns: 11rem minmax(0, 1.35fr) minmax(0, 1fr); height: calc(100dvh - var(--header-h) - 9rem); min-height: 30rem; } }
+  .pg-files, .pg-editor, .pg-side { min-width: 0; min-height: 0; border-radius: 14px; border: 1px solid #1e2b42; background: #0b1424; color: #e6edf3; overflow: hidden; }
+  .pg-files { padding: .7rem; display: flex; flex-direction: column; gap: .4rem; }
+  .pg-files ul { display: flex; flex-direction: column; gap: .2rem; margin: 0; padding: 0; list-style: none; }
+  @media (max-width: 1099.98px) { .pg-files { flex-direction: row; flex-wrap: wrap; align-items: center; } .pg-files ul { flex-direction: row; flex-wrap: wrap; } .pg-files .pg-label { margin: 0; } }
+  .pg-files li { display: flex; align-items: center; gap: .1rem; }
+  .pg-file { flex: 1; padding: .4rem .6rem; border-radius: 8px; color: #b8c6db; text-align: left; font: .85rem var(--font-mono, ui-monospace, monospace); }
+  .pg-file:hover { background: #13223b; }
+  .pg-file[aria-current] { background: #0078d4; color: #fff; }
+  .pg-del { padding: .2rem .45rem; color: #6f819b; font-size: .75rem; border-radius: 6px; }
+  .pg-del:hover { color: #ff9b9b; }
+  .pg-add { padding: .4rem .6rem; border-radius: 8px; border: 1px dashed #2a3b58; color: #8ea2bd; font-size: .82rem; text-align: left; }
+  .pg-add:hover { border-color: #3fb8ff; color: #fff; }
+  .pg-label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .35rem; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #8ea2bd; }
+  .pg-label span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .pg-editor { display: flex; flex-direction: column; }
+  .pg-tab { display: flex; align-items: center; gap: .5rem; padding: .55rem .8rem; border-bottom: 1px solid #1e2b42; background: #0f1b30; font: 600 .82rem var(--font-mono, ui-monospace, monospace); color: #d6e2f0; }
+  .pg-dot { width: .55rem; height: .55rem; border-radius: 999px; background: #3fb8ff; box-shadow: 0 0 8px #3fb8ff; }
+  .pg-status { margin-left: auto; font: 400 .75rem var(--font-sans, inherit); color: #8ea2bd; }
+  .pg-status[data-state='ok'] { color: #6fdc8c; } .pg-status[data-state='error'], .pg-status[data-state='failed'] { color: #ff8b8b; }
+  .pg-code { position: relative; flex: 1; display: grid; min-height: 20rem; font: .9rem/1.6 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); }
+  .pg-code > * { grid-area: 1 / 1; margin: 0; padding: 1rem; border: 0; font: inherit; white-space: pre; tab-size: 4; overflow-wrap: normal; }
+  .pg-hl { overflow: hidden; pointer-events: none; }
+  .pg-code textarea { resize: none; overflow: auto; background: transparent; color: transparent; caret-color: #fff; outline: none; }
+  .pg-code textarea::selection { background: rgb(63 184 255 / .35); color: transparent; }
+  .pg-code textarea:focus-visible { box-shadow: inset 0 0 0 2px #3fb8ff; }
+  .pg-side { display: flex; flex-direction: column; gap: .7rem; padding: .7rem; }
+  .pg-panel textarea { display: block; width: 100%; padding: .5rem .7rem; border-radius: 8px; border: 1px solid #1e2b42; background: #08101d; color: #e6edf3; font: .85rem/1.5 var(--font-mono, ui-monospace, monospace); resize: vertical; }
+  .pg-out-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .pg-out { flex: 1; min-height: 10rem; margin: 0; overflow: auto; padding: .7rem .8rem; border-radius: 8px; background: #070e1a; font: .86rem/1.55 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; word-break: break-word; }
+  .pg-clear { border: 0; background: none; color: #8ea2bd; font-size: .72rem; text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .pg-err { color: #ff9b9b; } .pg-hint { color: #6f819b; }
+  .pg-imgs:not(:empty) { display: grid; gap: .5rem; margin-top: .6rem; }
+  .pg-imgs img { width: 100%; border-radius: 8px; background: #fff; }
+  .pg-about { max-width: 52rem; margin-top: 2.5rem; }
+  .pg-feats { display: grid; gap: .45rem; margin-top: .75rem; }
+  .pg-feats code { padding: .05rem .35rem; border-radius: .35rem; background: var(--pastel-grey); }
+  .pg-hl .tk-k { color: #ff9f7a; } .pg-hl .tk-b { color: #5fd4e6; } .pg-hl .tk-s { color: #a8e6a3; } .pg-hl .tk-n { color: #f5c96a; } .pg-hl .tk-c { color: #7d8da1; font-style: italic; } .pg-hl .tk-d { color: #d2a8ff; }
+</style>

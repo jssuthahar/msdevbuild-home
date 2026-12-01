@@ -4,7 +4,7 @@
  * (shared @msdevbuild/config learn components: sidebar, lesson bar, simulations tabs).
  *
  * Fixed flow, same as every MSDEVBUILD lesson:
- *   30-second answer → Try it [Live code | Visualise | Challenge] → Start with a question
+ *   30-second answer → Try it [Watch it | Live code | Challenge] → Start with a question
  *   → Explain it like I'm 10 → The technical explanation → Real-world scenario → Pro tip
  *   → Test yourself (quiz) → Previous / Next.
  * The learner never leaves the page to practise.
@@ -13,13 +13,16 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import LearnShell from '@msdevbuild/config/components/learn/LearnShell.astro';
 import SimTabs from '@msdevbuild/config/components/learn/SimTabs.astro';
 import PyEditor from '../../../components/python/PyEditor.astro';
-import PyVisualiser from '../../../components/python/PyVisualiser.astro';
+import CodeScene from '../../../components/python/CodeScene.astro';
 import CodeBlock from '../../../components/python/CodeBlock.astro';
 import LessonQuiz from '../../../components/python/LessonQuiz.astro';
 import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
+import LessonTools from '@msdevbuild/config/components/learn/LessonTools.astro';
+import PyLearnSteps from '../../../components/python/PyLearnSteps.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
-import { allLessonRefs, courseLessons, rich, lessonMinutes, PY_UPDATED, type LessonRef } from '../../../data/python';
-import { pyLearnCourse } from '../../../lib/python/learn-course';
+import { allLessonRefs, courseLessons, rich, plain, lessonMinutes, PY_UPDATED, type LessonRef } from '../../../data/python';
+import { highlight } from '../../../lib/python/highlight';
+import { pyLearnCourse, pyLearnChrome } from '../../../lib/python/learn-course';
 import { breadcrumbSchema, faqSchema, lessonSchema, quizSchema } from '../../../lib/python/schema';
 
 export function getStaticPaths() {
@@ -31,10 +34,22 @@ const all = courseLessons(course);
 const prev = all[index - 1];
 const next = all[index + 1];
 const key = `${course.slug}/${l.slug}`;
+// Interview questions: the lesson's own, or built from its FAQ (beginner) and quiz explanations (intermediate).
+// Lesson content for Ask Nimbus's tutor mode (AskNimbus.astro reads #nim-lesson).
+const tutor = {
+  title: l.title, code: l.code, syntax: l.syntax, answer: plain(l.answer), story: plain(l.story), eli10: plain(l.eli10),
+  realWorld: plain(l.realWorld), tip: plain(l.tip), learn: l.learn.map(plain), explain: l.explain.map(plain),
+  quiz: l.quiz.map((q) => ({ q: q.q, options: q.options, answer: q.answer, why: q.why })),
+  next: next ? { title: next.lesson.title, href: next.href } : null,
+};
+const interview = l.interview ?? [
+  ...l.faq.map((f) => ({ level: 'beginner' as const, q: f.q, a: f.a })),
+  ...l.quiz.slice(0, 2).map((q) => ({ level: 'intermediate' as const, q: q.q, a: `${q.options[q.answer]}. ${q.why}` })),
+];
 const crumbs = [
   { name: 'Home', href: '/' },
-  { name: 'Python', href: `/python/${course.slug}/` },
-  { name: course.code, href: `/python/${course.slug}/learn/` },
+  { name: 'Python', href: '/python/' },
+  { name: course.code, href: `/python/${course.slug}/` },
   { name: l.title, href: ref.href },
 ];
 const updated = new Date(PY_UPDATED).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -48,14 +63,16 @@ const toc = [
   { slug: 'pro-tip', text: 'Pro tip' },
   { slug: 'knowledge-check', text: 'Test yourself' },
   { slug: 'questions-people-ask', text: 'Questions people ask' },
+  { slug: 'interview-questions', text: 'Interview questions' },
+  { slug: 'quick-revision', text: 'Quick revision' },
 ];
 const tabs = [
+  { id: 'watch', icon: '🎬', label: 'Watch it' },
   { id: 'live', icon: '▶', label: 'Live code' },
-  { id: 'visual', icon: '🔍', label: 'Visualise' },
   { id: 'challenge', icon: '🎯', label: 'Challenge' },
 ];
 ---
-<BaseLayout title={l.seoTitle} description={l.description} schema={schema} ogType="article">
+<BaseLayout title={l.seoTitle} description={l.description} schema={schema} ogType="article" learn={pyLearnChrome(course)}>
   <LearnShell
     course={pyLearnCourse(course)}
     currentKey={key}
@@ -64,35 +81,46 @@ const tabs = [
     sections={toc}
     shareText={`${l.title}: a free Python lesson with live code`}
   >
-    <article class="pyl">
-      <Breadcrumbs items={crumbs} />
-      <p class="eyebrow mt-4 text-accent">{course.code} · Module {course.modules.indexOf(module) + 1}: {module.title}</p>
-      <h1 class="mt-2 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">{l.title}</h1>
-      <p class="mt-3 flex flex-wrap gap-2">
-        <span class="chip">⏱ {lessonMinutes(l)} min</span>
-        <span class="chip">🐍 Real Python 3</span>
-        <span class="chip"><time datetime={PY_UPDATED}>Updated {updated}</time></span>
-        <span class="chip pyl-done-chip" data-done-chip hidden>✓ Completed</span>
-      </p>
+    <article class="pyl" data-present-root>
+      <div data-slide-skip><Breadcrumbs items={crumbs} /></div>
+      <header class="lh" data-slide-group="intro">
+        <div class="lh-badge" aria-hidden="true"><span>Module</span><b>{course.modules.indexOf(module) + 1}</b></div>
+        <div class="lh-main">
+          <p class="lh-eyebrow">{course.code} · {module.title}</p>
+          <h1 class="lh-title">{l.title}</h1>
+          <p class="lh-chips">
+            <span>⏱ {lessonMinutes(l)} min</span>
+            <span>🐍 Real Python 3</span>
+            <span>🎬 Animated</span>
+            <span><time datetime={PY_UPDATED}>Updated {updated}</time></span>
+            <span class="lh-done" data-done-chip hidden>✓ Completed</span>
+          </p>
+        </div>
+        <div class="lh-ring" style={`--p:${Math.round(((index + 1) / all.length) * 100)}`} title={`Lesson ${index + 1} of ${all.length}`}>
+          <span><b>{index + 1}</b><small>of {all.length}</small></span>
+        </div>
+      </header>
+      <div class="lh-tools" data-slide-skip><LessonTools lessonKey={key} /></div>
 
-      <div class="answer-box" data-speakable>
+      <div class="answer-box" data-speakable data-slide-group="intro">
         <p class="answer-label">⚡ The 30-second answer</p>
-        <p>{l.answer}</p>
+        <p class="answer-text">{l.answer}</p>
         <ul class="pyl-learn">{l.learn.map((x) => <li set:html={rich(x)} />)}</ul>
       </div>
+      {l.steps && <PyLearnSteps steps={l.steps} lessonKey={key} title={l.title} nextHref={next?.href} />}
 
-      <SimTabs tabs={tabs} title="Try it" intro="Run it, watch it line by line, then prove it. Real Python, right on this page.">
+      <SimTabs tabs={tabs} title="Try it" intro="Watch it come alive, run it yourself, then prove it. Real Python, right on this page.">
+        <Fragment slot="tab-watch">
+          <p class="pyl-tab-intro">Watch Python run the example. Every variable is a jar; watch the values change and the output appear.</p>
+          <CodeScene id="lesson-scene" code={l.code} stdin={l.stdin} from="lesson-editor" title={`${l.title}, running`} />
+        </Fragment>
         <Fragment slot="tab-live">
-          <p class="pyl-tab-intro">Change anything and press <strong>Run</strong> (or Ctrl+Enter).</p>
+          <p class="pyl-tab-intro">Change anything and press <strong>Run</strong> (or Ctrl+Enter). Then open <strong>Watch it</strong> and press <strong>Watch my code</strong>.</p>
           <PyEditor id="lesson-editor" code={l.code} stdin={l.stdin} expected={l.expected} label={`${l.title} example editor`} minLines={7} />
           <details class="pyl-expected">
             <summary>Expected output</summary>
             <CodeBlock code={l.expected} output />
           </details>
-        </Fragment>
-        <Fragment slot="tab-visual">
-          <p class="pyl-tab-intro">Watch Python run the example one line at a time and see every variable change.</p>
-          <PyVisualiser id="lesson-visual" code={l.code} stdin={l.stdin} from="lesson-editor" />
         </Fragment>
         <Fragment slot="tab-challenge">
           <p class="pyl-task">🎯 <span set:html={rich(l.challenge.task)} /></p>
@@ -101,49 +129,90 @@ const tabs = [
         </Fragment>
       </SimTabs>
 
-      <h2 id="start-with-a-question">Start with a question</h2>
-      <div class="pyl-story"><span aria-hidden="true">🤔</span><p set:html={rich(l.story)} /></div>
-      <p set:html={rich(l.why)} />
+      <p class="lesson-step" aria-hidden="true" data-slide-title="Explanation" data-slide-join>📘 Explanation</p>
+      <div class="lesson">
+        <section class="lesson-section" data-section="visual" aria-label="The idea in three steps">
+          <ol class="ps">
+            <li class="ps-card ps-problem"><span class="ps-ic" aria-hidden="true">😩</span><b>The problem</b><span set:html={rich(l.story)} /></li>
+            <li class="ps-card ps-python"><span class="ps-ic" aria-hidden="true">🐍</span><b>The Python idea</b><code class="ps-code" set:html={highlight(l.syntax.split('\n')[0])} /><span set:html={rich(l.answer.split(/(?<=\.)\s/)[0])} /></li>
+            <li class="ps-card ps-result"><span class="ps-ic" aria-hidden="true">🎉</span><b>In real life</b><span set:html={rich(l.realWorld)} /></li>
+          </ol>
+        </section>
 
-      <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
-      <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
+        <section class="lesson-section lp-step" data-section="story" data-icon="🤔">
+          <h2 id="start-with-a-question">Start with a question</h2>
+          <div class="pyl-story"><span aria-hidden="true">🤔</span><p set:html={rich(l.story)} /></div>
+          <p set:html={rich(l.why)} />
+        </section>
 
-      <h2 id="the-technical-explanation">The technical explanation</h2>
-      {l.explain.map((p) => <p set:html={rich(p)} />)}
-      {l.table && (
-        <div class="pyl-table">
-          <table>
-            <thead><tr>{l.table.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
-            <tbody>{l.table.rows.map((r) => <tr>{r.map((c, i) => (i === 0 ? <th scope="row"><code>{c}</code></th> : <td>{c}</td>))}</tr>)}</tbody>
-          </table>
+        <section class="lesson-section lp-step" data-section="eli10" data-icon="🧒">
+          <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
+          <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
+        </section>
+
+        <section class="lesson-section lp-step" data-section="technical" data-icon="🔧">
+          <h2 id="the-technical-explanation">The technical explanation</h2>
+          {l.explain.map((p) => <p set:html={rich(p)} />)}
+          {l.table && (
+            <div class="pyl-table">
+              <table>
+                <thead><tr>{l.table.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+                <tbody>{l.table.rows.map((r) => <tr>{r.map((c, i) => (i === 0 ? <th scope="row"><code>{c}</code></th> : <td>{c}</td>))}</tr>)}</tbody>
+              </table>
+            </div>
+          )}
+          <h3>Syntax</h3>
+          <CodeBlock code={l.syntax} />
+          <p class="mt-3"><a href="#simulations" class="sim-jump" data-sim-tab="live">▶ Run the example</a> <a href="#simulations" class="sim-jump" data-sim-tab="watch">🎬 Watch it come alive</a></p>
+        </section>
+
+        <section class="lesson-section lp-step" data-section="scenario" data-icon="🏢">
+          <h2 id="real-world-scenario">Real-world scenario</h2>
+          <div class="pyl-scenario"><span aria-hidden="true">🏢</span><p set:html={rich(l.realWorld)} /></div>
+        </section>
+
+        <div class="simple-only pyl-more" data-slide-skip>
+          <span class="text-4xl" aria-hidden="true">🎓</span>
+          <span class="min-w-0 flex-1"><b class="block">Ready for more?</b><span class="text-sm text-muted">The full lesson adds the technical explanation, interview questions and quick revision.</span></span>
+          <button type="button" class="btn btn-outline btn-sm" data-go-full="the-technical-explanation">Show full lesson ❯</button>
         </div>
-      )}
-      <h3>Syntax</h3>
-      <CodeBlock code={l.syntax} />
-      <p class="mt-3"><a href="#simulations" class="sim-jump" data-sim-tab="live">▶ Run the example</a> <a href="#simulations" class="sim-jump" data-sim-tab="visual">🔍 Watch it step by step</a></p>
+      </div>
 
-      <h2 id="real-world-scenario">Real-world scenario</h2>
-      <div class="pyl-scenario"><span aria-hidden="true">🏢</span><p set:html={rich(l.realWorld)} /></div>
+      <aside id="pro-tip" class="pyl-tip scroll-mt-28" aria-label="Pro tip"><span aria-hidden="true">💡</span><p><b>Pro tip.</b> <span set:html={rich(l.tip)} /></p></aside>
 
-      <h2 id="pro-tip">Pro tip</h2>
-      <div class="pyl-tip"><span aria-hidden="true">💡</span><p set:html={rich(l.tip)} /></div>
+      <h2 id="knowledge-check" data-slide-group="quiz" data-slide-title="Test yourself">Test yourself</h2>
+      <p class="text-muted" data-slide-group="quiz">{l.quiz.length} questions. Get {Math.ceil(l.quiz.length * 0.8)} right and this lesson is marked complete.</p>
+      <div data-slide-group="quiz"><LessonQuiz questions={l.quiz} lessonKey={key} /></div>
 
-      <h2 id="knowledge-check">Test yourself</h2>
-      <p class="text-muted">{l.quiz.length} questions. Get {Math.ceil(l.quiz.length * 0.8)} right and this lesson is marked complete.</p>
-      <LessonQuiz questions={l.quiz} lessonKey={key} />
-
-      <div class="pyl-done" data-done-box>
+      <div class="pyl-done" data-done-box data-slide-group="finish">
         <p data-done-text>Pass the quiz to complete this lesson.</p>
+        <a href="/python/certificate/" class="pyl-cert-link">🏆 Every lesson counts toward your certificate</a>
         {next ? <a href={next.href} class="btn btn-accent">Next: {next.lesson.title} →</a> : course.exam && <a href={`/python/exam/${course.slug}/`} class="btn btn-accent">Take the {course.code} practice exam →</a>}
       </div>
 
-      <h2 id="questions-people-ask">Questions people ask</h2>
-      <div class="faq">
+      <h2 id="questions-people-ask" data-slide-group="faq" data-slide-title="Questions people ask">Questions people ask</h2>
+      <div class="faq" data-slide-group="faq">
         {l.faq.map((f) => (<details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a" set:html={rich(f.a)} /></details>))}
       </div>
 
-      <h2 id="official-documentation">Official documentation</h2>
-      <ul class="pyl-list">{l.docs.map((d) => <li><a href={d.href} rel="noopener" target="_blank">{d.label}</a> <span class="text-muted">(docs.python.org)</span></li>)}</ul>
+      <section class="full-only lesson-section" data-section="interview" aria-labelledby="interview-questions" data-slide-title="Interview questions">
+        <h2 id="interview-questions">Interview questions</h2>
+        <p class="text-muted">How this topic comes up in Python interviews. Answer out loud first, then open the model answer.</p>
+        <div class="faq mt-3">
+          {interview.map((x) => (<details class="faq-item"><summary><h3 class="faq-q"><span class={`pyl-lv lv-${x.level}`}>{x.level}</span> {x.q}</h3></summary><p class="faq-a" set:html={rich(x.a)} /></details>))}
+        </div>
+      </section>
+
+      <section class="full-only lesson-section pyl-rev" data-section="revision" aria-labelledby="quick-revision" data-slide-title="Quick revision">
+        <h2 id="quick-revision">Quick revision</h2>
+        <div class="pyl-rev-grid">
+          <div><p class="pyl-rev-h">Remember</p><ul>{[...l.learn, l.tip].map((x) => <li set:html={rich(x)} />)}</ul></div>
+          <div><p class="pyl-rev-h">Syntax</p><CodeBlock code={l.syntax} /></div>
+        </div>
+      </section>
+
+      <h2 id="official-documentation" data-slide-group="docs" data-slide-title="Official documentation">Official documentation</h2>
+      <ul class="pyl-list" data-slide-group="docs">{l.docs.map((d) => <li><a href={d.href} rel="noopener" target="_blank">{d.label}</a> <span class="text-muted">(docs.python.org)</span></li>)}</ul>
     </article>
 
     <nav slot="aside" aria-label="On this page" class="pyl-toc">
@@ -152,6 +221,7 @@ const tabs = [
     </nav>
   </LearnShell>
   <PyLearnProgress />
+  <script type="application/json" id="nim-lesson" set:html={JSON.stringify(tutor).replace(/</g, '\\u003c')} />
 </BaseLayout>
 
 <script>
@@ -175,7 +245,7 @@ const tabs = [
     document.querySelector<HTMLElement>('[data-done-chip]')!.hidden = !me?.done;
     document.querySelector<HTMLElement>('[data-done-box]')!.dataset.done = String(!!me?.done);
     document.querySelector('[data-done-text]')!.textContent = me?.done
-      ? `✓ Lesson complete${me.challenge ? ', challenge solved too' : ''}. Nice work.`
+      ? `✓ Lesson complete${me.challenge ? ', challenge solved too' : ''}. One step closer to your 🏆 certificate.`
       : 'Pass the quiz to complete this lesson.';
   }
   paint();
@@ -213,8 +283,65 @@ const tabs = [
   .pyl-list { display: grid; gap: .35rem; padding-left: 1.2rem; list-style: disc; }
   .pyl-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2rem; padding: 1.1rem 1.25rem; border-radius: 16px; border: 1.5px dashed var(--card-line); }
   .pyl-done p { margin: 0; font-weight: 700; }
+  .pyl-cert-link { font-size: .85rem; font-weight: 700; color: #8a5a00; }
+  :global([data-theme='dark']) .pyl-cert-link { color: #ffd75e; }
   .pyl-done[data-done='true'] { border-style: solid; border-color: var(--ok); background: var(--pastel-green); }
   .sim-jump { display: inline-flex; align-items: center; gap: .4rem; margin: .2rem .3rem .2rem 0; border-radius: 6px; background: #107c10; padding: .5rem 1rem; font-size: .9rem; font-weight: 600; color: #fff !important; text-decoration: none !important; }
+  /* Beginner-only prompt: hidden unless Beginner view is on (the default is the full lesson). */
+  :global(html:not([data-view='simple'])) .pyl-more { display: none; }
+  /* Lesson hero */
+  .lh { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.1rem; margin-top: 1rem; padding: 1.3rem 1.4rem; border-radius: 22px; overflow: hidden; color: #fff; background: radial-gradient(30rem 14rem at 100% 0%, rgb(0 183 195 / .45), transparent 70%), radial-gradient(24rem 12rem at 0% 100%, rgb(255 215 94 / .25), transparent 70%), linear-gradient(135deg, #0b2a4a, #0b1526); box-shadow: 0 24px 50px -28px rgb(0 30 70 / .7); }
+  .lh::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgb(255 255 255 / .07) 1px, transparent 1px); background-size: 18px 18px; pointer-events: none; }
+  .lh-badge { position: relative; z-index: 1; display: grid; place-items: center; width: 4.4rem; height: 4.4rem; border-radius: 18px; background: linear-gradient(135deg, #ffd75e, #ffb020); color: #2a1c00; text-align: center; line-height: 1; box-shadow: 0 10px 22px -10px #ffb020; }
+  .lh-badge span { font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .lh-badge b { display: block; font-size: 1.8rem; font-weight: 900; }
+  .lh-main { position: relative; z-index: 1; min-width: 0; }
+  .lh-eyebrow { font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8fe3f0; }
+  .lh-title { margin-top: .2rem; font-size: clamp(1.8rem, 3.6vw, 2.6rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+  .lh-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+  .lh-chips span { padding: .2rem .65rem; border-radius: 999px; background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .18); font-size: .78rem; font-weight: 600; color: #dbe7f5; }
+  .lh-chips .lh-done { background: #10b981; border-color: #10b981; color: #fff; }
+  .lh-ring { position: relative; z-index: 1; display: grid; place-items: center; width: 4.6rem; height: 4.6rem; border-radius: 999px; background: conic-gradient(#5fd4e6 calc(var(--p) * 1%), rgb(255 255 255 / .12) 0); }
+  .lh-ring > span { display: grid; place-items: center; width: 3.7rem; height: 3.7rem; border-radius: 999px; background: #0b1c33; line-height: 1; }
+  .lh-ring b { font-size: 1.3rem; } .lh-ring small { font-size: .62rem; color: #9fb4cf; }
+  @media (max-width: 640px) { .lh { grid-template-columns: 1fr; } .lh-badge, .lh-ring { display: none; } }
+  .lh-tools { margin-top: .9rem; }
+  .lh-tools :global(.lesson-tools) { gap: .4rem !important; margin-top: 0 !important; padding: .45rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .lh-tools :global(.lesson-tools > button), .lh-tools :global(.lesson-tools .view-switch) { font-size: .8rem !important; }
+  .lh-tools :global(.lesson-tools > button) { padding: .4rem .8rem !important; }
+  .lh-tools :global(.view-switch button) { padding: .3rem .75rem !important; }
+  /* Learning path: the explanation steps as a connected trail */
+  .lp-step { position: relative; padding-left: 3.4rem; }
+  .lp-step::before { content: attr(data-icon); position: absolute; left: 0; top: 2rem; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 999px; background: var(--card); border: 2px solid var(--accent); font-size: 1.15rem; box-shadow: 0 6px 14px -8px var(--accent); z-index: 1; }
+  .lp-step::after { content: ''; position: absolute; left: 1.15rem; top: 4.4rem; bottom: -2.2rem; width: 2px; background: linear-gradient(var(--accent), transparent); opacity: .35; }
+  .lp-step[data-section='scenario']::after { display: none; }
+  .lp-step :global(h2) { margin-top: 2.2rem !important; }
+  @media (max-width: 640px) { .lp-step { padding-left: 0; } .lp-step::before, .lp-step::after { display: none; } }
+  .lesson-step { margin-top: 2.6rem; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-deep); }
+  .lesson :global(h2) { margin-top: 2.2rem; }
+  .ps { display: grid; gap: .8rem; margin-top: .8rem; counter-reset: ps; }
+  @media (min-width: 900px) { .ps { grid-template-columns: repeat(3, 1fr); } }
+  .ps-card { position: relative; display: flex; flex-direction: column; gap: .4rem; padding: 1rem 1.1rem 1.1rem; border-radius: 18px; border: 1px solid var(--card-line); line-height: 1.55; font-size: .95rem; opacity: 0; transform: translateY(18px); animation: ps-in .6s cubic-bezier(.3, 1.4, .5, 1) forwards; }
+  .ps-card:nth-child(2) { animation-delay: .35s; } .ps-card:nth-child(3) { animation-delay: .7s; }
+  @keyframes ps-in { to { opacity: 1; transform: none; } }
+  @media (min-width: 900px) { .ps-card:not(:last-child)::after { content: '➜'; position: absolute; right: -.95rem; top: 42%; z-index: 1; font-size: 1.2rem; font-weight: 900; color: var(--accent); animation: ps-nudge 1.4s ease-in-out infinite; } }
+  @keyframes ps-nudge { 50% { transform: translateX(4px); } }
+  .ps-ic { font-size: 2.2rem; line-height: 1; animation: ps-bob 3s ease-in-out infinite; }
+  .ps-card:nth-child(2) .ps-ic { animation-delay: .5s; } .ps-card:nth-child(3) .ps-ic { animation-delay: 1s; }
+  @keyframes ps-bob { 50% { transform: translateY(-5px) rotate(-4deg); } }
+  .ps-problem { background: linear-gradient(160deg, #fde7e9, var(--bg)); } .ps-python { background: linear-gradient(160deg, var(--pastel-blue), var(--bg)); } .ps-result { background: linear-gradient(160deg, var(--pastel-green), var(--bg)); }
+  :global([data-theme='dark']) .ps-problem { background: linear-gradient(160deg, #3a1418, var(--bg)); }
+  .ps-code { align-self: flex-start; padding: .25rem .6rem; border-radius: 8px; background: #0b1424; color: #e6edf3; font-size: .85rem; }
+  @media (prefers-reduced-motion: reduce) { .ps-card, .ps-ic, .ps-card::after { animation: none !important; opacity: 1; transform: none; } }
+  .pyl-more { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 2rem; padding: 1.1rem 1.25rem; border-radius: 16px; background: var(--pastel-blue); }
+  .pyl-tip { margin-top: 2rem; }
+  .pyl-lv { display: inline-block; margin-right: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .68rem; font-weight: 800; text-transform: uppercase; vertical-align: middle; }
+  .lv-beginner { background: var(--pastel-green); color: var(--ok); } .lv-intermediate { background: var(--pastel-lilac); color: #6b3fd4; } .lv-advanced { background: var(--pastel-yellow); color: #8a5a00; }
+  .pyl-rev-grid { display: grid; gap: 1rem; margin-top: .8rem; }
+  @media (min-width: 800px) { .pyl-rev-grid { grid-template-columns: 1.2fr 1fr; } }
+  .pyl-rev-grid > div { padding: 1rem 1.1rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .pyl-rev-h { font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: .4rem; }
+  .pyl-rev ul { display: grid; gap: .35rem; padding-left: 1.1rem; list-style: disc; }
   .pyl-toc-h { font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
   .pyl-toc ol { margin-top: .5rem; display: grid; gap: .3rem; font-size: .88rem; border-left: 2px solid var(--card-line); }
   .pyl-toc a { display: block; padding: .15rem 0 .15rem .8rem; color: var(--text-muted); }

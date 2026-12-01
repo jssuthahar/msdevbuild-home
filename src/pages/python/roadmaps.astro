@@ -1,0 +1,215 @@
+---
+/**
+ * /python/roadmaps/: every Python roadmap as one metro map. All lines leave from Python
+ * Core (PY-101); each line runs through one area's courses. Then one section per roadmap:
+ * who it is for, its stations in order, and the careers it leads to.
+ * Data: src/data/python/roadmaps.ts.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/python/Breadcrumbs.astro';
+import { PY_ROADMAPS, PY_COURSES, CORE, careerBySlug, DISCLAIMER } from '../../data/python';
+import { breadcrumbSchema, faqSchema, abs } from '../../lib/python/schema';
+
+const course = (code: string) => PY_COURSES.find((c) => c.code === code)!;
+const core = course(CORE);
+const SHORT: Record<string, string> = { 'AI-410': 'AI Analytics', 'AI-501': 'Machine Learning', 'AI-601': 'AI Agents', 'TL-110': 'Dev Tools', 'PY-320': 'Backend & APIs', 'PY-330': 'Full-Stack', 'PY-701': 'Expert', 'PY-401': 'Data Science', 'PY-410': 'Dashboards', 'PY-310': 'Automation', 'PY-510': 'Cloud', 'PY-520': 'DevOps', 'PY-530': 'Security', 'GD-301': 'Game Dev', 'KD-100': 'Kids' };
+const short = (code: string) => SHORT[code] ?? course(code).name;
+
+/* ---------- metro layout (SVG units) */
+const X0 = 250;            // Python Core
+const GAP = 175;           // between stations
+const ROW = 118;
+const TOP = 70;
+const rows = PY_ROADMAPS.map((r, i) => ({ r, y: TOP + i * ROW }));
+const coreY = TOP + ((PY_ROADMAPS.length - 1) * ROW) / 2;
+const W = X0 + 110 + GAP * (Math.max(...PY_ROADMAPS.map((r) => r.stations.length)) - 1) + 260;
+const H = TOP + (PY_ROADMAPS.length - 1) * ROW + 90;
+const counts = new Map<string, number>();
+PY_ROADMAPS.forEach((r) => r.stations.forEach((s) => counts.set(s, (counts.get(s) ?? 0) + 1)));
+const lineFrom = (y: number) => `M ${X0} ${coreY} C ${X0 + 70} ${coreY}, ${X0 + 40} ${y}, ${X0 + 110} ${y}`;
+
+const faq = [
+  { q: 'Which Python roadmap should I start with?', a: 'Everyone starts with Python Core (PY-101): the fundamentals every roadmap needs. Then pick the line that matches the work you want: AI, Developer, Data, Automation & Cloud, or Games & Kids.' },
+  { q: 'How do I learn Python for AI agents?', a: 'Finish Python Core, then follow the AI line: AI Data Analytics, Machine Learning and AI Agents with Python, where you build agents with tools, RAG and guardrails.' },
+  { q: 'Can I switch roadmaps later?', a: 'Yes. All lines share Python Core, and some courses sit on two lines, so most of what you learn carries over.' },
+];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: 'Roadmaps', href: '/python/roadmaps/' }];
+const schema = [
+  breadcrumbSchema(crumbs),
+  { '@type': 'ItemList', name: 'Python learning roadmaps', itemListElement: PY_ROADMAPS.map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${r.name} roadmap`, url: abs(`/python/roadmaps/#${r.id}`) })) },
+  faqSchema(faq),
+];
+---
+<BaseLayout title="Python Roadmaps: AI, Developer, Data, Cloud" description="Python learning roadmaps: start with Python Core, then follow the AI, Developer, Data, Automation & Cloud or Games line to a real job. Free." schema={schema}>
+  <section class="rm-hero">
+    <div class="rm-wrap">
+      <Breadcrumbs items={crumbs} />
+      <p class="rm-eyebrow">Python Academy · Roadmaps</p>
+      <h1 class="rm-title">One core. Five lines. <span>Your stop.</span></h1>
+      <p class="rm-sub">Start at Python Core, then ride the line for the work you want. Tap a line to see its stops.</p>
+      <div class="rm-mapbox">
+        <svg class="rm-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="map-t">
+          <title id="map-t">Metro map of Python roadmaps. All lines start at Python Core: {PY_ROADMAPS.map((r) => `${r.name} line through ${r.stations.join(', ')}`).join('; ')}.</title>
+          <defs>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+          </defs>
+          {rows.map(({ r, y }) => {
+            const end = X0 + 110 + GAP * (r.stations.length - 1) + 40;
+            return (
+              <g class="rm-line" style={`--c:${r.color}`} data-line={r.id} tabindex="0" role="button" aria-label={`Show the ${r.name} roadmap`}>
+                <path d={lineFrom(y)} class="rm-track" />
+                <path d={`M ${X0 + 110} ${y} H ${end}`} class="rm-track" />
+                <path d={`M ${X0 + 110} ${y} H ${end}`} class="rm-flow" />
+                <text x={end + 18} y={y + 5} class="rm-line-name">{r.icon} {r.name}</text>
+                {r.before?.map((code, k) => {
+                  const bx = 70, by = y;
+                  const cc = course(code);
+                  return (
+                    <g>
+                      <path d={`M ${bx} ${by} C ${bx + 90} ${by}, ${X0 - 90} ${coreY}, ${X0} ${coreY}`} class="rm-track rm-dash" />
+                      <circle cx={bx} cy={by} r="12" class:list={['rm-st', cc.status]} />
+                      <text x={bx} y={by + 32} class="rm-code" text-anchor="middle">{code}</text>
+                      <text x={bx} y={by + 48} class="rm-name" text-anchor="middle">Kids start</text>
+                    </g>
+                  );
+                })}
+                {r.stations.map((code, k) => {
+                  const cx = X0 + 110 + GAP * k;
+                  const cc = course(code);
+                  const node = (
+                    <g class="rm-node">
+                      {counts.get(code)! > 1 && <circle cx={cx} cy={y} r="19" class="rm-x" />}
+                      <circle cx={cx} cy={y} r="12" class:list={['rm-st', cc.status]} filter={cc.status === 'live' ? 'url(#glow)' : undefined} />
+                      <text x={cx} y={y - 24} class="rm-code" text-anchor="middle">{code}</text>
+                      <text x={cx} y={y + 34} class="rm-name" text-anchor="middle">{short(code)}</text>
+                    </g>
+                  );
+                  return cc.status === 'live' ? <a href={`/python/${cc.slug}/`}>{node}</a> : node;
+                })}
+              </g>
+            );
+          })}
+          <a href={`/python/${core.slug}/`} class="rm-core">
+            <circle cx={X0} cy={coreY} r="46" class="rm-core-ring" />
+            <circle cx={X0} cy={coreY} r="34" class="rm-core-dot" />
+            <text x={X0} y={coreY - 4} text-anchor="middle" class="rm-core-code">{CORE}</text>
+            <text x={X0} y={coreY + 14} text-anchor="middle" class="rm-core-name">Python Core</text>
+            <text x={X0 - 110} y={coreY + 5} text-anchor="end" class="rm-start">START ▸</text>
+          </a>
+        </svg>
+      </div>
+      <ul class="rm-legend">
+        <li><span class="lg live"></span>Available now</li>
+        <li><span class="lg planned"></span>Coming soon</li>
+        <li><span class="lg x"></span>Interchange: on two lines</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="rm-wrap">
+    <div class="rm-tabs" role="tablist" aria-label="Roadmaps">
+      {PY_ROADMAPS.map((r, i) => <button type="button" role="tab" class="rm-tab" style={`--c:${r.color}`} data-pick={r.id} aria-selected={i === 0 ? 'true' : 'false'} aria-controls={`panel-${r.id}`}>{r.icon} {r.name}</button>)}
+    </div>
+    {PY_ROADMAPS.map((r, i) => (
+      <section id={r.id} class="rm-panel scroll-mt-28" style={`--c:${r.color}`} role="tabpanel" data-panel={r.id} hidden={i !== 0} aria-labelledby={`${r.id}-h`}>
+        <h2 id={`${r.id}-h`} class="rm-h2">{r.icon} {r.name} roadmap</h2>
+        <p class="rm-p">{r.tagline}</p>
+        <ol class="rm-stops">
+          {[...(r.before ?? []), CORE, ...r.stations].map((code) => {
+            const cc = course(code);
+            const Tag = cc.status === 'live' ? 'a' : 'div';
+            return <li><Tag href={cc.status === 'live' ? `/python/${cc.slug}/` : undefined} class:list={['rm-stop', cc.status, { core: code === CORE }]} title={cc.blurb}><b>{cc.code}</b><span>{code === CORE ? 'Python Core' : short(code)}</span><i>{cc.status === 'live' ? 'Open' : 'Soon'}</i></Tag></li>;
+          })}
+        </ol>
+        <p class="rm-to">Leads to</p>
+        <ul class="rm-careers">{r.careers.map((slug) => { const c = careerBySlug(slug)!; return <li><a href={`/python/careers/${slug}/`}>{c.icon} {c.title}</a></li>; })}</ul>
+      </section>
+    ))}
+
+    <section class="rm-faq" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="rm-faq-h">Questions people ask</h2>
+      <div class="faq mt-4">{faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}</div>
+      <p class="mt-6 text-xs text-muted">{DISCLAIMER}</p>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+  const panels = [...document.querySelectorAll<HTMLElement>('[data-panel]')];
+  const lines = [...document.querySelectorAll<SVGGElement>('[data-line]')];
+  function pick(id: string, scroll = false) {
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pick === id)));
+    panels.forEach((p) => (p.hidden = p.dataset.panel !== id));
+    lines.forEach((l) => l.classList.toggle('dim', l.dataset.line !== id));
+    if (scroll) document.querySelector('.rm-tabs')!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => pick(t.dataset.pick!)));
+  lines.forEach((l) => {
+    l.addEventListener('click', (e) => { if (!(e.target as Element).closest('a')) pick(l.dataset.line!, true); });
+    l.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(l.dataset.line!, true); } });
+  });
+  const start = location.hash.slice(1);
+  pick(panels.some((p) => p.dataset.panel === start) ? start : panels[0].dataset.panel!);
+</script>
+
+<style>
+  .rm-wrap { max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }
+  @media (min-width: 640px) { .rm-wrap { padding-inline: 1.5rem; } }
+  .rm-hero { padding-block: 1.5rem 2.5rem; color: #fff; background: radial-gradient(60rem 30rem at 85% -10%, rgb(139 92 246 / .35), transparent 70%), radial-gradient(40rem 24rem at -10% 120%, rgb(16 185 129 / .25), transparent 70%), #0b1526; }
+  .rm-hero :global(.pyb) { --text-muted: #c9d6e6; }
+  .rm-hero :global(.pyb a) { color: #8fcbf7; }
+  .rm-eyebrow { margin-top: 1rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ffd75e; }
+  .rm-title { margin-top: .5rem; font-size: clamp(2rem, 4.6vw, 3.2rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+  .rm-title span { background: linear-gradient(90deg, #ffd75e, #ff9fd1, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .rm-sub { margin-top: .8rem; max-width: 46rem; font-size: 1.1rem; line-height: 1.6; color: #dbe6f3; }
+  .rm-mapbox { margin-top: 1.5rem; overflow-x: auto; border-radius: 22px; border: 1px solid #1f3354; background: #081120; background-image: linear-gradient(rgb(255 255 255 / .03) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .03) 1px, transparent 1px); background-size: 28px 28px; }
+  .rm-map { display: block; min-width: 900px; width: 100%; height: auto; font-family: var(--font-sans, Inter, system-ui, sans-serif); }
+  .rm-track { fill: none; stroke: var(--c); stroke-width: 9; stroke-linecap: round; opacity: .9; }
+  .rm-dash { stroke-dasharray: 2 12; stroke-width: 6; }
+  .rm-flow { fill: none; stroke: #fff; stroke-width: 2.5; stroke-dasharray: 3 26; stroke-linecap: round; opacity: .55; animation: rm-flow 2.4s linear infinite; }
+  @keyframes rm-flow { to { stroke-dashoffset: -29; } }
+  .rm-st { stroke: var(--c); stroke-width: 5; }
+  .rm-st.live { fill: var(--c); stroke: #fff; }
+  .rm-st.planned { fill: #081120; }
+  .rm-x { fill: none; stroke: #fff; stroke-width: 2.5; stroke-dasharray: 4 3; opacity: .8; }
+  .rm-code { fill: #fff; font-size: 14px; font-weight: 800; }
+  .rm-name { fill: #b9c9df; font-size: 12.5px; }
+  .rm-line-name { fill: var(--c); font-size: 15px; font-weight: 800; }
+  .rm-node:hover .rm-st, a:focus-visible .rm-st { stroke-width: 8; }
+  .rm-core-ring { fill: none; stroke: #ffd75e; stroke-width: 3; stroke-dasharray: 6 6; animation: rm-spin 18s linear infinite; transform-origin: center; transform-box: fill-box; }
+  .rm-core-dot { fill: #ffd75e; filter: drop-shadow(0 0 14px #ffd75e); }
+  .rm-core-code { fill: #1b1300; font-size: 15px; font-weight: 900; }
+  .rm-core-name { fill: #3a2a00; font-size: 11px; font-weight: 700; }
+  .rm-start { fill: #ffd75e; font-size: 13px; font-weight: 900; letter-spacing: .1em; }
+  @keyframes rm-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rm-flow, .rm-core-ring { animation: none; } }
+  .rm-legend { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: .8rem; font-size: .85rem; color: #c9d6e6; }
+  .rm-legend li { display: flex; align-items: center; gap: .45rem; }
+  .lg { width: 14px; height: 14px; border-radius: 999px; border: 3px solid #5fd4e6; }
+  .lg.live { background: #5fd4e6; border-color: #fff; } .lg.planned { background: #081120; } .lg.x { border: 2px dashed #fff; }
+  .rm-h2 { margin-top: .2rem; font-size: 1.7rem; font-weight: 800; letter-spacing: -.01em; }
+  .rm-p { margin-top: .4rem; max-width: 64ch; line-height: 1.65; color: var(--text-muted); }
+  .rm-to { margin-top: 1.2rem; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .rm-careers { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+  .rm-careers a { display: inline-block; padding: .45rem .85rem; border-radius: 999px; border: 1.5px solid var(--c); font-weight: 700; font-size: .9rem; }
+  .rm-careers a:hover { background: var(--c); color: #fff; }
+  .rm-line { cursor: pointer; transition: opacity .3s; outline: none; }
+  .rm-line.dim { opacity: .22; }
+  .rm-line:focus-visible .rm-track { stroke-width: 12; }
+  .rm-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2rem; }
+  .rm-tab { padding: .55rem 1rem; border-radius: 999px; border: 2px solid var(--c); background: var(--bg); font-weight: 700; }
+  .rm-tab[aria-selected='true'] { background: var(--c); color: #fff; box-shadow: 0 8px 20px -10px var(--c); }
+  .rm-panel { margin-top: 1.25rem; padding: 1.4rem; border-radius: 20px; border: 1px solid var(--border); border-top: 5px solid var(--c); background: var(--bg); }
+  .rm-stops { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; counter-reset: stop; }
+  .rm-stops li { display: flex; align-items: center; gap: .5rem; counter-increment: stop; }
+  .rm-stops li + li::before { content: '→'; color: var(--c); font-weight: 900; }
+  .rm-stop { display: flex; flex-direction: column; min-width: 8.5rem; padding: .55rem .8rem; border-radius: 12px; border: 2px solid var(--c); background: var(--bg); }
+  .rm-stop b { font-size: .8rem; color: var(--c); }
+  .rm-stop span { font-weight: 700; }
+  .rm-stop i { font-style: normal; font-size: .7rem; font-weight: 700; color: var(--text-muted); }
+  .rm-stop.live { background: var(--c); } .rm-stop.live b, .rm-stop.live span, .rm-stop.live i { color: #fff; }
+  .rm-stop.core { border-color: #e0a800; }
+  .rm-faq { margin: 3rem 0 4rem; }
+  .rm-faq-h { font-size: 1.2rem; font-weight: 800; }
+</style>

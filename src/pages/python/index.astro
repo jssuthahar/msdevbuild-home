@@ -1,0 +1,248 @@
+---
+/**
+ * /python/: Python Academy home. Why Python matters now, "find your path" picker,
+ * career paths (data/python/careers.ts), how the academy works, every course
+ * (live and planned), the tools, a kids' corner and an FAQ.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CodeScene from '../../components/python/CodeScene.astro';
+import CertPromo from '../../components/python/CertPromo.astro';
+import { CAREERS, PY_COURSES, PY_TOOLS, PY_ROADMAPS, DISCLAIMER, allLessonRefs, ROBOT_LEVELS, pyCourse } from '../../data/python';
+import { breadcrumbSchema, courseSchema, faqSchema, abs } from '../../lib/python/schema';
+
+const lessons = allLessonRefs().length;
+const live = PY_COURSES.filter((c) => c.status === 'live');
+const careers = CAREERS.filter((c) => c.kind === 'career');
+const kids = CAREERS.find((c) => c.kind === 'kids')!;
+const TIERS = ['Foundation', 'Associate', 'Professional', 'Advanced', 'Expert'] as const;
+
+const why = [
+  { icon: '🤖', title: 'AI and machine learning', text: 'Almost every AI library and model API speaks Python first.', href: '/python/careers/ai-application-developer/' },
+  { icon: '📈', title: 'Data and analytics', text: 'pandas and Jupyter are how companies answer questions with data.', href: '/python/careers/data-analyst/' },
+  { icon: '⚙️', title: 'Automation', text: 'Scripts that do the boring work: reports, files, emails.', href: '/python/careers/python-automation-engineer/' },
+  { icon: '🔌', title: 'Web back ends and APIs', text: 'FastAPI, Django and Flask power apps you use every day.', href: '/python/careers/python-backend-developer/' },
+  { icon: '☁️', title: 'Cloud and DevOps', text: 'Python is the glue for Azure, AWS and Google Cloud automation.', href: '/python/careers/python-cloud-engineer/' },
+  { icon: '🛡️', title: 'Security', text: 'Defenders use Python to read logs and spot attacks fast.', href: '/python/careers/cybersecurity-automation-developer/' },
+];
+const heroCode = `def points(level):
+    return level * 10
+
+player = "Asha"
+score = 0
+for level in range(1, 4):
+    score = score + points(level)
+    print(f"Level {level}: {score} points")
+badges = ["star", "rocket"]
+print(player, "wins", badges)`;
+const concepts = [
+  { id: 'loop', title: 'A loop', note: 'The same lines run again and again. Watch the round counter spin.', code: `total = 0
+for n in range(1, 4):
+    total = total + n
+    print("round", n, "total", total)` },
+  { id: 'fn', title: 'A function', note: 'Inputs go into the machine, the result comes out.', code: `def area(w, h):
+    return w * h
+
+room = area(4, 3)
+print("Room:", room, "m²")` },
+  { id: 'data', title: 'Lists and dicts', note: 'Shelves of values and labelled boxes.', code: `cart = ["tea", "milk"]
+cart.append("bread")
+prices = {"tea": 40, "milk": 30}
+prices["bread"] = 50
+print(len(cart), "items")` },
+];
+const stages = [
+  { icon: '📘', title: 'Learn', text: 'Short lessons: 30-second answer, story, explain-like-I\'m-10, step-by-step mode.', live: true },
+  { icon: '▶', title: 'Practise', text: 'Live code in every lesson, a visualiser, challenges and a full playground.', live: true },
+  { icon: '🎮', title: 'Play', text: 'Game labs like Robot Maze, XP, levels and streaks.', live: true },
+  { icon: '🛠️', title: 'Build', text: 'Real-world projects for each career path, for your GitHub portfolio.', live: false },
+  { icon: '⏱️', title: 'Prove', text: 'Quizzes, timed exams, practical tests and verifiable certificates.', live: true },
+  { icon: '💼', title: 'Get hired', text: 'Interview questions, portfolio checklists and job-readiness assessments.', live: true },
+];
+const faq = [
+  { q: 'Why learn Python now that AI can write code?', a: 'Because someone still has to read, test and fix what AI writes, and Python is the language AI tools write most. Knowing Python lets you use AI faster and catch its mistakes.' },
+  { q: 'Can I get a job with Python?', a: 'Yes. Python is used in software development, automation, data, AI, cloud, DevOps and security roles. Each career path here shows the skills, tools, projects and interview questions for one role.' },
+  { q: 'Is Python Academy free?', a: `Yes. Every lesson, the playground, the game labs and the practice exams are free. ${DISCLAIMER}` },
+  { q: 'Can children learn Python here?', a: 'Yes. The Young Coder path is made for ages 8 to 14, with robot missions, drawings and mini games, and every lesson has an "Explain it like I\'m 10" section.' },
+  { q: 'Do I need to install Python?', a: 'No. Python runs in your browser. Install it later, when you start the developer tools course.' },
+];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }];
+const schema = [
+  breadcrumbSchema(crumbs),
+  { '@type': 'CollectionPage', name: 'Python Academy', url: abs('/python/'), description: 'Free Python learning from zero to job-ready: interactive lessons, career paths, projects and exams.', hasPart: live.map((c) => ({ '@id': `${abs(`/python/${c.slug}/`)}#course` })) },
+  { '@type': 'ItemList', name: 'Python roadmaps', itemListElement: PY_ROADMAPS.map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${r.name} roadmap`, url: abs(`/python/roadmaps/#${r.id}`) })) },
+  ...live.map(courseSchema),
+  faqSchema(faq),
+];
+---
+<BaseLayout title="Learn Python Free: Zero to Job-Ready" description={`Learn Python free, from zero to job-ready: ${lessons} interactive lessons with live code, ${careers.length} career paths, game labs, projects and exams. For kids and adults.`} schema={schema}>
+  <section class="ph-hero">
+    <div class="ph-wrap ph-hero-in">
+      <div>
+        <p class="ph-eyebrow">Python Academy · MSDEVBUILD</p>
+        <h1 class="ph-title">Watch Python <span>come alive</span></h1>
+        <p class="ph-sub">Every line you write turns into something you can see: variables become jars, loops spin, functions become machines. Learn from zero to job-ready, from a 10-year-old's first program to a career changer's next role.</p>
+        <div class="ph-ctas">
+          <a href="/python/py-101/learn/" class="btn btn-accent">Start learning free</a>
+          <a href="/python/roadmaps/" class="btn ph-ghost">🗺️ See the roadmaps</a>
+          <a href={`/python/careers/${kids.slug}/`} class="btn ph-ghost">🎈 For kids</a>
+        </div>
+        <ul class="ph-stats">
+          <li><b>{lessons}</b> lessons live</li><li><b>{careers.length}</b> career paths</li><li><b>{PY_COURSES.length}</b> courses</li><li><b>{ROBOT_LEVELS.length}</b> game levels</li>
+        </ul>
+      </div>
+      <div class="ph-try">
+        <CodeScene id="hub-scene" code={heroCode} title="This is real Python, running" editable loop />
+      </div>
+    </div>
+  </section>
+
+  <div class="ph-wrap">
+    <section class="ph-sec" aria-labelledby="alive-h">
+      <h2 id="alive-h" class="ph-h2">See what your code really does</h2>
+      <p class="ph-p">Most courses show you code and hope you imagine the rest. Here every example plays out in front of you, so loops, functions and data stop being abstract.</p>
+      <div class="ph-scenes mt-5">
+        {concepts.map((c) => (
+          <div class="ph-scene"><h3 class="ph-scene-h">{c.title}</h3><p class="ph-scene-p">{c.note}</p><CodeScene id={`scene-${c.id}`} code={c.code} title={c.title} compact loop /></div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ph-sec" aria-labelledby="why-h">
+      <h2 id="why-h" class="ph-h2">Why Python, and why now?</h2>
+      <p class="ph-p">AI is changing how software is written, and Python sits at the centre of it. It is the language of AI and data, and the everyday glue for automation, web back ends, cloud and security work.</p>
+      <div class="ph-grid3 mt-5">
+        {why.map((w) => <a href={w.href} class="card card-link ph-card"><span class="text-3xl" aria-hidden="true">{w.icon}</span><h3 class="mt-2 text-lg font-semibold">{w.title}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{w.text}</p></a>)}
+      </div>
+    </section>
+
+    <section id="roadmaps" class="ph-sec scroll-mt-28" aria-labelledby="rm-h">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="rm-h" class="ph-h2">Choose your roadmap</h2>
+          <p class="ph-p">Everyone starts with Python Core. Then pick a line.</p>
+        </div>
+        <a href="/python/roadmaps/" class="font-semibold text-accent hover:underline">See the metro map →</a>
+      </div>
+      <ul class="ph-lines mt-5">
+        {PY_ROADMAPS.map((r) => (
+          <li><a href={`/python/roadmaps/#${r.id}`} class="ph-line" style={`--c:${r.color}`}>
+            <span class="ph-line-ic" aria-hidden="true">{r.icon}</span>
+            <b>{r.name}</b>
+            <span>{r.tagline}</span>
+          </a></li>
+        ))}
+      </ul>
+    </section>
+
+    <div class="ph-sec"><CertPromo course={pyCourse('py-101')!} heading="Finish Python Core, get a certificate" /></div>
+
+    <section class="ph-sec" aria-labelledby="how-h">
+      <h2 id="how-h" class="ph-h2">How Python Academy works</h2>
+      <p class="ph-p">Not articles. Every topic follows the same loop, from your first line to your first job.</p>
+      <ol class="ph-stages">
+        {stages.map((s, i) => <li><span class="ph-stage-ic" aria-hidden="true">{s.icon}</span><span class="ph-stage-n">Step {i + 1}</span><b>{s.title}</b><span class="text-sm text-muted">{s.text}</span>{!s.live && <span class="ph-soon">Coming soon</span>}</li>)}
+      </ol>
+    </section>
+
+    <section class="ph-kidsband" aria-labelledby="kids-h">
+      <span class="text-6xl" aria-hidden="true">🤖</span>
+      <div class="min-w-0 flex-1">
+        <h2 id="kids-h" class="text-2xl font-bold">Young coders start here</h2>
+        <p class="mt-1">Steer a robot through mazes with real Python. Five levels, from "move forward" to solving a spiral with one smart rule. Ages 8 and up.</p>
+      </div>
+      <a href="/python/labs/robot-maze/" class="btn btn-accent">Play Robot Maze</a>
+    </section>
+
+    <section id="courses" class="ph-sec scroll-mt-28" aria-labelledby="courses-h">
+      <h2 id="courses-h" class="ph-h2">All courses</h2>
+      <p class="ph-p">From foundation to expert. Available courses open now; the rest are being written in this order.</p>
+      {TIERS.map((t) => {
+        const list = PY_COURSES.filter((c) => c.tier === t);
+        return list.length > 0 && (
+          <>
+            <h3 class="ph-tier">{t}</h3>
+            <ul class="ph-grid3">
+              {list.map((c) => {
+                const Tag = c.status === 'live' ? 'a' : 'div';
+                return (
+                  <li><Tag href={c.status === 'live' ? `/python/${c.slug}/` : undefined} class:list={['card ph-card ph-course', { 'card-link': c.status === 'live', 'ph-planned': c.status !== 'live' }]}>
+                    <span class="flex items-center justify-between"><span class="chip">{c.code}</span><span class={`ph-st ${c.status}`}>{c.status === 'live' ? 'Available now' : 'Coming soon'}</span></span>
+                    <h4 class="mt-2 font-semibold"><span aria-hidden="true">{c.icon}</span> {c.name}</h4>
+                    <p class="mt-1 text-sm leading-relaxed text-muted">{c.blurb}</p>
+                  </Tag></li>
+                );
+              })}
+            </ul>
+          </>
+        );
+      })}
+    </section>
+
+    <section class="ph-sec" aria-labelledby="tools-h">
+      <h2 id="tools-h" class="ph-h2">The tools real teams use</h2>
+      <p class="ph-p">Each career path explains when and why you would reach for these.</p>
+      <ul class="ph-tools">{PY_TOOLS.map((t) => <li title={t.when}><span aria-hidden="true">{t.icon}</span>{t.name}</li>)}</ul>
+    </section>
+
+    <section class="ph-sec" aria-labelledby="pg-h">
+      <a href="/python/playground/" class="card card-link ph-play">
+        <span class="text-5xl" aria-hidden="true">🧪</span>
+        <span><span id="pg-h" class="block text-xl font-bold">Python playground</span><span class="mt-1 block text-muted">A full editor in your browser: several files, numpy, pandas and charts. Save, share and download.</span></span>
+      </a>
+    </section>
+
+    <section class="ph-sec" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="ph-h2">Questions people ask</h2>
+      <div class="faq mt-4">{faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}</div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .ph-wrap { max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }
+  @media (min-width: 640px) { .ph-wrap { padding-inline: 1.5rem; } }
+  .ph-hero { color: #fff; background: radial-gradient(60rem 30rem at 85% -10%, rgb(0 120 212 / .55), transparent 70%), radial-gradient(40rem 24rem at -10% 120%, rgb(0 183 195 / .3), transparent 70%), #101c2e; }
+  .ph-hero-in { display: grid; gap: 2rem; padding-block: 2.5rem 3rem; align-items: center; }
+  @media (min-width: 1024px) { .ph-hero-in { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); } }
+  .ph-try :global(.cs-code) { font-size: .84rem; }
+  @media (min-width: 1024px) { .ph-try :global(.cs-grid) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+  .ph-eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ffd75e; }
+  .ph-title { margin-top: .5rem; font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 800; line-height: 1.08; letter-spacing: -.02em; }
+  .ph-title span { white-space: nowrap; background: linear-gradient(90deg, #5fd4e6, #8fcbf7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ph-sub { margin-top: 1rem; font-size: 1.15rem; line-height: 1.55; color: #e3ebf5; max-width: 38rem; }
+  .ph-ctas { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
+  .ph-ghost { border: 1px solid rgb(255 255 255 / .35); color: #fff; background: rgb(255 255 255 / .06); }
+  .ph-ghost:hover { background: rgb(255 255 255 / .14); }
+  .ph-stats { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 1.75rem; color: #c9d6e6; font-size: .92rem; }
+  .ph-stats b { display: block; font-size: 1.6rem; color: #fff; }
+  .ph-try { min-width: 0; }
+  .ph-scenes { display: grid; gap: 1.25rem; }
+  @media (min-width: 1100px) { .ph-scenes { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ph-scenes :global(.cs-grid) { grid-template-columns: 1fr !important; } }
+  .ph-scene { min-width: 0; }
+  .ph-scene-h { font-size: 1.2rem; font-weight: 800; }
+  .ph-scene-p { margin: .2rem 0 .7rem; color: var(--text-muted); font-size: .92rem; }
+  .ph-sec { margin-top: 3.5rem; }
+  .ph-h2 { font-size: 1.8rem; font-weight: 800; letter-spacing: -.01em; }
+  .ph-p { margin-top: .5rem; max-width: 70ch; line-height: 1.7; color: var(--text-muted); }
+  .ph-grid3 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+  .ph-card { display: flex; flex-direction: column; height: 100%; padding: 1.25rem; border-radius: 16px; background: var(--bg); border-color: var(--border); }
+  .ph-lines { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+  .ph-line { display: flex; flex-direction: column; gap: .3rem; height: 100%; padding: 1rem 1.1rem; border-radius: 16px; border: 2px solid var(--c); border-left-width: 8px; background: var(--bg); transition: transform .15s, box-shadow .15s; }
+  .ph-line:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -16px var(--c); }
+  .ph-line-ic { font-size: 1.6rem; }
+  .ph-line b { font-size: 1.1rem; }
+  .ph-line span:last-child { font-size: .88rem; line-height: 1.45; color: var(--text-muted); }
+  .ph-stages { display: grid; gap: .75rem; margin-top: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+  .ph-stages li { display: flex; flex-direction: column; gap: .25rem; padding: 1rem; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); }
+  .ph-stage-ic { font-size: 1.6rem; }
+  .ph-stage-n { font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-deep); }
+  .ph-soon, .ph-st { align-self: flex-start; padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+  .ph-soon, .ph-st.planned { background: var(--pastel-grey); color: var(--text-muted); }
+  .ph-st.live { background: var(--pastel-green); color: var(--ok); }
+  .ph-tier { margin: 1.8rem 0 .8rem; font-size: 1rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .ph-planned { opacity: .85; }
+  .ph-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+  .ph-tools li { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-size: .9rem; font-weight: 600; }
+  .ph-play { display: flex; align-items: center; gap: 1.25rem; padding: 1.4rem; border-radius: 18px; background: var(--bg); }
+  .ph-sec:last-child { margin-bottom: 4rem; }
+</style>

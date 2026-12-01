@@ -14,6 +14,7 @@ import azureSnapshot from '../data/snapshots/azure-catalog.json';
 import seriesSnapshot from '../data/snapshots/blog-series.json';
 import { BRAND } from '@msdevbuild/config';
 import { SYSTEM_DESIGN } from '../data/system-design';
+import { PY_COURSES, allLessonRefs, questionPool } from '../data/python';
 
 export interface AzureCourse {
   code: string; slug: string; name: string; level: string; difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
@@ -60,7 +61,7 @@ export function loadSources() {
 /* ------------------------------------------------------------ one list */
 
 export type Kind = 'course' | 'simulation' | 'project' | 'series' | 'track';
-export type Topic = 'azure' | 'ai' | 'security' | 'github' | 'architecture' | 'dotnet-mobile';
+export type Topic = 'azure' | 'ai' | 'security' | 'github' | 'architecture' | 'dotnet-mobile' | 'python';
 
 export interface Item {
   id: string;
@@ -89,6 +90,7 @@ export const KIND_PLURAL: Record<Kind, string> = {
   course: 'Certification courses', simulation: 'Simulations', project: 'Guided projects', series: 'Blog series', track: 'System Design tracks',
 };
 export const TOPIC_LABEL: Record<Topic, string> = {
+  python: 'Python',
   azure: 'Azure', ai: 'AI & agents', security: 'Security', github: 'GitHub & Copilot', architecture: 'Architecture', 'dotnet-mobile': '.NET & mobile',
 };
 
@@ -116,6 +118,17 @@ export async function loadCatalog() {
       level: c.difficulty, live,
       facts: live ? [...n(c.lessons, 'lessons'), ...n(c.questions, 'questions'), ...n(c.labs, 'labs'), ...n(c.sims3d, '3D scenes')] : [c.next ? 'Up next' : 'Coming soon', c.level],
       keywords: `${c.code} ${c.name} ${c.blurb} ${c.level} microsoft certification exam`.toLowerCase(),
+    });
+  }
+  // Python Academy (this site): live courses link to their page; planned ones show as coming soon.
+  for (const c of PY_COURSES) {
+    const live = c.status === 'live';
+    const lessons = live ? allLessonRefs().filter((r) => r.course.code === c.code).length : 0;
+    items.push({
+      id: `py-${c.slug}`, kind: 'course', topic: 'python', title: c.name, badge: c.code, provider: 'Python Academy', text: c.blurb,
+      url: live ? `/python/${c.slug}/` : undefined, icon: c.icon, level: c.difficulty, live,
+      facts: live ? [`${lessons} lessons`, `${questionPool(c).length} questions`, 'Live Python editor'] : ['Coming soon', c.tier],
+      keywords: `${c.code} ${c.name} ${c.blurb} python course`.toLowerCase(),
     });
   }
   for (const s of azure.simulations) {

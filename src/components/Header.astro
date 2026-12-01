@@ -9,47 +9,141 @@ import AccountMenu from '@msdevbuild/config/components/AccountMenu.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import { NAV, SITE } from '../config';
 
+/**
+ * Learning chrome (like Azure Academy's): inside a course, the site menu gives way to the
+ * course's own menu, so a learner only sees what belongs to this course.
+ */
+export interface LearnChrome {
+  code: string;
+  title: string;
+  icon: string;
+  href: string;
+  /** Prefix of this course's progress keys, e.g. "py-101". */
+  progressKey: string;
+  total: number;
+  /** Grouped course menu, like Azure Academy's: single links and ▾ dropdowns. */
+  menu: (LearnLink | LearnGroup)[];
+  exit: { label: string; href: string };
+}
+export interface LearnLink { label: string; href: string; icon: string; desc?: string }
+export interface LearnGroup { label: string; icon: string; items: LearnLink[] }
+/** wide: full width, so the logo lines up with the lesson menu below. */
+const { wide = false, learn } = Astro.props as { wide?: boolean; learn?: LearnChrome };
 const path = Astro.url.pathname;
-const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+// Course menu: the longest matching link is the current page; its group is marked active.
+const learnLinks = learn ? learn.menu.flatMap((g) => ('items' in g ? g.items : [g])) : [];
+// The course root (overview) only counts on its own page; it is a prefix of every lesson.
+const activeHref = learnLinks.filter((l) => !l.href.includes('#') && (l.href === path || (l.href !== learn?.href && path.startsWith(l.href)))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+// Python's menu item opens PY-101 but stays lit on every /python/ page (playground, labs, exams).
+const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWith('/python/') ? path.startsWith('/python/') : path.startsWith(href));
 ---
 
-<header class="site-header hdr-glass sticky top-0 z-50">
-  <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
+<header class="site-header hdr-glass sticky top-0 z-50" data-mode={learn ? 'learn' : 'public'}>
+  <div class:list={["mx-auto flex h-14 items-center gap-2 px-4 sm:gap-4 sm:px-6", wide ? "max-w-none" : "max-w-6xl"]}>
     <a href="/" class="flex min-w-0 items-center gap-2.5" aria-label={`${SITE.title}: home`}>
       <img src="/favicon.svg" alt="" width="30" height="30" class="shrink-0" />
       <span class="min-w-0 leading-tight">
-        <span class="block truncate font-semibold tracking-tight"><span class="header-ms">MS</span>DEVBUILD</span>
-        <span class="block truncate text-[0.7rem] text-muted">Multi-Stack Dev Build · {SITE.tagline}</span>
+        <span class="brand-word block truncate font-semibold tracking-tight"><span class="header-ms">MS</span>DEVBUILD</span>
+        {!learn && <span class="block truncate text-[0.7rem] text-muted">Multi-Stack Dev Build · {SITE.tagline}</span>}
       </span>
     </a>
 
     <div class="ml-auto flex shrink-0 items-center gap-1">
-      <SiteBell site={SITE.id} />
+      {learn ? <span class="lc-xp" data-lc-xp hidden></span> : <SiteBell site={SITE.id} />}
       <ThemeToggle />
       <AccountMenu logo="/icon-192.png" />
     </div>
   </div>
 
-  <div class="topbar-wrap relative">
-    <nav class="topbar h-[3.25rem] overflow-x-auto px-2" aria-label="Main">
-      <ul class="glass-pill-nav text-sm">
-        {NAV.map((item) => (
-          <li class="flex">
-            <a
-              href={item.href}
-              aria-current={!('external' in item) && isActive(item.href) ? 'page' : undefined}
-            >
-              {item.label}
-              {'external' in item && <span aria-hidden="true" class="ml-1 opacity-60">↗</span>}
+  {learn ? (
+    <div class="topbar-wrap relative">
+      <nav class="topbar lc-bar" aria-label={`${learn.code} learning`}>
+        <ul class="lc-links">
+          <li class="flex items-center">
+            <a href={learn.href} class="lc-course" title={`${learn.code} ${learn.title}: course details`}>
+              <span class="lc-course-ic" aria-hidden="true">{learn.icon}</span>
+              <span class="lc-course-code">{learn.code}</span>
+              <span class="lc-course-t">{learn.title}</span>
             </a>
           </li>
-        ))}
-      </ul>
-    </nav>
-  </div>
+          {learn.menu.map((g, gi) => 'items' in g ? (
+            <li class="flex">
+              <button type="button" class="lc-group" aria-expanded="false" aria-controls={`lc-menu-${gi}`} data-active={g.items.some((i) => i.href === activeHref) ? '' : undefined}>
+                <span class="lc-gi" aria-hidden="true">{g.icon}</span>{g.label}<span class="lc-caret" aria-hidden="true">▾</span>
+              </button>
+              <div id={`lc-menu-${gi}`} class="lc-menu glass-menu" hidden>
+                {g.items.map((i) => (
+                  <a href={i.href} class="lc-item glass-menu-item" aria-current={activeHref === i.href ? 'page' : undefined} target={/^https?:/.test(i.href) ? '_blank' : undefined} rel={/^https?:/.test(i.href) ? 'noopener' : undefined}>
+                    <span class="lc-ico glass-menu-ico" aria-hidden="true">{i.icon}</span>
+                    <span><span class="lc-label">{i.label}</span>{i.desc && <span class="lc-desc">{i.desc}</span>}</span>
+                  </a>
+                ))}
+              </div>
+            </li>
+          ) : (
+            <li class="flex"><a href={g.href} class="lc-link" aria-current={activeHref === g.href ? 'page' : undefined}><span class="lc-gi" aria-hidden="true">{g.icon}</span>{g.label}</a></li>
+          ))}
+          <li class="lc-right">
+            <a href={`${learn.href}learn/`} class="lc-prog" data-lc-prog={learn.progressKey} data-total={learn.total} title="Your course progress">
+              <span class="lc-ring" style="--p:0" aria-hidden="true"></span><span><span data-lc-prog-text>0%</span> complete</span>
+            </a>
+            <a href={learn.exit.href} class="lc-exit">{learn.exit.label} <span aria-hidden="true">↩</span></a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  ) : (
+    <div class="topbar-wrap relative">
+      <nav class="topbar h-[3.25rem] overflow-x-auto px-2" aria-label="Main">
+        <ul class="glass-pill-nav text-sm">
+          {NAV.map((item) => (
+            <li class="flex">
+              <a
+                href={item.href}
+                aria-current={!('external' in item) && isActive(item.href) ? 'page' : undefined}
+              >
+                {item.label}
+                {'external' in item && <span aria-hidden="true" class="ml-1 opacity-60">↗</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  )}
 </header>
 
 <style>
+  /* Learning chrome (mirrors Azure Academy's learn menu) */
+  @media (max-width: 640px) { .site-header[data-mode='learn'] .brand-word { display: none; } }
+  .lc-xp { padding: .3rem .7rem; border-radius: 999px; background: var(--pastel-yellow); font-size: .8rem; font-weight: 800; white-space: nowrap; }
+  .lc-bar { height: 3.25rem; border-top: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+  .lc-links { display: flex; align-items: stretch; height: 100%; min-width: max-content; margin: 0; padding: 0 1rem; list-style: none; font-size: .92rem; }
+  @media (min-width: 640px) { .lc-links { padding-inline: 1.5rem; } }
+  .lc-course { display: flex; align-items: center; gap: .45rem; margin-right: .6rem; padding: .3rem .8rem .3rem .3rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-weight: 700; white-space: nowrap; }
+  .lc-course:hover { border-color: var(--accent); }
+  .lc-course-ic { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 999px; background: linear-gradient(135deg, #ffd75e, #5fd4e6); font-size: .95rem; }
+  .lc-course-code { color: var(--accent-deep); font-size: .82rem; letter-spacing: .03em; }
+  .lc-course-t { font-size: .88rem; }
+  .lc-link, .lc-group { position: relative; display: flex; align-items: center; gap: .4rem; height: 100%; padding: 0 .8rem; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-muted); white-space: nowrap; cursor: pointer; }
+  .lc-link:hover, .lc-group:hover { color: var(--text); }
+  .lc-group[aria-expanded='true'] { color: var(--text); background: var(--pastel-grey); }
+  .lc-link[aria-current='page'], .lc-group[data-active] { color: var(--accent-deep); }
+  .lc-link[aria-current='page']::after, .lc-group[data-active]::after { content: ''; position: absolute; left: .8rem; right: .8rem; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
+  .lc-gi { font-size: .95em; }
+  .lc-caret { font-size: .8em; opacity: .8; transition: transform .15s; }
+  .lc-group[aria-expanded='true'] .lc-caret { transform: rotate(180deg); }
+  .lc-menu { position: fixed; z-index: 60; width: min(360px, calc(100vw - 16px)); max-height: 70vh; overflow-y: auto; }
+  .lc-item { display: flex; gap: 12px; align-items: flex-start; padding: 9px 10px; color: var(--text) !important; }
+  .lc-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; font-size: 16px; font-weight: 800; }
+  .lc-label { display: block; font-weight: 600; }
+  .lc-desc { display: block; font-size: .82rem; line-height: 1.35; color: var(--text-muted); }
+  .lc-right { display: flex; align-items: center; gap: .5rem; margin-left: auto; padding-left: 1rem; }
+  .lc-prog { display: flex; align-items: center; gap: .45rem; padding: .3rem .75rem .3rem .35rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+  .lc-ring { width: 1.5rem; height: 1.5rem; border-radius: 999px; background: conic-gradient(#10b981 calc(var(--p) * 1%), var(--pastel-grey) 0); mask: radial-gradient(circle, transparent 52%, #000 54%); -webkit-mask: radial-gradient(circle, transparent 52%, #000 54%); }
+  .lc-exit { padding: .35rem .8rem; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+  .lc-exit:hover { background: var(--pastel-grey); color: var(--text); }
+  @media (max-width: 760px) { .lc-course-t, .lc-gi { display: none; } }
   .topbar {
     scrollbar-width: none;
   }
@@ -59,6 +153,50 @@ const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWit
 </style>
 
 <script>
+  // Learning chrome: course progress and level from this browser (Python Academy progress store).
+  import { load, levelFor } from '../lib/python/progress';
+  const prog = document.querySelector<HTMLElement>('[data-lc-prog]');
+  const paintLearn = () => {
+    if (!prog) return;
+    const p = load();
+    const key = prog.dataset.lcProg!;
+    const total = Number(prog.dataset.total);
+    const done = Object.entries(p.lessons).filter(([k, v]) => k.startsWith(`${key}/`) && v.done).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    prog.querySelector<HTMLElement>('.lc-ring')!.style.setProperty('--p', String(pct));
+    prog.querySelector('[data-lc-prog-text]')!.textContent = `${pct}%`;
+    prog.title = `${done} of ${total} lessons complete`;
+    const xp = document.querySelector<HTMLElement>('[data-lc-xp]');
+    if (xp) { const lv = levelFor(p.xp); xp.textContent = `${lv.icon} ${p.xp} XP`; xp.title = `Level ${lv.level}: ${lv.name}`; xp.hidden = false; }
+  };
+  paintLearn();
+  addEventListener('pyprogress', paintLearn);
+
+  // Grouped course menus (same behaviour as Azure Academy's): fixed-position so the scrolling bar never clips them.
+  const groups = [...document.querySelectorAll<HTMLButtonElement>('.lc-group')];
+  const menuOf = (b: HTMLButtonElement) => document.getElementById(b.getAttribute('aria-controls')!)!;
+  const closeAll = (except?: HTMLButtonElement) => groups.forEach((b) => { if (b !== except) { b.setAttribute('aria-expanded', 'false'); menuOf(b).hidden = true; } });
+  const place = (b: HTMLButtonElement) => {
+    const r = b.getBoundingClientRect(), m = menuOf(b);
+    m.style.top = `${r.bottom + 4}px`;
+    m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
+  };
+  groups.forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    closeAll(b);
+    b.setAttribute('aria-expanded', String(open));
+    menuOf(b).hidden = !open;
+    if (open) { place(b); menuOf(b).querySelector<HTMLElement>('a')?.focus({ preventScroll: true }); }
+  }));
+  document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.lc-menu')) closeAll(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const open = groups.find((b) => b.getAttribute('aria-expanded') === 'true'); closeAll(); open?.focus(); } });
+  addEventListener('resize', () => closeAll());
+  const follow = () => groups.forEach((b) => { if (b.getAttribute('aria-expanded') === 'true') place(b); });
+  document.querySelector('.lc-bar')?.addEventListener('scroll', follow, { passive: true });
+  addEventListener('scroll', follow, { passive: true });
+  document.querySelector('.lc-bar [aria-current="page"], .lc-bar [data-active]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  addEventListener('storage', paintLearn);
   const onScroll = () => document.querySelector('.site-header')?.classList.toggle('is-scrolled', scrollY > 4);
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();

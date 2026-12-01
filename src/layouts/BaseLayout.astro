@@ -3,7 +3,7 @@ import '@fontsource-variable/inter';
 import '../styles/global.css';
 import SiteEngage from '@msdevbuild/config/components/SiteEngage.astro';
 import { BRAND, SOCIAL } from '@msdevbuild/config';
-import Header from '../components/Header.astro';
+import Header, { type LearnChrome } from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import AskNimbus from '../components/AskNimbus.astro';
 import AdsHead from '../components/AdsHead.astro';
@@ -21,8 +21,12 @@ interface Props {
   imageAlt?: string;
   /** false = no ads on this page even if it is indexable (e.g. member profiles). */
   ads?: boolean;
+  /** Full-width header for learning pages (lesson menu on the left). */
+  wide?: boolean;
+  /** Inside a course: the course's own menu replaces the site menu, and the footer is compact. */
+  learn?: LearnChrome;
 }
-const { title, description = SITE.description, noindex = false, schema = [], image = '/og-default.png', ogType = 'website', imageAlt, ads = true } = Astro.props;
+const { title, description = SITE.description, noindex = false, schema = [], image = '/og-default.png', ogType = 'website', imageAlt, ads = true, wide = false, learn } = Astro.props;
 const ogImage = new URL(image, SITE.url).href;
 const bigImage = image === '/og-default.png' || image.endsWith('/og.png');
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
@@ -76,17 +80,19 @@ const graph = {
     <!-- Theme before first paint: no flash of the wrong theme. -->
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light'; } catch (e) {}
+      // Reading settings from the lesson toolbar (shared ReadingSettings): applied before paint.
+      try { var r = JSON.parse(localStorage.getItem('msdb-reading-v1') || '{}'), d = document.documentElement.dataset; if (r.size) d.readSize = r.size; if (r.lh) d.readLh = r.lh; if (r.font) d.readFont = r.font; } catch (e) {}
     </script>
   </head>
   <body class="flex min-h-dvh flex-col">
     <a href="#main" class="skip-link">Skip to content</a>
     <!-- Promotions, feature switches and the bell's announcements from admin.msdevbuild.com. -->
     <SiteEngage site={SITE.id} />
-    <Header />
+    <Header wide={wide || !!learn} learn={learn} />
     <main id="main" class="flex-1">
       <slot />
     </main>
-    <Footer />
+    <Footer compact={!!learn} />
     <AskNimbus />
 
     <!-- Optional sign-in, one account for every MSDEVBUILD site (shared @msdevbuild/config/account).

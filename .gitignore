@@ -32,3 +32,7 @@ yarn-error.log*
 .env.production
 # Written at build time from PUBLIC_FIREBASE_API_KEY (npm run prebuild), keeps the key out of git
 /public/__/firebase/
+
+# Python bytecode (the lesson checker and build-time traces import public/python/harness.py)
+__pycache__/
+*.pyc

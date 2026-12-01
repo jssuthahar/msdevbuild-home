@@ -3,6 +3,11 @@
  * Ask Nimbus on msdevbuild.com: the same Nimbus as the blog and Azure
  * (shared NimbusBot from @msdevbuild/config), as a site guide.
  *
+ * On a Python lesson it is also the lesson tutor (like Azure Academy's Nimbus): it explains
+ * the lesson simply, tells its story, shows the code, quizzes the learner with buttons right
+ * in the chat, and runs the example. Lesson content comes from #nim-lesson on the page.
+ * Anywhere in Python Academy it knows the learner's progress, next lesson and certificate.
+ *
  * Answers the FAQ first (src/data/faq.ts), then searches this site, every
  * System Design topic and the blog's articles (/search-index.json, loaded on
  * first open). Knows who is signed in, so "my profile" questions get the
@@ -14,7 +19,7 @@ import { FAQ } from '../data/faq';
 const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
 ---
 <div id="nimbus" class="nim" data-msdb-feature="askNimbus">
-  <button id="nim-fab" type="button" class="nim-fab" aria-expanded="false" aria-controls="nim-panel" aria-label="Ask Nimbus, the MSDEVBUILD guide">
+  <button id="nim-fab" type="button" class="nim-fab nimbus-glass" aria-expanded="false" aria-controls="nim-panel" aria-label="Ask Nimbus, the MSDEVBUILD guide">
     <span class="nim-fab-bot"><NimbusBot size={50} tap /></span>
     <span class="nim-fab-txt">Ask Nimbus</span>
   </button>
@@ -24,7 +29,7 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
       <span class="nim-ava"><NimbusBot size={44} mood="wave" /></span>
       <div class="min-w-0 flex-1">
         <p id="nim-title" class="nim-title">Ask Nimbus</p>
-        <p class="nim-sub"><span class="nim-dot" aria-hidden="true"></span>Your MSDEVBUILD guide</p>
+        <p class="nim-sub"><span class="nim-dot" aria-hidden="true"></span><span id="nim-status">Your MSDEVBUILD guide</span></p>
       </div>
       <button type="button" class="nim-hbtn" data-nim-reset aria-label="Start over" title="Start over">↺</button>
       <button type="button" class="nim-hbtn" data-nim-close aria-label="Close chat">✕</button>
@@ -44,6 +49,11 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   type Faq = { id: string; q: string; a: string; keys: string[]; link?: { label: string; href: string } };
   type Entry = { t: string; u: string; k: string; x: string };
   type Hint = { uid: string; name: string } | null;
+  type Quiz = { q: string; options: string[]; answer: number; why: string };
+  type LessonCtx = { title: string; code: string; syntax: string; answer: string; story: string; eli10: string; realWorld: string; tip: string; learn: string[]; explain: string[]; quiz: Quiz[]; next: { title: string; href: string } | null };
+  import { load as loadPy, levelFor } from '../lib/python/progress';
+  import { loadCert, certUrl } from '../lib/python/certificate';
+  import { sfx } from '../lib/python/sfx';
 
   const root = document.getElementById('nimbus')!;
   const fab = document.getElementById('nim-fab') as HTMLButtonElement;
@@ -53,6 +63,13 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   const input = document.getElementById('nim-q') as HTMLInputElement;
   const FAQ: Faq[] = JSON.parse(document.getElementById('nim-faq')!.textContent || '[]');
   const ava = panel.querySelector<SVGElement>('.nim-ava svg');
+  const status = document.getElementById('nim-status')!;
+  const lessonEl = document.getElementById('nim-lesson');
+  const lesson: LessonCtx | null = lessonEl ? JSON.parse(lessonEl.textContent || 'null') : null;
+  const inPython = location.pathname.startsWith('/python/');
+  const mood = (m: string, ms = 0) => { if (!ava) return; ava.dataset.mood = m; if (ms) setTimeout(() => { if (ava.dataset.mood === m) ava.dataset.mood = 'idle'; }, ms); };
+  let quizScore = { right: 0, asked: 0 };
+  let quizOrder: number[] = [];
   let index: Entry[] | null = null;
   let indexP: Promise<Entry[]> | null = null;
 
@@ -68,14 +85,28 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
     if (text) e.textContent = text;
     return e;
   }
-  function say(who: 'bot' | 'me', text: string, extra?: (box: HTMLElement) => void) {
-    const box = el('div', `nim-msg nim-${who}`);
-    box.append(el('p', '', text));
-    extra?.(box);
-    log.append(box);
-    log.scrollTop = log.scrollHeight;
-    if (who === 'bot' && ava) { ava.dataset.mood = 'talk'; setTimeout(() => { ava.dataset.mood = 'idle'; }, 1200); }
+  let queue = Promise.resolve();
+  /** Bot replies show a short typing indicator first (Nimbus "thinks"), then talk. Messages stay in order. */
+  function say(who: 'bot' | 'me', text: string, extra?: (box: HTMLElement) => void, m = 'talk') {
+    const post = () => {
+      const box = el('div', `nim-msg nim-${who}`);
+      box.append(el('p', '', text));
+      extra?.(box);
+      log.append(box);
+      log.scrollTop = log.scrollHeight;
+      if (who === 'bot') mood(m, 1400);
+    };
+    if (who === 'me') { post(); return; }
+    queue = queue.then(() => new Promise<void>((done) => {
+      const dots = el('div', 'nim-msg nim-bot nim-typing');
+      dots.innerHTML = '<span></span><span></span><span></span>';
+      log.append(dots);
+      log.scrollTop = log.scrollHeight;
+      mood('think');
+      setTimeout(() => { dots.remove(); post(); done(); }, Math.min(900, 350 + text.length * 4));
+    }));
   }
+  const code = (box: HTMLElement, src: string) => { const pre = el('pre', 'nim-code'); pre.textContent = src; box.append(pre); };
   const link = (box: HTMLElement, label: string, href: string, sub?: string) => {
     const a = el('a', 'nim-link') as HTMLAnchorElement;
     a.href = href;
@@ -84,6 +115,9 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
     box.append(a);
   };
   function chips(list: string[]) {
+    queue = queue.then(() => { renderChips(list); });
+  }
+  function renderChips(list: string[]) {
     const row = el('div', 'nim-chips');
     for (const c of list) {
       const b = el('button', 'nim-chip', c) as HTMLButtonElement;
@@ -95,11 +129,106 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
     log.scrollTop = log.scrollHeight;
   }
 
+  const TUTOR = ['🧒 Explain it simply', '📖 Tell me a story', '🏢 Real example', '💻 Show the code', '⚠️ Common mistake', '❓ Quiz me', '📌 Key points', '▶ Run it'];
   function hello() {
     log.replaceChildren();
+    queue = Promise.resolve();
+    quizScore = { right: 0, asked: 0 };
     const u = user();
-    say('bot', u ? `Hi ${u.name.split(' ')[0]}! What would you like to do?` : 'Hi, I am Nimbus. I can find articles and System Design topics, or help with your account. What are you looking for?');
-    chips(u ? ['Edit my profile', 'My public profile', 'System Design topics', 'Azure practice'] : ['What is MSDEVBUILD?', 'Create an account', 'System Design topics', 'Find an article']);
+    const first = u ? u.name.split(' ')[0] : '';
+    input.placeholder = lesson ? `Ask about ${lesson.title}…` : inPython ? 'Ask about Python, your progress, certificate…' : 'Ask about a topic, your profile, Azure…';
+    if (lesson) {
+      status.textContent = `Tutor · ${lesson.title}`;
+      say('bot', `${first ? `Hi ${first}! ` : 'Hi! '}I am your tutor for "${lesson.title}". Pick how you want to learn it, or ask me anything.`, undefined, 'wave');
+      chips(TUTOR);
+      return;
+    }
+    status.textContent = inPython ? 'Your Python study buddy' : 'Your MSDEVBUILD guide';
+    if (inPython) {
+      say('bot', `${first ? `Hi ${first}! ` : 'Hi! '}I am Nimbus, your Python study buddy. Where shall we go?`, undefined, 'wave');
+      chips(['🚀 Where do I start?', '📈 What is my progress?', '🏆 My certificate', '🗺️ Python roadmaps', '▶ Open the playground']);
+      return;
+    }
+    say('bot', u ? `Hi ${first}! What would you like to do?` : 'Hi, I am Nimbus. I can find articles, Python lessons and System Design topics, or help with your account. What are you looking for?', undefined, 'wave');
+    chips(u ? ['Edit my profile', 'My public profile', '🐍 Learn Python', 'System Design topics'] : ['What is MSDEVBUILD?', '🐍 Learn Python', 'System Design topics', 'Find an article']);
+  }
+
+  /* ---------------- Lesson tutor */
+  function quizNext() {
+    if (!lesson) return;
+    if (!quizOrder.length) quizOrder = lesson.quiz.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const q = lesson.quiz[quizOrder.shift()!];
+    quizScore.asked++;
+    say('bot', `Question ${quizScore.asked}: ${q.q}`, (box) => {
+      const row = el('div', 'nim-opts');
+      q.options.forEach((o, i) => {
+        const b = el('button', 'nim-opt', o) as HTMLButtonElement;
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          row.querySelectorAll('button').forEach((x) => ((x as HTMLButtonElement).disabled = true));
+          b.dataset.state = i === q.answer ? 'right' : 'wrong';
+          (row.children[q.answer] as HTMLElement).dataset.state = 'right';
+          if (i === q.answer) {
+            quizScore.right++;
+            sfx.correct();
+            say('bot', `✅ Yes! ${q.why}`, undefined, 'cheer');
+          } else {
+            sfx.wrong();
+            say('bot', `Not quite. The answer is "${q.options[q.answer]}". ${q.why}`, undefined, 'think');
+          }
+          say('bot', `Score: ${quizScore.right} / ${quizScore.asked}`);
+          chips(['❓ Another question', '🧒 Explain it simply', '▶ Run it']);
+        });
+        row.append(b);
+      });
+      box.append(row);
+    }, 'think');
+  }
+  function tutor(cmd: string): boolean {
+    if (!lesson) return false;
+    const c = cmd.replace(/^[^\w]+/u, '').toLowerCase();
+    if (/explain it simply|simple|^simple$/.test(c)) { say('bot', lesson.eli10); chips(['📖 Tell me a story', '💻 Show the code', '❓ Quiz me']); return true; }
+    if (/story/.test(c)) { say('bot', lesson.story); say('bot', lesson.answer); chips(['🏢 Real example', '❓ Quiz me']); return true; }
+    if (/real example|example/.test(c)) { say('bot', lesson.realWorld); chips(['💻 Show the code', '⚠️ Common mistake']); return true; }
+    if (/show (me )?the code|^code$/.test(c)) { say('bot', 'Here is the example. Press "Run it" and I will run it for you in the Live code tab.', (b) => code(b, lesson.code)); chips(['▶ Run it', '🎬 Watch it come alive']); return true; }
+    if (/common mistake|mistake|tip/.test(c)) { say('bot', `⚠️ ${lesson.tip}`, undefined, 'think'); chips(['❓ Quiz me', '📌 Key points']); return true; }
+    if (/key points|teach|summary/.test(c)) { say('bot', 'The key points:', (b) => { const ul = el('ul', 'nim-list'); [...lesson.learn, ...lesson.explain.slice(0, 2)].forEach((x) => ul.append(el('li', '', x))); b.append(ul); }); chips(['❓ Quiz me', '📖 Tell me a story']); return true; }
+    if (/quiz|another question|ask me/.test(c)) { quizNext(); return true; }
+    if (/run it/.test(c)) {
+      say('bot', 'Running the example in the Live code tab…', undefined, 'cheer');
+      document.querySelector<HTMLElement>('[data-sim-tab="live"], #lsim-t-live')?.click();
+      setTimeout(() => { document.querySelector<HTMLButtonElement>('#lesson-editor [data-run]')?.click(); document.getElementById('simulations')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
+      return true;
+    }
+    if (/watch it/.test(c)) { document.querySelector<HTMLElement>('#lsim-t-watch')?.click(); document.getElementById('simulations')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); say('bot', 'Watch the jars change as each line runs. Press ▶ in the scene.'); return true; }
+    if (/next lesson/.test(c) && lesson.next) { say('bot', `Next up: ${lesson.next.title}.`, (b) => link(b, lesson.next!.title, lesson.next!.href)); return true; }
+    return false;
+  }
+
+  /* ---------------- Python Academy guide */
+  function python(q: string): boolean {
+    const c = q.replace(/^[^\w]+/u, '').toLowerCase();
+    if (/learn python|^python$/.test(c)) { say('bot', 'Python Academy teaches Python from zero to job-ready, free. Every lesson runs real Python in your browser and animates what the code does.', (b) => { link(b, 'Start Python Core', '/python/py-101/learn/', '60 lessons'); link(b, 'Python home', '/python/'); }); return true; }
+    if (/where do i start|start learning|begin/.test(c)) { say('bot', 'Start with PY-101 Python Core. Lesson 1 takes about ten minutes.', (b) => { link(b, 'Lesson 1: What is Python?', '/python/py-101/what-is-python/'); link(b, 'Course dashboard', '/python/py-101/learn/'); }); return true; }
+    if (/my progress|how am i doing|progress/.test(c)) {
+      const p = loadPy();
+      const done = Object.entries(p.lessons).filter(([k, v]) => k.startsWith('py-101/') && v.done).length;
+      const lv = levelFor(p.xp);
+      say('bot', `${lv.icon} Level ${lv.level}, ${lv.name}: ${p.xp} XP. You have completed ${done} of 60 Python Core lessons.`, (b) => {
+        if (p.last) link(b, `Continue: ${p.last.title}`, p.last.href);
+        link(b, 'Open my dashboard', '/python/py-101/learn/');
+      }, done ? 'cheer' : 'talk');
+      return true;
+    }
+    if (/certificate/.test(c)) {
+      const cert = loadCert('py-101');
+      if (cert) say('bot', `🏆 You have your certificate, ${cert.name}! ID ${cert.id}.`, (b) => link(b, 'View my certificate', certUrl(cert).replace(location.origin, '')), 'cheer');
+      else say('bot', 'Pass the PY-101 final exam (50 questions, 70% to pass) and your certificate appears straight away, with a PDF and a verify link.', (b) => { link(b, 'Take the final exam', '/python/exam/py-101/'); link(b, 'See the certificate', '/python/certificate/'); });
+      return true;
+    }
+    if (/roadmap/.test(c)) { say('bot', 'After Python Core, pick a line: AI, Developer, Data, Automation & Cloud, or Games & Kids.', (b) => link(b, 'Python roadmaps', '/python/roadmaps/')); return true; }
+    if (/playground|editor|compiler/.test(c)) { say('bot', 'The playground runs Python in your browser with several files, numpy, pandas and charts.', (b) => link(b, 'Open the playground', '/python/playground/')); return true; }
+    return false;
   }
 
   /**
@@ -147,6 +276,7 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
     const q = raw.trim();
     if (!q) return;
     say('me', q);
+    if (tutor(q) || python(q)) return;
     const lower = q.toLowerCase();
     const u = user();
 
@@ -217,6 +347,15 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
     open(true);
     if (t.dataset.nimbusOpen) void ask(t.dataset.nimbusOpen);
   });
+  // Lesson toolbar: "Explain it another way" ([data-tutor-open]) and the Listen panel's commands ([data-tutor-cmd]).
+  document.addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tutor-open], [data-tutor-cmd]');
+    if (!t || !lesson) return;
+    e.preventDefault();
+    open(true);
+    const cmd = t.dataset.tutorCmd;
+    if (cmd) void ask({ simple: '🧒 Explain it simply', story: '📖 Tell me a story', quiz: '❓ Quiz me', teach: '📌 Key points' }[cmd] ?? cmd);
+  });
   window.addEventListener('msdb-auth', () => { if (!panel.hidden) hello(); else log.replaceChildren(); });
 </script>
 
@@ -251,5 +390,24 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   .nim-form { display: flex; gap: .4rem; padding: .6rem; border-top: 1px solid var(--border); }
   .nim-form input { flex: 1; min-width: 0; padding: .6rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: .9rem; }
   .nim-send { width: 2.5rem; border: 0; border-radius: 999px; background: var(--ink); color: var(--ink-text); cursor: pointer; }
+  .nim-panel:not([hidden]) { animation: nim-pop .22s cubic-bezier(.3, 1.4, .5, 1); transform-origin: bottom right; }
+  @keyframes nim-pop { from { opacity: 0; transform: translateY(12px) scale(.94); } }
+  .nim-head { background: radial-gradient(18rem 8rem at 100% 0%, rgb(0 183 195 / .45), transparent 70%), linear-gradient(135deg, #0b2a4a, #0078d4) !important; }
+  .nim-ava { width: 3.4rem !important; height: 3.4rem !important; background: rgb(255 255 255 / .18) !important; box-shadow: 0 0 0 3px rgb(255 255 255 / .12); }
+  .nim-msg { animation: nim-in .25s ease; }
+  @keyframes nim-in { from { opacity: 0; transform: translateY(6px); } }
+  .nim-typing { display: flex; gap: .25rem; padding: .7rem .9rem !important; }
+  .nim-typing span { width: .45rem; height: .45rem; border-radius: 999px; background: var(--accent); opacity: .4; animation: nim-blink 1s infinite; }
+  .nim-typing span:nth-child(2) { animation-delay: .15s; } .nim-typing span:nth-child(3) { animation-delay: .3s; }
+  @keyframes nim-blink { 50% { opacity: 1; transform: translateY(-3px); } }
+  .nim-code { margin: .5rem 0 0; padding: .6rem .7rem; border-radius: .6rem; background: #0b1424; color: #e6edf3; font: .8rem/1.5 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; }
+  .nim-list { margin: .4rem 0 0; padding-left: 1.1rem; list-style: disc; display: grid; gap: .25rem; }
+  .nim-opts { display: grid; gap: .35rem; margin-top: .5rem; }
+  .nim-opt { padding: .5rem .7rem; border-radius: .7rem; border: 1.5px solid var(--border); border-bottom-width: 3px; background: var(--bg); color: var(--text); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+  .nim-opt:hover:not(:disabled) { border-color: var(--accent); }
+  .nim-opt[data-state='right'] { border-color: #107c10; background: rgb(16 124 16 / .12); }
+  .nim-opt[data-state='wrong'] { border-color: #b42318; background: rgb(180 35 24 / .1); }
+  .nim-opt:disabled { cursor: default; }
+  @media (prefers-reduced-motion: reduce) { .nim-panel, .nim-msg, .nim-typing span { animation: none !important; } }
   .nim-note { margin: 0; padding: 0 .8rem .6rem; font-size: .7rem; color: var(--text-muted); text-align: center; }
 </style>

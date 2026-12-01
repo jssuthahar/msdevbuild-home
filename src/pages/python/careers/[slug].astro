@@ -1,0 +1,204 @@
+---
+/**
+ * A Python career path: what the job is, a day in it, responsibilities, the skills
+ * companies ask for, the course roadmap from zero, tools (when and why), projects,
+ * portfolio, interview preparation and the job-readiness assessment.
+ * Same CourseDetails layout as the courses and Azure Academy.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.astro';
+import { CAREERS, PY_COURSES, careerBySlug, toolById, DISCLAIMER, type Career } from '../../../data/python';
+import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return CAREERS.map((career) => ({ params: { slug: career.slug }, props: { career } }));
+}
+const { career: c } = Astro.props as { career: Career };
+const kids = c.kind === 'kids';
+const roadmap = c.roadmap.map((code) => PY_COURSES.find((x) => x.code === code)!);
+const live = roadmap.filter((r) => r.status === 'live');
+const tools = c.tools.map((t) => toolById(t)!);
+const related = c.related.map((r) => careerBySlug(r)!);
+const hours = roadmap.reduce((s, r) => s + r.hours, 0);
+const LEVEL_CLASS = { Core: 'sk-core', Important: 'sk-imp', Useful: 'sk-use' } as const;
+
+const faq = kids
+  ? [
+      { q: 'Can a 10-year-old learn Python?', a: 'Yes. Python reads almost like English, and short missions with a robot or a drawing keep it fun. Most children can write their first program in the first ten minutes.' },
+      { q: 'Does my child need to install anything?', a: 'No. Everything runs in the browser on a laptop or tablet. Nothing is downloaded and no account is needed.' },
+      { q: 'How long should a child practise each day?', a: 'Ten to twenty minutes is plenty. One mission a day keeps the streak going without turning it into homework.' },
+    ]
+  : [
+      { q: `What does a ${c.title} do?`, a: c.intro },
+      { q: `What skills does a ${c.title} need?`, a: `${c.skills.filter((s) => s.level === 'Core').map((s) => s.name).join(', ')} are the core skills, plus ${c.skills.filter((s) => s.level !== 'Core').map((s) => s.name).join(', ')}.` },
+      { q: `How do I become a ${c.title} from zero?`, a: `Follow the roadmap in order: ${roadmap.map((r) => `${r.code} ${r.name}`).join(', ')}. Build the projects as you go and put them on GitHub.` },
+      { q: `Which tools does a ${c.title} use?`, a: `${tools.map((t) => t.name).join(', ')}.` },
+    ];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: 'Careers', href: '/python/#careers' }, { name: c.title, href: `/python/careers/${c.slug}/` }];
+const schema = [
+  breadcrumbSchema(crumbs),
+  kids
+    ? { '@type': 'LearningResource', name: `${c.title}: Python learning path`, description: c.intro, url: abs(`/python/careers/${c.slug}/`), audience: { '@type': 'EducationalAudience', educationalRole: 'student', suggestedMinAge: 8, suggestedMaxAge: 14 }, isAccessibleForFree: true, provider: { '@id': 'https://msdevbuild.com/#organization' } }
+    : { '@type': 'Occupation', name: c.title, description: c.intro, skills: c.skills.map((s) => s.name).join(', '), responsibilities: c.responsibilities.join('; '), occupationalCategory: '15-1252 Software Developers', url: abs(`/python/careers/${c.slug}/`) },
+  faqSchema(faq),
+];
+const become = `How to Become a ${c.title}`;
+// Longest that still fits Google's ~600px title with " | MSDEVBUILD" (checked by check-seo.mjs).
+const title = kids ? 'Python for Kids (8–14): Free Coding Path' : [become, `${c.title} Career Path`, `${c.title} Path`, c.title].find((t) => t.length <= 38)!;
+const description = kids
+  ? 'Python for kids aged 8 to 14: robot missions, coding drawings and mini games in the browser. Short, fun lessons with XP and badges. Free.'
+  : `Become a ${c.title}: what the job is, skills companies want, a free Python roadmap from zero, tools, projects and interview prep.`;
+---
+<BaseLayout title={title} description={description} schema={schema}>
+  <CourseDetails
+    eyebrow={kids ? 'Python Academy · For young coders' : 'Python Academy · Career path'}
+    heading={kids ? 'Young Coder: learn Python by playing' : `Become a ${c.title}`}
+    subtitle={c.tagline}
+    breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}
+  >
+    <Fragment slot="hero">
+      <ul class="cd-badges">
+        <li class="cd-badge cd-badge-free">Free</li>
+        <li class="cd-badge">{roadmap.length} courses</li>
+        <li class="cd-badge">{c.projects.length} projects</li>
+        <li class="cd-badge">≈ {hours} hours</li>
+        {kids ? <li class="cd-badge">Ages 8–14</li> : <li class="cd-badge">Starts from zero</li>}
+      </ul>
+    </Fragment>
+
+    <Fragment slot="card">
+      <div class="cd-banner">
+        <span class="cr-icon" aria-hidden="true">{c.icon}</span>
+        <span class="cd-banner-code">{kids ? 'Kids' : 'Career'}</span>
+        <span class="cd-banner-name">{c.title}</span>
+      </div>
+      <div class="cd-card-in">
+        <p class="cd-price">Free <span>· every course on this path</span></p>
+        <a href={kids ? '/python/labs/robot-maze/' : `/python/${live[0]?.slug ?? 'py-101'}/learn/`} class="btn btn-accent cd-card-btn">{kids ? 'Play the first mission' : 'Start step 1 now'}</a>
+        <a href="/python/playground/" class="btn btn-outline cd-card-btn mt-2">Open the playground</a>
+        <h2 class="cd-inc-h">This path includes</h2>
+        <ul class="cd-inc">
+          <li><span aria-hidden="true">🗺️</span>A {roadmap.length}-course roadmap from zero</li>
+          <li><span aria-hidden="true">🛠️</span>{c.projects.length} real-world projects</li>
+          <li><span aria-hidden="true">🧰</span>{tools.length} industry tools, explained</li>
+          <li><span aria-hidden="true">💼</span>{kids ? 'Badges and a showcase' : 'Portfolio and interview prep'}</li>
+          <li><span aria-hidden="true">🏁</span>{kids ? 'A final game to show friends' : 'Job-readiness assessment'}</li>
+        </ul>
+        <p class="cd-note">{live.length} of {roadmap.length} courses on this path are available now; the rest are being written. {DISCLAIMER}</p>
+      </div>
+    </Fragment>
+
+    <section class="cd-sec" aria-labelledby="what-h">
+      <h2 id="what-h" class="cd-h2">{kids ? 'What is this path?' : `What does a ${c.title} do?`}</h2>
+      <p class="cd-p" data-speakable>{c.intro}</p>
+      <h3 class="cd-h3">{kids ? 'A typical session' : 'A day in the job'}</h3>
+      <ol class="cr-day">{c.dayInLife.map((d, i) => <li><span aria-hidden="true">{['🌅', '⌨️', '🔍', '🚀'][i] ?? '•'}</span>{d}</li>)}</ol>
+    </section>
+
+    {!kids && (
+      <section class="cd-sec" aria-labelledby="resp-h">
+        <div class="cd-learn">
+          <h2 id="resp-h" class="cd-h2">Responsibilities</h2>
+          <ul class="cd-learn-list">{c.responsibilities.map((r) => <li><span aria-hidden="true">✓</span>{r}</li>)}</ul>
+        </div>
+      </section>
+    )}
+
+    <section class="cd-sec" aria-labelledby="skills-h">
+      <h2 id="skills-h" class="cd-h2">{kids ? 'Skills you will pick up' : 'Skills companies ask for'}</h2>
+      <ul class="cr-skills">{c.skills.map((s) => <li class={LEVEL_CLASS[s.level]}><span>{s.name}</span><b>{s.level}</b></li>)}</ul>
+      <h3 class="cd-h3">Python you will use most</h3>
+      <p class="cr-concepts">{c.concepts.map((x) => <code>{x}</code>)}</p>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="road-h">
+      <h2 id="road-h" class="cd-h2">Your roadmap from zero</h2>
+      <p class="cd-p">Take the courses in this order. Each builds on the one before.</p>
+      <ol class="cd-road">
+        {roadmap.map((r, i) => (
+          <li>
+            <span class="cd-road-n" aria-hidden="true">{i + 1}</span>
+            <div>
+              <h3 class="font-semibold">
+                {r.status === 'live' ? <a href={`/python/${r.slug}/`} class="text-accent hover:underline">{r.code} {r.name}</a> : <>{r.code} {r.name}</>}
+                <span class={`cr-status ${r.status}`}>{r.status === 'live' ? 'Available now' : 'Coming soon'}</span>
+              </h3>
+              <p class="mt-1 text-sm leading-relaxed text-muted">{r.blurb}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="tools-h">
+      <h2 id="tools-h" class="cd-h2">Tools you will use, and when</h2>
+      <div class="cd-who">
+        {tools.map((t) => <div class="cd-who-card"><span class="text-3xl" aria-hidden="true">{t.icon}</span><h3 class="mt-2 font-semibold">{t.name}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{t.what}</p><p class="mt-2 text-sm"><b>When:</b> {t.when}</p></div>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="proj-h">
+      <h2 id="proj-h" class="cd-h2">{kids ? 'Things you will make' : 'Projects you will build'}</h2>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        {c.projects.map((p) => <div class="card p-5"><h3 class="text-lg font-semibold">🛠️ {p.title}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{p.text}</p></div>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="port-h">
+      <h2 id="port-h" class="cd-h2">{kids ? 'Your showcase' : 'Portfolio checklist'}</h2>
+      <ul class="cr-check">{c.portfolio.map((p) => <li><span aria-hidden="true">☐</span>{p}</li>)}</ul>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="int-h">
+      <h2 id="int-h" class="cd-h2">{kids ? 'Can you explain it?' : 'Interview preparation'}</h2>
+      <p class="cd-p">{kids ? 'Try answering these out loud to a parent or friend.' : 'Questions interviewers ask for this role. Practise answering out loud, with an example from your own projects.'}</p>
+      <ol class="cr-int">{c.interview.map((q) => <li>{q}</li>)}</ol>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="ready-h">
+      <div class="cd-ready">
+        <span class="text-5xl" aria-hidden="true">🏁</span>
+        <div class="min-w-0 flex-1">
+          <h2 id="ready-h" class="text-2xl font-bold">{kids ? 'Final mission' : 'Job-readiness assessment'}</h2>
+          <p class="mt-1 text-muted">{kids ? 'Finish every robot level and build your own game to earn the Young Coder badge.' : 'At the end of the path: a timed exam across the roadmap, a practical coding test and a capstone project reviewed against the skills above. It opens when the path\'s courses are complete.'}</p>
+        </div>
+        <a href={kids ? '/python/labs/robot-maze/' : '/python/py-101/learn/'} class="btn btn-accent cd-card-btn sm:w-auto">{kids ? 'Start playing' : 'Start the path'}</a>
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="rel-h">
+      <h2 id="rel-h" class="cd-h2">Related paths</h2>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        {related.map((r) => <a href={`/python/careers/${r.slug}/`} class="card card-link p-5"><span class="text-3xl" aria-hidden="true">{r.icon}</span><h3 class="mt-2 text-lg font-semibold">{r.title}</h3><p class="mt-1 text-sm text-muted">{r.tagline}</p></a>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="cd-h2">Frequently asked questions</h2>
+      <div class="faq mt-4">{faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}</div>
+    </section>
+  </CourseDetails>
+</BaseLayout>
+
+<style>
+  .cr-icon { grid-row: span 2; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: rgb(255 255 255 / .18); font-size: 1.9rem; }
+  .cr-day { display: grid; gap: .6rem; margin-top: .8rem; }
+  @media (min-width: 720px) { .cr-day { grid-template-columns: repeat(2, 1fr); } }
+  .cr-day li { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem 1rem; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); }
+  .cr-day span { font-size: 1.3rem; }
+  .cr-skills { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+  .cr-skills li { display: inline-flex; align-items: center; gap: .5rem; padding: .4rem .5rem .4rem .8rem; border-radius: 999px; border: 1.5px solid; font-weight: 600; font-size: .92rem; }
+  .cr-skills b { padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: #fff; }
+  .sk-core { border-color: #0078d4; } .sk-core b { background: #0078d4; }
+  .sk-imp { border-color: #8764b8; } .sk-imp b { background: #8764b8; }
+  .sk-use { border-color: var(--border); } .sk-use b { background: #6b7a8c; }
+  .cr-concepts { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+  .cr-concepts code { padding: .25rem .6rem; border-radius: 8px; background: #0b1424; color: #a8e6a3; font-size: .85rem; }
+  .cr-status { margin-left: .5rem; padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 700; vertical-align: middle; }
+  .cr-status.live { background: var(--pastel-green); color: var(--ok); }
+  .cr-status.planned { background: var(--pastel-grey); color: var(--text-muted); }
+  .cr-check { display: grid; gap: .5rem; margin-top: .8rem; }
+  .cr-check li { display: flex; gap: .6rem; }
+  .cr-check span { color: var(--accent); font-weight: 800; }
+  .cr-int { display: grid; gap: .5rem; margin-top: .8rem; padding-left: 1.3rem; list-style: decimal; }
+</style>

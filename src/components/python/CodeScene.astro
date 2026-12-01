@@ -1,0 +1,355 @@
+---
+/**
+ * "Code comes alive": real Python, played back as an animated scene.
+ *   variables  → glass jars, coloured by type; a changed value pops and the old one floats away
+ *   lists/dicts→ shelves of boxes / tagged boxes
+ *   loops      → a spinning round counter each time the program jumps back
+ *   functions  → a gear machine with its own jars; the result slides out
+ *   print      → a little monitor that types the output
+ * The trace comes from harness.py (__msdb_trace): at build time for the code on the page
+ * (instant, no download), and from Pyodide in the browser when the learner edits the code.
+ */
+import { buildTrace } from '../../lib/python/trace-build';
+import { highlight } from '../../lib/python/highlight';
+
+interface Props {
+  id: string;
+  code: string;
+  stdin?: string;
+  title?: string;
+  /** Learner can change the code and replay it. */
+  editable?: boolean;
+  /** Start playing when scrolled into view (and loop). */
+  autoplay?: boolean;
+  loop?: boolean;
+  compact?: boolean;
+  /** Id of a PyEditor whose code can be pulled in ("Watch my code"). */
+  from?: string;
+}
+const { id, code, stdin = '', title = 'Watch it run', editable = false, autoplay = true, loop = false, compact = false, from } = Astro.props;
+const trace = buildTrace(code, stdin);
+const lines = code.split('\n');
+---
+<figure class:list={['cs', { 'cs-compact': compact }]} id={id} data-cs data-autoplay={autoplay ? '1' : undefined} data-loop={loop ? '1' : undefined} data-from={from} data-stdin={stdin}>
+  <script type="application/json" data-cs-trace set:html={JSON.stringify(trace).replace(/</g, '\\u003c')} />
+  <div class="cs-bar">
+    <span class="cs-title"><span aria-hidden="true">🎬</span> {title}</span>
+    <span class="cs-ctl">
+      <button type="button" data-cs-first aria-label="Back to the start">⏮</button>
+      <button type="button" data-cs-prev aria-label="Previous step">◀</button>
+      <button type="button" class="cs-play" data-cs-play aria-label="Play">▶</button>
+      <button type="button" data-cs-next aria-label="Next step">▶|</button>
+      <span class="cs-pos" data-cs-pos aria-live="off"></span>
+      <button type="button" class="cs-snd" data-cs-sound aria-pressed="true" aria-label="Sound on" title="Sound on/off">🔊</button>
+    </span>
+  </div>
+  <div class="cs-grid">
+    <div class="cs-codewrap">
+      <ol class="cs-code" data-cs-code aria-label="Program">
+        {lines.map((l, i) => <li data-line={i + 1}><span class="cs-ln" aria-hidden="true">{i + 1}</span><code set:html={highlight(l) || ' '} /></li>)}
+      </ol>
+      {(editable || from) && (
+        <div class="cs-edit">
+          {editable && <button type="button" class="cs-btn" data-cs-edit>✏️ Change the code</button>}
+          {from && <button type="button" class="cs-btn" data-cs-pull>🎬 Watch my code</button>}
+          <div class="cs-editor" data-cs-editor hidden>
+            <textarea data-cs-src spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit the code, then press Run and watch">{code}</textarea>
+            <button type="button" class="cs-btn cs-go" data-cs-run>▶ Run and watch</button>
+          </div>
+        </div>
+      )}
+    </div>
+    <div class="cs-stage" aria-hidden="true">
+      <div class="cs-head"><p class="cs-label">Variables</p><div class="cs-loop" data-cs-loop hidden><span class="cs-loop-ic">⟳</span> loop round <b data-cs-round>1</b></div></div>
+      <div class="cs-jars" data-cs-jars><p class="cs-empty">Empty. Press ▶ to start.</p></div>
+      <div class="cs-machine" data-cs-machine hidden>
+        <p class="cs-mtitle"><span class="cs-gear">⚙️</span> <b data-cs-fn></b> <span class="cs-gear cs-gear2">⚙️</span></p>
+        <div class="cs-jars cs-locals" data-cs-locals></div>
+        <p class="cs-ret" data-cs-ret hidden></p>
+      </div>
+      <div class="cs-monitor"><span class="cs-mon-label">Output</span><pre data-cs-out></pre></div>
+    </div>
+  </div>
+  <figcaption class="cs-say" data-cs-say aria-live="polite">Press ▶ to watch Python run this, one line at a time.</figcaption>
+</figure>
+
+<script>
+  import { run, warm, type TraceStep } from '../../lib/python/runner';
+  import { highlight } from '../../lib/python/highlight';
+  import { sfx, soundOn, setSound } from '../../lib/python/sfx';
+
+  type Var = TraceStep['vars'][number];
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  for (const el of document.querySelectorAll<HTMLElement>('[data-cs]')) {
+    const $ = <T extends HTMLElement>(s: string) => el.querySelector<T>(`[data-cs-${s}]`)!;
+    let code = [...el.querySelectorAll('.cs-code code')].map((c) => c.textContent!.replace(/^ $/, '')).join('\n');
+    let steps: TraceStep[] = (JSON.parse($('trace').textContent || 'null') ?? { steps: [] }).steps;
+    let rounds: number[] = [];
+    let i = -1;
+    let timer = 0;
+    let shown = new Map<string, string>();
+
+    /**
+     * Loop rounds. A jump back to an earlier line in the same scope starts a new round of the
+     * loop whose header is that line; the badge stays up while the program is inside that loop
+     * body and disappears once it moves past it. Function calls and returns never count.
+     * spins[k] marks the steps where a new round begins (the badge spins there).
+     */
+    let spins: boolean[] = [];
+    let ends: boolean[] = [];
+    function computeRounds() {
+      ends = [];
+      const count = new Map<string, number>();
+      let active: { scope: string; head: number; end: number; round: number } | null = null;
+      spins = [];
+      rounds = steps.map((s, k) => {
+        const p = steps[k - 1];
+        spins[k] = false;
+        if (p && s.line && p.line && s.scope === p.scope && s.ret === undefined && p.ret === undefined && s.line < p.line) {
+          // The last visit to a loop header only finds nothing left: the next step leaves the loop.
+          const nx = steps[k + 1];
+          if (!nx || nx.line === 0 || (nx.scope === s.scope && nx.line > p.line)) { ends[k] = true; active = null; return 0; }
+          const key = `${s.scope}:${s.line}`;
+          const n = (count.get(key) ?? 1) + 1;
+          count.set(key, n);
+          active = { scope: s.scope, head: s.line, end: Math.max(active?.head === s.line ? active.end : 0, p.line), round: n };
+          spins[k] = true;
+          return n;
+        }
+        if (active && s.scope === active.scope && s.line >= active.head && s.line <= active.end) return active.round;
+        if (active && s.scope !== active.scope) return active.round; // inside a function called from the loop
+        active = null;
+        return 0;
+      });
+    }
+    computeRounds();
+
+    function renderCode() {
+      $('code').innerHTML = code.split('\n').map((l, n) => `<li data-line="${n + 1}"><span class="cs-ln" aria-hidden="true">${n + 1}</span><code>${highlight(l) || ' '}</code></li>`).join('');
+    }
+
+    function jar(v: Var, prev?: string) {
+      const [name, type, val, items] = v;
+      const t = ['int', 'float', 'str', 'bool', 'NoneType', 'list', 'dict', 'tuple', 'set'].includes(type) ? type : 'obj';
+      let body: string;
+      if (items && (t === 'dict')) body = `<span class="cs-items">${(items as [string, string][]).map(([k, x]) => `<span class="cs-item cs-kv"><i>${esc(k)}</i>${esc(x)}</span>`).join('') || '<span class="cs-item">empty</span>'}</span>`;
+      else if (items) body = `<span class="cs-items">${(items as string[]).map((x, n) => `<span class="cs-item"><i>${n}</i>${esc(x)}</span>`).join('') || '<span class="cs-item">empty</span>'}</span>`;
+      else body = `<span class="cs-val">${esc(val)}</span>`;
+      const changed = prev !== undefined && prev !== val;
+      const fresh = prev === undefined;
+      return `<div class="cs-jar t-${t}${changed ? ' is-changed' : ''}${fresh ? ' is-new' : ''}" data-name="${esc(name)}">
+        <span class="cs-tape">${esc(name)}</span>${body}<span class="cs-type">${esc(type)}</span>
+        ${changed && !items ? `<span class="cs-ghost">${esc(prev!)}</span>` : ''}</div>`;
+    }
+
+    function describe(k: number) {
+      const s = steps[k], p = steps[k - 1];
+      if (s.ret !== undefined) return `↩️ ${s.scope} hands back <b>${esc(s.ret)}</b>`;
+      if (p && s.scope !== 'global' && p.scope !== s.scope) return `⚙️ Python jumps into <b>${esc(s.scope)}</b> with ${s.vars.map(([n, , v]) => `${esc(n)} = ${esc(v)}`).join(', ') || 'no inputs'}`;
+      let q = k - 1;
+      while (q >= 0 && steps[q].scope !== s.scope) q--;
+      const before = new Map((q >= 0 ? steps[q].vars : []).map(([n, , v]) => [n, v]));
+      const notes = s.vars.filter(([n, , v]) => before.get(n) !== v).map(([n, , v]) => (before.has(n) ? `✨ <b>${esc(n)}</b> is now ${esc(v)}` : `📦 new jar <b>${esc(n)}</b> = ${esc(v)}`));
+      if (p && s.out !== p.out) notes.push('🖥️ printed to the screen');
+      if (ends[k]) notes.unshift('🏁 the loop checks once more, finds nothing left, and ends');
+      if (spins[k]) notes.unshift(`⟳ back to the top of the loop: round ${rounds[k]}`);
+      const next = s.line ? `Next: line ${s.line} <code>${esc(code.split('\n')[s.line - 1]?.trim() ?? '')}</code>` : '✅ <b>Program finished.</b>';
+      return [...notes.slice(0, 3), next].join(' · ');
+    }
+
+    /** One sound per forward step: the most important thing that just happened. */
+    function soundFor(k: number) {
+      const s = steps[k], p = steps[k - 1];
+      if (!p) return;
+      if (s.line === 0) return sfx.done();
+      if (s.ret !== undefined) return sfx.ret();
+      if (s.scope !== 'global' && p.scope !== s.scope) return sfx.gear();
+      if (spins[k]) return sfx.loop();
+      if (s.out !== p.out) return sfx.print();
+      let q = k - 1;
+      while (q >= 0 && steps[q].scope !== s.scope) q--;
+      const before = new Map((q >= 0 ? steps[q].vars : []).map(([n, , v]) => [n, v]));
+      if (s.vars.some(([n]) => !before.has(n))) return sfx.drop();
+      if (s.vars.some(([n, , v]) => before.get(n) !== v)) return sfx.change();
+    }
+
+    function show(k: number, withSound = false) {
+      if (!steps.length) return;
+      const from = i;
+      i = Math.max(0, Math.min(k, steps.length - 1));
+      if (withSound && i === from + 1) soundFor(i);
+      const s = steps[i];
+      el.querySelectorAll<HTMLElement>('.cs-code li').forEach((li) => li.toggleAttribute('data-now', Number(li.dataset.line) === s.line));
+      // Global jars: from the latest global step at or before this one.
+      let g = i;
+      while (g > 0 && steps[g].scope !== 'global') g--;
+      const globals = steps[g].scope === 'global' ? steps[g].vars : [];
+      const prevG = new Map<string, string>(shown);
+      $('jars').innerHTML = globals.length ? globals.map((v) => jar(v, prevG.has(v[0]) ? prevG.get(v[0]) : (i === 0 ? v[2] : undefined))).join('') : '<p class="cs-empty">No variables yet.</p>';
+      shown = new Map(globals.map((v) => [v[0], v[2]]));
+      // Function machine.
+      const inFn = s.scope !== 'global';
+      $('machine').hidden = !inFn;
+      el.classList.toggle('cs-infn', inFn);
+      if (inFn) {
+        $('fn').textContent = s.scope;
+        const pl = steps[i - 1]?.scope === s.scope ? new Map(steps[i - 1].vars.map((v) => [v[0], v[2]])) : new Map<string, string>();
+        $('locals').innerHTML = s.vars.map((v) => jar(v, pl.get(v[0]))).join('') || '<p class="cs-empty">no inputs</p>';
+        const ret = $('ret');
+        ret.hidden = s.ret === undefined;
+        if (s.ret !== undefined) ret.innerHTML = `result → <b>${esc(s.ret)}</b>`;
+      }
+      // Loop badge.
+      const loopEl = $('loop');
+      loopEl.hidden = !rounds[i];
+      if (rounds[i]) { $('round').textContent = String(rounds[i]); if (spins[i]) { loopEl.classList.remove('spin'); void loopEl.offsetWidth; loopEl.classList.add('spin'); } }
+      // Monitor: old text plus the new part, which types in.
+      const prevOut = steps[i - 1]?.out ?? '';
+      const out = $('out');
+      out.innerHTML = s.out.startsWith(prevOut) && s.out !== prevOut ? `${esc(prevOut)}<span class="cs-new">${esc(s.out.slice(prevOut.length))}</span>` : esc(s.out) || '<span class="cs-cursor">▌</span>';
+      $('say').innerHTML = describe(i);
+      $('pos').textContent = `${i + 1} / ${steps.length}`;
+    }
+
+    const playBtn = $('play');
+    const stop = () => { clearInterval(timer); timer = 0; playBtn.textContent = '▶'; playBtn.setAttribute('aria-label', 'Play'); };
+    function play() {
+      if (!steps.length) return;
+      if (i >= steps.length - 1) { shown = new Map(); show(0); }
+      playBtn.textContent = '⏸'; playBtn.setAttribute('aria-label', 'Pause');
+      timer = window.setInterval(() => {
+        if (i < steps.length - 1) return show(i + 1, true);
+        stop();
+        if (el.dataset.loop && !reduce) setTimeout(() => { if (!timer && inView) { shown = new Map(); show(0); play(); } }, 2600);
+      }, compactSpeed());
+    }
+    const compactSpeed = () => (el.classList.contains('cs-compact') ? 1000 : 1150);
+    playBtn.addEventListener('click', () => (timer ? stop() : play()));
+    $('next').addEventListener('click', () => { stop(); show(i + 1, true); });
+    $('prev').addEventListener('click', () => { stop(); shown = new Map(); show(Math.max(0, i - 1)); });
+    $('first').addEventListener('click', () => { stop(); shown = new Map(); show(0); });
+
+    async function retrace(newCode: string, stdin: string) {
+      stop();
+      $('say').textContent = 'Running your code in real Python… (the first run loads Python)';
+      const r = await run({ code: newCode, stdin, trace: true, timeoutMs: 8000 });
+      if (!r.trace) { $('say').textContent = r.error ?? 'Could not run this code.'; return; }
+      code = newCode; steps = r.trace.steps; computeRounds(); renderCode(); shown = new Map();
+      show(0); play();
+      if (r.trace.error) $('say').innerHTML += ` · ⚠️ ends with an error: ${esc(r.trace.error.split('\n').pop()!)}`;
+    }
+    el.querySelector('[data-cs-edit]')?.addEventListener('click', () => {
+      const ed = $('editor'); ed.hidden = !ed.hidden; warm();
+      if (!ed.hidden) { $<HTMLTextAreaElement>('src').value = code; $('src').focus(); }
+    });
+    el.querySelector('[data-cs-run]')?.addEventListener('click', () => retrace($<HTMLTextAreaElement>('src').value, el.dataset.stdin ?? ''));
+    el.querySelector('[data-cs-pull]')?.addEventListener('click', () => {
+      const src = document.querySelector<HTMLTextAreaElement>(`#${el.dataset.from} [data-src]`);
+      const stdin = document.querySelector<HTMLTextAreaElement>(`#${el.dataset.from} [data-stdin]`)?.value ?? el.dataset.stdin ?? '';
+      if (src) retrace(src.value, stdin);
+    });
+
+    // Sound switch, shared by every scene on every page.
+    const snd = $('sound');
+    const paintSound = (on: boolean) => { snd.textContent = on ? '🔊' : '🔇'; snd.setAttribute('aria-pressed', String(on)); snd.setAttribute('aria-label', on ? 'Sound on' : 'Sound off'); };
+    paintSound(soundOn());
+    snd.addEventListener('click', () => setSound(!soundOn()));
+    window.addEventListener('msdb-sound', ((e: CustomEvent<boolean>) => paintSound(e.detail)) as EventListener);
+
+    // Autoplay when it scrolls into view; pause when it leaves. Reduced motion: show the end state.
+    let inView = false;
+    if (!steps.length) $('say').textContent = 'Press ▶ to run this in real Python.';
+    if (reduce) show(steps.length - 1);
+    else show(0);
+    new IntersectionObserver(([e]) => {
+      inView = e.isIntersecting;
+      if (!inView) return stop();
+      if (!steps.length && el.dataset.autoplay) { retrace(code, el.dataset.stdin ?? ''); return; }
+      if (el.dataset.autoplay && !reduce && !timer && i < steps.length - 1) play();
+    }, { threshold: 0.45 }).observe(el);
+    playBtn.addEventListener('click', () => { if (!steps.length) retrace(code, el.dataset.stdin ?? ''); });
+  }
+</script>
+
+<style is:global>
+  .cs { --cs-ink: #e8f1ff; margin: 0; overflow: hidden; border-radius: 22px; border: 1px solid #1f3354; background: radial-gradient(40rem 20rem at 100% 0%, rgb(0 183 195 / .18), transparent 60%), radial-gradient(30rem 18rem at 0% 100%, rgb(255 215 94 / .12), transparent 60%), #0a1526; color: var(--cs-ink); box-shadow: 0 30px 60px -30px rgb(0 20 60 / .7); }
+  .cs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .65rem .9rem; border-bottom: 1px solid #1f3354; }
+  .cs-title { font-weight: 800; letter-spacing: .01em; }
+  .cs-ctl { display: flex; align-items: center; gap: .3rem; }
+  .cs-ctl button { min-width: 2.2rem; height: 2.2rem; border-radius: 10px; border: 1px solid #2b4570; background: #10213d; color: #cfe3ff; font-size: .85rem; font-weight: 800; }
+  .cs-ctl button:hover { border-color: #5fd4e6; }
+  .cs-ctl .cs-play { min-width: 2.8rem; background: linear-gradient(135deg, #ffd75e, #ffb020); border-color: transparent; color: #1b1300; }
+  .cs-ctl .cs-snd { margin-left: .2rem; background: transparent; }
+  .cs-pos { min-width: 3.4rem; text-align: right; font-size: .78rem; color: #8ea2bd; font-variant-numeric: tabular-nums; }
+  .cs-grid { display: grid; gap: 0; }
+  @media (min-width: 820px) { .cs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } .cs-compact .cs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .cs-codewrap { padding: .8rem 0; border-right: 1px solid #1f3354; min-width: 0; }
+  .cs-code { margin: 0; padding: 0; list-style: none; font: .92rem/1.75 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); overflow-x: auto; }
+  .cs-code li { position: relative; display: flex; gap: .8rem; padding: 0 1rem; white-space: pre; transition: background .25s; }
+  .cs-code code { background: none; padding: 0; border: 0; color: inherit; font: inherit; }
+  .cs-code li[data-now] { background: linear-gradient(90deg, rgb(255 215 94 / .22), rgb(255 215 94 / .04)); box-shadow: inset 3px 0 0 #ffd75e; }
+  .cs-ln { flex: none; width: 1.4rem; text-align: right; color: #4f6585; user-select: none; }
+  .cs-code li[data-now] .cs-ln { color: #ffd75e; }
+  .cs-code .tk-k { color: #ff9f7a; } .cs-code .tk-b { color: #5fd4e6; } .cs-code .tk-s { color: #a8e6a3; } .cs-code .tk-n { color: #f5c96a; } .cs-code .tk-c { color: #7d8da1; font-style: italic; } .cs-code .tk-d { color: #d2a8ff; }
+  .cs-edit { display: flex; flex-wrap: wrap; gap: .4rem; padding: .8rem 1rem 0; }
+  .cs-btn { padding: .45rem .8rem; border-radius: 10px; border: 1px solid #2b4570; background: #10213d; color: #cfe3ff; font-weight: 700; font-size: .85rem; }
+  .cs-btn:hover { border-color: #5fd4e6; }
+  .cs-editor { flex-basis: 100%; display: grid; gap: .4rem; }
+  .cs-editor[hidden] { display: none; }
+  .cs-editor textarea { min-height: 9rem; padding: .7rem; border-radius: 10px; border: 1px solid #2b4570; background: #07101e; color: #e6edf3; font: .88rem/1.6 var(--font-mono, ui-monospace, monospace); }
+  .cs-go { justify-self: start; background: linear-gradient(135deg, #0078d4, #00b7c3); border-color: transparent; color: #fff; }
+
+  .cs-stage { position: relative; display: flex; flex-direction: column; gap: .6rem; min-height: 19rem; padding: 1rem; background-image: linear-gradient(rgb(95 212 230 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(95 212 230 / .05) 1px, transparent 1px); background-size: 22px 22px; }
+  .cs-compact .cs-stage { min-height: 15rem; }
+  .cs-label { font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #6f8bb0; }
+  .cs-jars { display: flex; flex-wrap: wrap; gap: .7rem; align-items: flex-end; min-height: 4.6rem; }
+  .cs-empty { color: #5d7396; font-size: .85rem; font-style: italic; }
+  .cs-jar { --c: #64748b; position: relative; display: flex; flex-direction: column; align-items: center; min-width: 4.8rem; max-width: 100%; padding: 1.25rem .65rem .45rem; border-radius: 10px 10px 18px 18px; border: 2px solid color-mix(in srgb, var(--c) 70%, white 10%); background: linear-gradient(180deg, rgb(255 255 255 / .07), color-mix(in srgb, var(--c) 35%, transparent)); box-shadow: inset 0 -10px 18px -10px color-mix(in srgb, var(--c) 80%, transparent), 0 6px 16px -8px color-mix(in srgb, var(--c) 60%, transparent); }
+  .cs-jar::before { content: ''; position: absolute; top: -7px; left: 14%; right: 14%; height: 9px; border-radius: 4px; background: color-mix(in srgb, var(--c) 60%, #0a1526); border: 1.5px solid color-mix(in srgb, var(--c) 70%, white 10%); }
+  .cs-tape { position: absolute; top: 4px; left: 50%; transform: translateX(-50%) rotate(-2deg); padding: 0 .45rem; border-radius: 3px; background: #fff7d6; color: #3a2a00; font: 800 .72rem/1.35 var(--font-mono, ui-monospace, monospace); white-space: nowrap; box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+  .cs-val { margin-top: .3rem; font: 800 1.15rem var(--font-mono, ui-monospace, monospace); color: #fff; overflow-wrap: anywhere; text-align: center; }
+  .cs-type { margin-top: .1rem; font-size: .62rem; font-weight: 700; letter-spacing: .05em; color: color-mix(in srgb, var(--c) 60%, white); }
+  .t-int { --c: #3b82f6; } .t-float { --c: #8b5cf6; } .t-str { --c: #10b981; } .t-bool { --c: #f59e0b; } .t-NoneType { --c: #64748b; }
+  .t-list { --c: #ec4899; } .t-tuple { --c: #06b6d4; } .t-set { --c: #14b8a6; } .t-dict { --c: #f97316; } .t-obj { --c: #94a3b8; }
+  .cs-items { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; justify-content: center; }
+  .cs-item { position: relative; padding: .15rem .45rem .15rem .9rem; border-radius: 6px; background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .2); font: 700 .8rem var(--font-mono, ui-monospace, monospace); }
+  .cs-item i { position: absolute; left: .2rem; top: .05rem; font-size: .55rem; font-style: normal; opacity: .65; }
+  .cs-kv { padding-left: .45rem; } .cs-kv i { position: static; margin-right: .3rem; font-size: .72rem; opacity: .8; }
+  .cs-kv i::after { content: ':'; }
+  .cs-jar.is-new { animation: cs-drop .55s cubic-bezier(.3, 1.5, .5, 1); }
+  .cs-jar.is-changed { animation: cs-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+  .cs-jar.is-changed .cs-val { animation: cs-glow 1s ease; }
+  .cs-ghost { position: absolute; top: 1.4rem; font: 800 1rem var(--font-mono, ui-monospace, monospace); color: #ffd75e; pointer-events: none; animation: cs-float 1s ease forwards; }
+  @keyframes cs-drop { from { transform: translateY(-40px) scale(.6); opacity: 0; } }
+  @keyframes cs-pop { 40% { transform: scale(1.12); } }
+  @keyframes cs-glow { from { color: #ffd75e; text-shadow: 0 0 14px #ffd75e; } }
+  @keyframes cs-float { to { transform: translateY(-34px); opacity: 0; } }
+  .cs-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.9rem; }
+  .cs-loop[hidden] { display: none; }
+  .cs-loop { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border-radius: 999px; background: #ffd75e; color: #2a1c00; font-weight: 800; font-size: .82rem; box-shadow: 0 6px 18px -6px #ffd75e; }
+  .cs-loop-ic { display: inline-block; font-size: 1rem; }
+  .cs-loop.spin .cs-loop-ic { animation: cs-spin .6s ease; }
+  @keyframes cs-spin { to { transform: rotate(360deg); } }
+  .cs-machine { padding: .7rem; border-radius: 16px; border: 2px dashed #5fd4e6; background: rgb(95 212 230 / .08); animation: cs-drop .4s ease; }
+  .cs-mtitle { display: flex; align-items: center; gap: .4rem; margin-bottom: .5rem; font-weight: 800; color: #5fd4e6; }
+  .cs-gear { display: inline-block; animation: cs-spin 1.6s linear infinite; }
+  .cs-gear2 { animation-direction: reverse; }
+  .cs-ret { margin-top: .5rem; display: inline-block; padding: .3rem .8rem; border-radius: 999px; background: linear-gradient(135deg, #10b981, #5fd4e6); color: #022; font-weight: 700; animation: cs-out .6s cubic-bezier(.3, 1.5, .5, 1); }
+  .cs-ret[hidden] { display: none; }
+  @keyframes cs-out { from { transform: translateX(-30px); opacity: 0; } }
+  .cs-infn .cs-jars:not(.cs-locals) { opacity: .45; }
+  .cs-monitor { position: relative; margin-top: auto; padding: 1.2rem .8rem .7rem; border-radius: 12px; border: 3px solid #2b4570; background: #020b14; box-shadow: inset 0 0 22px rgb(95 212 230 / .12); }
+  .cs-mon-label { position: absolute; top: .25rem; left: .7rem; font-size: .6rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #4f6585; }
+  .cs-monitor pre { min-height: 2.6rem; max-height: 8rem; margin: 0; overflow: auto; font: .88rem/1.5 var(--font-mono, ui-monospace, monospace); color: #7dffb0; text-shadow: 0 0 6px rgb(125 255 176 / .45); white-space: pre-wrap; }
+  .cs-new { animation: cs-type .7s steps(18, end); display: inline-block; overflow: hidden; vertical-align: bottom; background: rgb(125 255 176 / .12); }
+  @keyframes cs-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .cs-cursor { animation: cs-blink 1s steps(2) infinite; }
+  @keyframes cs-blink { 50% { opacity: 0; } }
+  .cs-say { min-height: 3rem; padding: .7rem 1rem; border-top: 1px solid #1f3354; background: #0c1b31; font-size: .95rem; line-height: 1.5; }
+  .cs-say code { padding: .05rem .35rem; border-radius: 5px; background: #1a2d4f; color: #ffd75e; font-size: .85em; }
+  .cs-say b { color: #ffd75e; }
+  @media (prefers-reduced-motion: reduce) { .cs *, .cs *::before { animation: none !important; transition: none !important; } }
+  @media (max-width: 819.98px) { .cs-codewrap { border-right: 0; border-bottom: 1px solid #1f3354; } }
+</style>
