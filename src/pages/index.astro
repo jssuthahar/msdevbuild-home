@@ -16,7 +16,7 @@ import AdSlot from '../components/AdSlot.astro';
 import SupportCoffee from '@msdevbuild/config/components/SupportCoffee.astro';
 
 const [posts, articles, members, catalog] = await Promise.all([latestPosts(6), articleCount(), listPublicProfiles(), loadCatalog()]);
-const { items, totals, azure } = catalog;
+const { items, totals } = catalog;
 const byKind = (k: string) => items.filter((i) => i.kind === k);
 const liveCourses = byKind('course').filter((i) => i.live);
 const soonCourses = byKind('course').filter((i) => !i.live);

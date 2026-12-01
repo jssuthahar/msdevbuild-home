@@ -61,7 +61,7 @@ const schema = [
                 <path d={`M ${X0 + 110} ${y} H ${end}`} class="rm-track" />
                 <path d={`M ${X0 + 110} ${y} H ${end}`} class="rm-flow" />
                 <text x={end + 18} y={y + 5} class="rm-line-name">{r.icon} {r.name}</text>
-                {r.before?.map((code, k) => {
+                {r.before?.map((code) => {
                   const bx = 70, by = y;
                   const cc = course(code);
                   return (
