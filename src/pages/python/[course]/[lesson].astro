@@ -20,6 +20,7 @@ import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
 import LessonTools from '@msdevbuild/config/components/learn/LessonTools.astro';
 import PyQuest from '../../../components/python/PyQuest.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
+import AdSlot from '../../../components/AdSlot.astro';
 import { allLessonRefs, courseLessons, rich, plain, lessonMinutes, PY_UPDATED, type LessonRef } from '../../../data/python';
 import { highlight } from '../../../lib/python/highlight';
 import { pyLearnCourse, pyLearnChrome } from '../../../lib/python/learn-course';
@@ -178,6 +179,8 @@ const tabs = [
         </div>
       </div>
 
+      <div data-slide-skip><AdSlot unit="display" /></div>
+
       <aside id="pro-tip" class="pyl-tip scroll-mt-28" aria-label="Pro tip"><span aria-hidden="true">💡</span><p><b>Pro tip.</b> <span set:html={rich(l.tip)} /></p></aside>
 
       <h2 id="knowledge-check" data-slide-group="quiz" data-slide-title="Test yourself">Test yourself</h2>
@@ -213,6 +216,8 @@ const tabs = [
 
       <h2 id="official-documentation" data-slide-group="docs" data-slide-title="Official documentation">Official documentation</h2>
       <ul class="pyl-list" data-slide-group="docs">{l.docs.map((d) => <li><a href={d.href} rel="noopener" target="_blank">{d.label}</a> <span class="text-muted">(docs.python.org)</span></li>)}</ul>
+
+      <div data-slide-skip><AdSlot unit="multiplex" /></div>
     </article>
 
     <nav slot="aside" aria-label="On this page" class="pyl-toc">
