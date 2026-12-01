@@ -47,6 +47,8 @@ for (const ref of data.allLessonRefs()) {
       for (const a of st.answer) { const k = pool.indexOf(a); if (k < 0) problems.push(`${at}: answer "${a}" is not among the tokens`); else pool.splice(k, 1); }
       jobs.push({ where: at, kind: 'runs', code: parts.map((p, k) => p + (st.answer[k] ?? '')).join(''), stdin: '', test: '' });
     }
+    if (st.kind === 'trace') jobs.push({ where: at, kind: 'runs', code: st.code, stdin: '', test: '' });
+    if (st.kind === 'sort') for (const it of st.items) if (!(it.b >= 0 && it.b < st.buckets.length)) problems.push(`${at}: "${it.t}" points at bucket ${it.b}`);
     if (st.kind === 'order') jobs.push({ where: at, kind: 'runs', code: st.lines.join('\n'), stdin: '', test: '' });
     if (st.kind === 'code') {
       jobs.push({ where: at, kind: 'solution', code: st.solution, stdin: '', test: st.test });

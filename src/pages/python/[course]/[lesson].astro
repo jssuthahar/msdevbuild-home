@@ -18,7 +18,7 @@ import CodeBlock from '../../../components/python/CodeBlock.astro';
 import LessonQuiz from '../../../components/python/LessonQuiz.astro';
 import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
 import LessonTools from '@msdevbuild/config/components/learn/LessonTools.astro';
-import PyLearnSteps from '../../../components/python/PyLearnSteps.astro';
+import PyQuest from '../../../components/python/PyQuest.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import { allLessonRefs, courseLessons, rich, plain, lessonMinutes, PY_UPDATED, type LessonRef } from '../../../data/python';
 import { highlight } from '../../../lib/python/highlight';
@@ -101,13 +101,13 @@ const tabs = [
         </div>
       </header>
       <div class="lh-tools" data-slide-skip><LessonTools lessonKey={key} /></div>
+      {l.steps && <PyQuest steps={l.steps} quest={l.quest} lessonKey={key} title={l.title} nextHref={next?.href} />}
 
       <div class="answer-box" data-speakable data-slide-group="intro">
         <p class="answer-label">⚡ The 30-second answer</p>
         <p class="answer-text">{l.answer}</p>
         <ul class="pyl-learn">{l.learn.map((x) => <li set:html={rich(x)} />)}</ul>
       </div>
-      {l.steps && <PyLearnSteps steps={l.steps} lessonKey={key} title={l.title} nextHref={next?.href} />}
 
       <SimTabs tabs={tabs} title="Try it" intro="Watch it come alive, run it yourself, then prove it. Real Python, right on this page.">
         <Fragment slot="tab-watch">

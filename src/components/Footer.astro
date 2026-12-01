@@ -1,4 +1,5 @@
 ---
+import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
 import BrandLine from '@msdevbuild/config/components/BrandLine.astro';
 import SocialLinks from '@msdevbuild/config/components/SocialLinks.astro';
 import { BRAND } from '@msdevbuild/config';
@@ -7,6 +8,7 @@ const { compact = false } = Astro.props as { compact?: boolean };
 ---
 {compact ? (
   <footer class="mt-12 border-t border-default">
+  <ProfilePromo variant="strip" href="/profile/" />
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6">
       <span>© {year} MSDEVBUILD · Python Academy</span>
       <span class="flex gap-4"><a class="hover:underline" href="/python/">Python home</a><a class="hover:underline" href="/privacy/">Privacy</a></span>
@@ -14,6 +16,7 @@ const { compact = false } = Astro.props as { compact?: boolean };
   </footer>
 ) : (
 <footer class="mt-20 border-t border-default">
+  <ProfilePromo variant="strip" href="/profile/" />
   <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
     <div class="space-y-3">
       <BrandLine />

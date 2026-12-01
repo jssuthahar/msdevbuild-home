@@ -40,6 +40,7 @@ const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro
 <script>
   import { update, XP } from '../../lib/python/progress';
   import { sfx } from '../../lib/python/sfx';
+  import { pushToPublicProfile } from '../../lib/python/achievements';
   for (const form of document.querySelectorAll<HTMLFormElement>('[data-pyq]')) {
     const sets = [...form.querySelectorAll<HTMLFieldSetElement>('fieldset')];
     const score = form.querySelector<HTMLElement>('[data-score]')!;
@@ -103,14 +104,17 @@ const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro
       score.textContent = `${right} of ${sets.length} correct. ${passed ? 'Lesson complete!' : `You need ${pass} to complete the lesson.`}`;
       score.dataset.passed = String(passed);
       retry.hidden = false;
+      let firstPass = false;
       update((p) => {
         const l = (p.lessons[form.dataset.key!] ??= {});
-        const firstPass = passed && !l.done;
+        firstPass = passed && !l.done;
         l.quiz = Math.max(l.quiz ?? 0, right);
         if (passed) l.done = true;
         l.at = new Date().toISOString();
         if (firstPass) p.xp += XP.lesson;
       });
+      // Course progress on the learner's public profile, if they have one.
+      if (firstPass) void pushToPublicProfile();
     });
     form.addEventListener('reset', () => {
       for (const f of sets) {

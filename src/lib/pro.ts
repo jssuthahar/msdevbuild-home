@@ -7,7 +7,7 @@
  *   It returns a string with every value escaped, and only https links.
  * - SEO/AEO: summarySentence() and personSchema().
  * - Achievements imported from the owner's Azure Academy data (users/{uid},
- *   owner-only). Practice results only, always labelled as such: MSDEVBUILD
+ *   owner-only) and from Python Academy in this browser (src/lib/python/achievements.ts). Practice results only, always labelled as such: MSDEVBUILD
  *   practice certificates are self-assessed and are not Microsoft certifications.
  * - Profile strength and LinkedIn links.
  */
@@ -21,7 +21,11 @@ export const SITE_URL = 'https://www.msdevbuild.com';
 
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const httpsOnly = (u: unknown) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
-const azureOnly = (u: unknown) => (typeof u === 'string' && u.startsWith(`${AZURE}/`) && /^[^\s"'<>]+$/.test(u) ? u : '');
+/** Achievement links may only point at an MSDEVBUILD academy. */
+const academyOnly = (u: unknown) => (typeof u === 'string' && (u.startsWith(`${AZURE}/`) || u.startsWith(`${SITE_URL}/python/`)) && /^[^\s"'<>]+$/.test(u) ? u : '');
+/** Which academy an achievement comes from: Python Academy course slugs start with "py-". */
+export const isPython = (a: { exam: string }) => a.exam.startsWith('py-');
+export const academyName = (a: { exam: string }) => (isPython(a) ? 'Python Academy' : 'Azure Academy');
 
 /* ------------------------------------------------------------ covers */
 
@@ -70,10 +74,10 @@ export function parseSchools(s = ''): School[] {
   })).filter((e) => e.school);
 }
 export function parseAchievements(s = ''): Achievement[] {
-  return jsonList(s).slice(0, 8).map((a) => ({
+  return jsonList(s).slice(0, 12).map((a) => ({
     kind: (['cert', 'mock', 'learning'].includes(a?.kind) ? a.kind : 'learning') as AchievementKind,
     exam: str(a?.exam, 12), code: str(a?.code, 12), title: str(a?.title, 90), detail: str(a?.detail, 90),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(a?.date) ? a.date : '', url: azureOnly(a?.url), id: a?.id ? str(a.id, 40) : undefined,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(a?.date) ? a.date : '', url: academyOnly(a?.url), id: a?.id ? str(a.id, 40) : undefined,
   })).filter((a) => a.title);
 }
 
@@ -153,7 +157,7 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
       ...(schools.length && { alumniOf: schools.map((s) => ({ '@type': 'EducationalOrganization', name: s.school })) }),
       ...(ach.some((a) => a.kind === 'cert') && {
         hasCredential: ach.filter((a) => a.kind === 'cert').map((a) => ({
-          '@type': 'EducationalOccupationalCredential', name: a.title, credentialCategory: 'Practice certificate',
+          '@type': 'EducationalOccupationalCredential', name: a.title, credentialCategory: isPython(a) ? 'Course completion certificate' : 'Practice certificate',
           recognizedBy: { '@id': `${SITE_URL}/#organization` }, url: a.url, ...(a.date && { dateCreated: a.date }),
         })),
       }),
@@ -235,11 +239,11 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
     ? card('certifications', 'Licenses & certifications', `<ol class="pp-list">${ach.map((a) => `
 <li class="pp-item"><span class="pp-logo pp-logo-ms" aria-hidden="true">${ICON[a.kind]}</span><div>
   <h3>${esc(a.title)}</h3>
-  <p>MSDEVBUILD Azure Academy</p>
+  <p>MSDEVBUILD ${academyName(a)}</p>
   <p class="pp-sub">${esc([a.date && `${a.kind === 'learning' ? 'Last studied' : a.kind === 'mock' ? 'Passed' : 'Issued'} ${fmtMonth(a.date.slice(0, 7))}`, a.detail].filter(Boolean).join(' · '))}</p>
-  ${a.url ? `<a class="pp-btn" href="${esc(a.url)}" target="_blank" rel="noopener">${a.kind === 'cert' ? 'Show credential' : 'View on Azure Academy'} ↗</a>` : ''}
-</div></li>`).join('')}</ol><p class="pp-note">Practice results from MSDEVBUILD Azure Academy. Not Microsoft certifications.</p>`)
-    : o.owner ? card('certifications', 'Licenses & certifications', '<p class="pp-empty">Import your practice certificates and course progress from Azure Academy.</p>') : '';
+  ${a.url ? `<a class="pp-btn" href="${esc(a.url)}" target="_blank" rel="noopener">${a.kind === 'cert' ? 'Show credential' : `View on ${academyName(a)}`} ↗</a>` : ''}
+</div></li>`).join('')}</ol><p class="pp-note">Results from MSDEVBUILD ${[...new Set(ach.map(academyName))].join(' and ')}. Not Microsoft, Python Software Foundation or other vendor certifications.</p>`)
+    : o.owner ? card('certifications', 'Licenses & certifications', '<p class="pp-empty">Finish a lesson, pass an exam or earn a certificate on Azure Academy or Python Academy and it shows here.</p>') : '';
 
   const sk = skills.length
     ? card('skills', 'Skills', `<ul class="pp-skills">${skills.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`)
@@ -254,7 +258,7 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
       ${cur ? `<div><dt>Current role</dt><dd>${esc(cur.role)}${cur.org ? ` · ${esc(cur.org)}` : ''}</dd></div>` : ''}
       ${where ? `<div><dt>Location</dt><dd>${esc(where)}</dd></div>` : ''}
       ${skills.length ? `<div><dt>Top skills</dt><dd>${esc(skills.slice(0, 5).join(' · '))}</dd></div>` : ''}
-      ${ach.length ? `<div><dt>Achievements</dt><dd>${ach.length} on Azure Academy</dd></div>` : ''}
+      ${ach.length ? `<div><dt>Achievements</dt><dd>${ach.length} on MSDEVBUILD academies</dd></div>` : ''}
       ${p.updatedAt ? `<div><dt>Updated</dt><dd><time datetime="${esc(p.updatedAt)}">${esc(new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</time></dd></div>` : ''}
     </dl>
   </section>
@@ -343,7 +347,7 @@ export function strength(p: PublicProfile) {
     { id: 'experience', label: 'Add a role', done: parseRoles(p.experience).length >= 1, section: 'experience' },
     { id: 'education', label: 'Add education', done: parseSchools(p.education).length >= 1, section: 'education' },
     { id: 'skills', label: 'Add 5+ skills', done: parseSkills(p.skills).length >= 5, section: 'skills' },
-    { id: 'certs', label: 'Import an Azure Academy achievement', done: parseAchievements(p.achievements).length >= 1, section: 'certifications' },
+    { id: 'certs', label: 'Earn an academy achievement', done: parseAchievements(p.achievements).length >= 1, section: 'certifications' },
     { id: 'links', label: 'Link LinkedIn or GitHub', done: !!(p.linkedin || p.github), section: 'links' },
   ];
   const score = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);
@@ -359,7 +363,7 @@ export const linkedInShareUrl = (url: string) => `https://www.linkedin.com/shari
 export function linkedInAddCertUrl(a: Achievement, courseName: string) {
   const [y, m] = a.date.split('-');
   const q = new URLSearchParams({
-    startTask: 'CERTIFICATION_NAME', name: `${a.code} Ready (${courseName.replace(/^Microsoft /, '')} practice)`, organizationName: 'MSDEVBUILD',
+    startTask: 'CERTIFICATION_NAME', name: isPython(a) ? `${a.code} ${courseName} (Python Academy)` : `${a.code} Ready (${courseName.replace(/^Microsoft /, '')} practice)`, organizationName: 'MSDEVBUILD',
     ...(y ? { issueYear: y } : {}), ...(m ? { issueMonth: String(Number(m)) } : {}), certUrl: a.url, ...(a.id ? { certId: a.id } : {}),
   });
   return `https://www.linkedin.com/profile/add?${q}`;
@@ -374,6 +378,6 @@ export function linkedInPost(p: PublicProfile, url: string) {
     ach.length ? `\nHighlights: ${ach.slice(0, 3).map((a) => a.title).join('; ')}.` : '',
     skills.length ? `\nSkills: ${skills.join(', ')}.` : '',
     `\n${url}`,
-    `\n#MSDEVBUILD #Azure #LearningInPublic`,
+    `\n#MSDEVBUILD ${ach.some(isPython) ? '#Python ' : ''}#Azure #LearningInPublic`,
   ].filter(Boolean).join('\n').trim();
 }

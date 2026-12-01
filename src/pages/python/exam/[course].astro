@@ -50,6 +50,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
   import { mountExam } from '@msdevbuild/config/exam';
   import { highlight } from '../../../lib/python/highlight';
   import { update, XP } from '../../../lib/python/progress';
+  import { pushToPublicProfile } from '../../../lib/python/achievements';
 
   mountExam({
     highlight,
@@ -61,6 +62,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
         (p.exams[course] ??= []).push({ score: result.score, total: result.max, pct: result.pct, passed: result.passed, secs: result.secs, at: result.at });
         if (firstPass) p.xp += XP.examPass;
       });
+      if (result.passed) void pushToPublicProfile();
     },
   });
 </script>

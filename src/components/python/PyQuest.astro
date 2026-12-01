@@ -1,0 +1,791 @@
+---
+/**
+ * Lesson quest: the hands-on heart of a lesson, played inline at the top of the page.
+ *   Intro   mission + a path of screens + the badge you can earn
+ *   Play    one idea per screen: watch code run line by line (trace), drag into bins (sort),
+ *           predict output (choice), fill gaps, build a program (order), write code (code)
+ *           HUD: progress, 3 hearts, combo flame, XP. Instant feedback with sound, confetti, shake.
+ *   End     badge, 1–3 stars (hearts left), XP, accuracy, best combo; saved to progress.
+ * Steps come from src/data/python/steps/. Trace screens are traced at build time (no Pyodide);
+ * code screens run real Python through runner.ts.
+ */
+import type { Quest, Step } from '../../data/python';
+import { highlight } from '../../lib/python/highlight';
+import { buildTrace } from '../../lib/python/trace-build';
+interface Props { steps: Step[]; quest?: Quest; lessonKey: string; title: string; nextHref?: string }
+const { steps, quest, lessonKey, title, nextHref } = Astro.props;
+const hl = (s: string) => highlight(s);
+const rt = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const lastCode = steps.map((s) => s.kind).lastIndexOf('code');
+const icon = (s: Step, i: number) =>
+  i === lastCode ? '👑' : ({ learn: '💡', choice: s.kind === 'choice' && s.predict ? '🔮' : '🤔', fill: '✍️', order: '🧩', code: '🐍', trace: '👀', sort: '🧲' } as const)[s.kind];
+const kindLabel = (s: Step, i: number) =>
+  i === lastCode ? 'Boss level' : ({ learn: 'Idea', choice: s.kind === 'choice' && s.predict ? 'Predict' : 'Pick one', fill: 'Fill the gaps', order: 'Build it', code: 'Code it', trace: 'Watch it run', sort: 'Drag and sort' } as const)[s.kind];
+const graded = steps.filter((s) => s.kind !== 'learn' && s.kind !== 'trace').length;
+const maxXp = graded * 10 + (steps.length - graded) * 5;
+const minutes = Math.max(2, Math.round(steps.length * 0.5));
+const badge = quest?.badge ?? { icon: '🏅', name: `${title} badge` };
+// Deterministic shuffle so the page is the same on every build.
+const mix = <T,>(a: T[]) => a.map((v, j) => ({ v, k: (j * 7 + 3) % a.length })).sort((x, y) => x.k - y.k).map((x) => x.v);
+---
+<section class="pq" data-pq data-slide-skip data-key={lessonKey} data-next={nextHref} aria-label={`${title}: lesson quest`}>
+  <!-- ============ Intro ============ -->
+  <div class="pq-intro" data-pq-intro>
+    <div class="pq-intro-top">
+      <span class="pq-mascot" aria-hidden="true">🐍</span>
+      <div class="min-w-0">
+        <p class="pq-eyebrow">Lesson quest · {minutes} min</p>
+        <h2 class="pq-mission">{quest?.mission ?? `Master ${title} by doing, not reading.`}</h2>
+      </div>
+    </div>
+    <ol class="pq-map" aria-label="Quest path">
+      {steps.map((s, i) => (
+        <li class="pq-node" data-node={i} style={`--d:${i * 60}ms`} data-boss={i === lastCode ? '' : undefined} title={kindLabel(s, i)}>
+          <span aria-hidden="true">{icon(s, i)}</span><span class="sr-only">{kindLabel(s, i)}</span>
+        </li>
+      ))}
+      <li class="pq-node pq-node-badge" style={`--d:${steps.length * 60}ms`} title={badge.name}><span aria-hidden="true">{badge.icon}</span><span class="sr-only">Badge: {badge.name}</span></li>
+    </ol>
+    <div class="pq-intro-foot">
+      <p class="pq-meta"><span>🎮 {steps.length} screens</span><span>⚡ up to {maxXp} XP</span><span>❤️ 3 hearts</span><span>{badge.icon} {badge.name}</span></p>
+      <p class="pq-best" data-pq-best hidden></p>
+      <button type="button" class="pq-btn pq-go" data-pq-start>Start quest</button>
+    </div>
+  </div>
+
+  <!-- ============ Play ============ -->
+  <div class="pq-play" data-pq-play hidden>
+    <div class="pq-hud">
+      <button type="button" class="pq-x" data-pq-exit aria-label="Leave the quest">✕</button>
+      <div class="pq-prog" role="progressbar" aria-label="Quest progress" aria-valuemin="0" aria-valuemax={steps.length} aria-valuenow="0"><span data-pq-fill></span></div>
+      <span class="pq-combo" data-pq-combo hidden aria-live="polite">🔥 <b>0</b></span>
+      <span class="pq-hearts" data-pq-hearts aria-label="3 hearts left"><i>❤️</i><i>❤️</i><i>❤️</i></span>
+      <span class="pq-xp" aria-live="polite"><span aria-hidden="true">⚡</span><b data-pq-xp>0</b></span>
+    </div>
+
+    <div class="pq-stage" data-pq-stage>
+      {steps.map((s, i) => (
+        <section class="pq-step" data-step={i} data-kind={s.kind} hidden
+          data-answer={s.kind === 'choice' ? String(s.answer) : s.kind === 'fill' ? JSON.stringify(s.answer) : s.kind === 'order' ? JSON.stringify(s.lines) : undefined}
+          data-why={'why' in s ? s.why : undefined}
+          data-test={s.kind === 'code' ? s.test : undefined}>
+          <p class="pq-kind"><span aria-hidden="true">{icon(s, i)}</span> {kindLabel(s, i)}</p>
+          <h3 class="pq-title" tabindex="-1">{s.title}</h3>
+          {'text' in s && s.text && <p class="pq-text" set:html={rt(s.text)} />}
+
+          {s.kind === 'trace' && (
+            <div class="pq-trace" data-trace-code={s.code}>
+              <script type="application/json" data-trace set:html={JSON.stringify(buildTrace(s.code)).replace(/</g, '\\u003c')} />
+              <ol class="pq-tcode" aria-label="Program">
+                {s.code.split('\n').map((l, j) => <li data-line={j + 1}><span class="pq-arrow" aria-hidden="true">▶</span><code set:html={hl(l) || ' '} /></li>)}
+              </ol>
+              <div class="pq-mem">
+                <p class="pq-lbl">🧠 Memory</p>
+                <div class="pq-jars" data-jars><p class="pq-empty">Empty. No boxes yet.</p></div>
+              </div>
+              <div class="pq-mon"><p class="pq-lbl">🖥️ Output</p><pre data-out></pre></div>
+              <p class="pq-say" data-say aria-live="polite">Press <b>Run line</b> to start.</p>
+              <button type="button" class="pq-btn pq-run" data-run>▶ Run line</button>
+            </div>
+          )}
+
+          {(s.kind === 'learn' || s.kind === 'choice') && s.code && <pre class="pq-code"><code set:html={hl(s.code)} /></pre>}
+
+          {s.kind === 'choice' && (
+            <div class="pq-opts" role="radiogroup" aria-label="Answers">
+              {s.options.map((o, j) => <button type="button" role="radio" aria-checked="false" class="pq-opt" data-opt={j}><kbd>{j + 1}</kbd><code>{o}</code></button>)}
+            </div>
+          )}
+
+          {s.kind === 'fill' && (
+            <>
+              <pre class="pq-code pq-fill">{s.template.split('___').map((part, j, arr) => (
+                <><span set:html={hl(part)} />{j < arr.length - 1 && <button type="button" class="pq-blank" data-blank={j} aria-label={`Gap ${j + 1}, empty`}>&nbsp;</button>}</>
+              ))}</pre>
+              <div class="pq-tray">{s.tokens.map((t, j) => <button type="button" class="pq-chip" data-tok={j}><code>{t}</code></button>)}</div>
+            </>
+          )}
+
+          {s.kind === 'order' && (
+            <>
+              <ol class="pq-built" data-built data-drop="built" aria-label="Your program"><li class="pq-ghostline" aria-hidden="true">Drag or tap lines here</li></ol>
+              <div class="pq-tray pq-lines" data-pool>
+                {mix(s.lines).map((l) => <button type="button" class="pq-chip" data-drag data-line={l}><code>{l}</code></button>)}
+              </div>
+            </>
+          )}
+
+          {s.kind === 'sort' && (
+            <>
+              <div class="pq-tray" data-pool>
+                {mix(s.items).map((it) => <button type="button" class="pq-chip" data-drag data-b={it.b} aria-pressed="false"><code>{it.t}</code></button>)}
+              </div>
+              <div class="pq-bins">
+                {s.buckets.map((b, j) => (
+                  <div class="pq-bin" data-drop="bin" data-bin={j} data-tone={j}>
+                    <button type="button" class="pq-bin-h" data-bin-put>{b}</button>
+                    <div class="pq-bin-items" data-bin-items></div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {s.kind === 'code' && (
+            <div class="pq-coder">
+              <textarea data-src spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your code" rows="5">{s.starter}</textarea>
+              <pre class="pq-out" data-cout aria-live="polite"></pre>
+              <details class="pq-hint"><summary>💡 Hint</summary><code>{s.hint}</code></details>
+            </div>
+          )}
+        </section>
+      ))}
+    </div>
+
+    <div class="pq-foot" data-pq-foot>
+      <div class="pq-fb" role="status" aria-live="polite">
+        <span class="pq-fb-ic" data-fb-ic aria-hidden="true"></span>
+        <span class="min-w-0"><b class="pq-fb-h" data-fb-h></b><span class="pq-fb-t" data-fb-t></span></span>
+      </div>
+      <button type="button" class="pq-btn pq-go" data-pq-go disabled>Check</button>
+    </div>
+  </div>
+
+  <!-- ============ End ============ -->
+  <div class="pq-end" data-pq-end hidden>
+    <div class="pq-medal" aria-hidden="true"><span>{badge.icon}</span></div>
+    <p class="pq-eyebrow">Badge unlocked</p>
+    <h2 class="pq-end-h">{badge.name}</h2>
+    <p class="pq-stars" data-pq-stars aria-label="Stars"><i>★</i><i>★</i><i>★</i></p>
+    <div class="pq-tiles">
+      <p><b data-end-xp>0</b><span>XP earned</span></p>
+      <p><b data-end-acc>100%</b><span>first try</span></p>
+      <p><b data-end-combo>0</b><span>best combo</span></p>
+    </div>
+    <div class="pq-end-btns">
+      <button type="button" class="pq-btn pq-soft" data-pq-again>↺ Play again</button>
+      <button type="button" class="pq-btn pq-soft" data-pq-quiz>Take the quiz</button>
+      {nextHref && <a href={nextHref} class="pq-btn pq-go">Next lesson →</a>}
+    </div>
+  </div>
+</section>
+
+<script>
+  import { load, update } from '../../lib/python/progress';
+  import { run, warm, type TraceResult } from '../../lib/python/runner';
+  import { sfx } from '../../lib/python/sfx';
+
+  const PRAISE = ['Nice!', 'Spot on!', 'You got it!', 'Brilliant!', 'Correct!'];
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function confetti(from: HTMLElement) {
+    if (reduce) return;
+    const r = from.getBoundingClientRect();
+    const layer = document.createElement('div');
+    layer.className = 'pq-confetti';
+    layer.style.left = `${r.left + r.width / 2}px`;
+    layer.style.top = `${r.top}px`;
+    const colors = ['#22c55e', '#0078d4', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4'];
+    for (let k = 0; k < 26; k++) {
+      const p = document.createElement('i');
+      const a = (Math.PI * (k / 25)) + Math.PI; // upward fan
+      const v = 90 + Math.random() * 140;
+      p.style.setProperty('--dx', `${Math.cos(a) * v}px`);
+      p.style.setProperty('--dy', `${Math.sin(a) * v - 40}px`);
+      p.style.setProperty('--rot', `${Math.random() * 720 - 360}deg`);
+      p.style.background = colors[k % colors.length];
+      layer.append(p);
+    }
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), 1100);
+  }
+
+  /** Pointer drag for [data-drag] chips onto [data-drop] zones. Taps fall through to click. */
+  function draggable(root: HTMLElement, onDrop: (chip: HTMLElement, zone: HTMLElement) => void) {
+    let chip: HTMLElement | null = null, ghost: HTMLElement | null = null, over: HTMLElement | null = null;
+    let sx = 0, sy = 0, moved = false;
+    root.addEventListener('pointerdown', (e) => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>('[data-drag]');
+      if (!c || (c as HTMLButtonElement).disabled || e.button !== 0) return;
+      chip = c; sx = e.clientX; sy = e.clientY; moved = false;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!chip) return;
+      if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return;
+      if (!moved) {
+        moved = true;
+        const r = chip.getBoundingClientRect();
+        ghost = chip.cloneNode(true) as HTMLElement;
+        ghost.className = 'pq-chip pq-drag-ghost';
+        ghost.style.width = `${r.width}px`;
+        document.body.append(ghost);
+        chip.classList.add('pq-lifted');
+      }
+      e.preventDefault();
+      ghost!.style.transform = `translate(${e.clientX - 20}px, ${e.clientY - 20}px) rotate(-3deg)`;
+      const z = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-drop]') ?? null;
+      if (z !== over) { over?.removeAttribute('data-over'); over = z && root.contains(z) ? z : null; over?.setAttribute('data-over', ''); }
+    }, { passive: false });
+    window.addEventListener('pointerup', () => {
+      if (!chip) return;
+      const c = chip; chip = null;
+      if (!moved) return;
+      ghost?.remove(); ghost = null;
+      c.classList.remove('pq-lifted');
+      c.dataset.dragged = '1'; // swallow the click that follows a drag
+      setTimeout(() => delete c.dataset.dragged, 0);
+      if (over) { over.removeAttribute('data-over'); onDrop(c, over); over = null; }
+    });
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-pq]')) {
+    const key = root.dataset.key!;
+    const intro = root.querySelector<HTMLElement>('[data-pq-intro]')!;
+    const play = root.querySelector<HTMLElement>('[data-pq-play]')!;
+    const endEl = root.querySelector<HTMLElement>('[data-pq-end]')!;
+    const steps = [...root.querySelectorAll<HTMLElement>('.pq-step')];
+    const go = root.querySelector<HTMLButtonElement>('[data-pq-go]')!;
+    const foot = root.querySelector<HTMLElement>('[data-pq-foot]')!;
+    const fill = root.querySelector<HTMLElement>('[data-pq-fill]')!;
+    const prog = fill.parentElement!;
+    const xpEl = root.querySelector<HTMLElement>('[data-pq-xp]')!;
+    const comboEl = root.querySelector<HTMLElement>('[data-pq-combo]')!;
+    const heartsEl = root.querySelector<HTMLElement>('[data-pq-hearts]')!;
+    const nodes = [...root.querySelectorAll<HTMLElement>('[data-node]')];
+    let i = 0, xp = 0, hearts = 3, combo = 0, bestCombo = 0, firstTry = 0, gradedN = 0, missed = false;
+    let mode: 'check' | 'continue' = 'check';
+
+    const step = () => steps[i];
+    const kind = () => step().dataset.kind!;
+    const ready = (on: boolean) => { go.disabled = !on; };
+    function setFoot(state: '' | 'right' | 'wrong' | 'info', h = '', t = '') {
+      foot.dataset.state = state;
+      root.querySelector('[data-fb-ic]')!.textContent = state === 'right' ? '🎉' : state === 'wrong' ? '💡' : '';
+      root.querySelector('[data-fb-h]')!.textContent = h;
+      root.querySelector('[data-fb-t]')!.textContent = t;
+    }
+    function addXp(n: number) {
+      xp += n; xpEl.textContent = String(xp);
+      if (reduce) return;
+      const f = document.createElement('span');
+      f.className = 'pq-float'; f.textContent = `+${n}`;
+      xpEl.parentElement!.append(f);
+      setTimeout(() => f.remove(), 900);
+    }
+    function paintHearts() {
+      [...heartsEl.children].forEach((h, k) => h.toggleAttribute('data-lost', k >= hearts));
+      heartsEl.setAttribute('aria-label', `${hearts} heart${hearts === 1 ? '' : 's'} left`);
+    }
+    function paintCombo() {
+      comboEl.hidden = combo < 2;
+      comboEl.querySelector('b')!.textContent = String(combo);
+      comboEl.classList.remove('pq-pop'); void comboEl.offsetWidth; comboEl.classList.add('pq-pop');
+    }
+
+    // ---------- best result on the intro card
+    function paintBest() {
+      const l = load().lessons[key];
+      const best = root.querySelector<HTMLElement>('[data-pq-best]')!;
+      if (l?.steps) {
+        const s = l.stars ?? 1;
+        best.hidden = false;
+        best.innerHTML = `<span class="pq-best-stars">${'★'.repeat(s)}<span>${'★'.repeat(3 - s)}</span></span> Quest complete. Play again for 3 stars.`;
+        root.querySelector('[data-pq-start]')!.textContent = 'Play again';
+        root.querySelector('.pq-node-badge')?.setAttribute('data-earned', '');
+      }
+    }
+    paintBest();
+
+    // ---------- trace screens
+    const traces = new Map<HTMLElement, { t: number; trace: TraceResult | null }>();
+    function jarsHtml(vars: [string, string, string, unknown][], prev: Map<string, string>) {
+      if (!vars.length) return '<p class="pq-empty">Empty. No boxes yet.</p>';
+      return vars.map(([n, type, v]) => {
+        const old = prev.get(n);
+        const st = old === undefined ? (prev.size || vars.length ? 'new' : '') : old !== v ? 'chg' : '';
+        return `<div class="pq-jar" data-type="${esc(type)}" ${st ? `data-${st}` : ''}><span class="pq-jar-tag">${esc(n)}</span><span class="pq-jar-val">${esc(v)}</span>${st === 'chg' ? `<span class="pq-jar-old" aria-hidden="true">${esc(old!)}</span>` : ''}<span class="pq-jar-type">${esc(type)}</span></div>`;
+      }).join('');
+    }
+    function paintTrace(s: HTMLElement, animate: boolean) {
+      const st = traces.get(s)!;
+      const tr = st.trace;
+      const box = s.querySelector<HTMLElement>('.pq-trace')!;
+      const btn = box.querySelector<HTMLButtonElement>('[data-run]')!;
+      const say = box.querySelector<HTMLElement>('[data-say]')!;
+      if (!tr) return;
+      const cur = tr.steps[st.t];
+      const prevStep = st.t > 0 ? tr.steps[st.t - 1] : null;
+      const prev = new Map((prevStep?.vars ?? []).map((v) => [v[0], v[2]]));
+      box.querySelectorAll<HTMLElement>('.pq-tcode li').forEach((li) => {
+        const n = Number(li.dataset.line);
+        li.toggleAttribute('data-now', n === cur.line);
+        li.toggleAttribute('data-ran', !!prevStep && n === prevStep.line);
+      });
+      box.querySelector('[data-jars]')!.innerHTML = animate ? jarsHtml(cur.vars as never, prev) : jarsHtml(cur.vars as never, new Map(cur.vars.map((v) => [v[0], v[2]])));
+      const out = box.querySelector<HTMLElement>('[data-out]')!;
+      out.textContent = cur.out;
+      const done = cur.line === 0 || st.t >= tr.steps.length - 1;
+      if (!prevStep) say.innerHTML = 'Press <b>Run line</b> to start.';
+      else {
+        const src = (box.dataset.traceCode ?? '').split('\n')[prevStep.line - 1]?.trim() ?? '';
+        const bits: string[] = [];
+        for (const [n, , v] of cur.vars) {
+          const o = new Map((prevStep.vars).map((x) => [x[0], x[2]])).get(n);
+          if (o === undefined) bits.push(`📦 new box <b>${esc(n)}</b> = <code>${esc(v)}</code>`);
+          else if (o !== v) bits.push(`🔁 <b>${esc(n)}</b>: <code>${esc(o)}</code> → <code>${esc(v)}</code>`);
+        }
+        if (cur.out.length > prevStep.out.length) bits.push(`🖥️ printed <code>${esc(cur.out.slice(prevStep.out.length).trim())}</code>`);
+        say.innerHTML = `<span class="pq-say-line">Line ${prevStep.line}: <code>${esc(src)}</code></span> ${bits.join(' · ') || 'nothing changed'}`;
+        if (animate) { cur.out.length > prevStep.out.length ? sfx.print() : bits.some((b) => b.startsWith('📦')) ? sfx.drop() : sfx.change(); }
+      }
+      if (done && prevStep) {
+        say.innerHTML += ' <b class="pq-ok">✅ Program finished.</b>';
+        btn.textContent = '↺ Replay';
+        if (mode === 'check') { mode = 'continue'; ready(true); go.textContent = 'Continue'; addXp(5); sfx.done(); }
+      } else btn.textContent = '▶ Run line';
+    }
+    async function stepTrace(s: HTMLElement) {
+      const st = traces.get(s)!;
+      if (!st.trace) {
+        const btn = s.querySelector<HTMLButtonElement>('[data-run]')!;
+        btn.disabled = true; btn.textContent = 'Loading Python…';
+        const r = await run({ code: s.querySelector<HTMLElement>('.pq-trace')!.dataset.traceCode!, trace: true });
+        btn.disabled = false;
+        st.trace = r.trace ?? null;
+        if (!st.trace) return;
+      }
+      const last = st.trace.steps.length - 1;
+      if (st.t >= last) { st.t = 0; paintTrace(s, false); return; }
+      st.t++;
+      paintTrace(s, true);
+    }
+    for (const s of steps.filter((x) => x.dataset.kind === 'trace')) {
+      traces.set(s, { t: 0, trace: JSON.parse(s.querySelector('[data-trace]')!.textContent || 'null') });
+    }
+
+    // ---------- flow
+    function show(n: number) {
+      i = n;
+      steps.forEach((s, k) => (s.hidden = k !== n));
+      fill.style.width = `${(n / steps.length) * 100}%`;
+      prog.setAttribute('aria-valuenow', String(n));
+      setFoot('');
+      missed = false;
+      const k = kind();
+      mode = k === 'learn' ? 'continue' : 'check';
+      go.textContent = k === 'learn' ? 'Continue' : k === 'code' ? 'Run & check' : k === 'trace' ? 'Run all lines to continue' : 'Check';
+      ready(k === 'learn' || k === 'code');
+      if (k === 'trace') { traces.get(step())!.t = 0; paintTrace(step(), false); }
+      if (k === 'code' || steps[n + 1]?.dataset.kind === 'code') warm();
+      step().querySelector<HTMLElement>('.pq-title')?.focus({ preventScroll: true });
+      if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+    function start() {
+      i = 0; xp = 0; hearts = 3; combo = 0; bestCombo = 0; firstTry = 0; gradedN = 0;
+      xpEl.textContent = '0'; paintHearts(); paintCombo();
+      steps.forEach(resetAnswer);
+      intro.hidden = true; endEl.hidden = true; play.hidden = false;
+      show(0);
+    }
+    function finish() {
+      play.hidden = true; endEl.hidden = false;
+      const stars = hearts === 3 ? 3 : hearts > 0 ? 2 : 1;
+      root.querySelector('[data-end-xp]')!.textContent = String(xp);
+      root.querySelector('[data-end-acc]')!.textContent = `${gradedN ? Math.round((firstTry / gradedN) * 100) : 100}%`;
+      root.querySelector('[data-end-combo]')!.textContent = String(bestCombo);
+      root.querySelectorAll<HTMLElement>('[data-pq-stars] i').forEach((s, k) => { s.toggleAttribute('data-on', k < stars); s.style.setProperty('--d', `${300 + k * 250}ms`); });
+      root.querySelector('[data-pq-stars]')!.setAttribute('aria-label', `${stars} of 3 stars`);
+      sfx.done();
+      setTimeout(() => confetti(root.querySelector('.pq-medal')!), 250);
+      update((p) => {
+        const l = (p.lessons[key] ??= {});
+        if (!l.steps) p.xp += xp;
+        l.steps = true;
+        l.stars = Math.max(l.stars ?? 0, stars);
+      });
+      paintBest();
+      endEl.querySelector<HTMLElement>('.pq-end-h')?.focus?.();
+    }
+    function leave() { play.hidden = true; endEl.hidden = true; intro.hidden = false; }
+
+    function resetAnswer(s: HTMLElement) {
+      s.removeAttribute('data-bad');
+      s.querySelectorAll('.pq-opt').forEach((o) => { o.setAttribute('aria-checked', 'false'); o.removeAttribute('data-res'); });
+      s.querySelectorAll<HTMLElement>('.pq-blank[data-filled]').forEach((b) => { delete b.dataset.filled; b.innerHTML = '&nbsp;'; });
+      s.querySelectorAll<HTMLButtonElement>('.pq-chip').forEach((b) => { b.disabled = false; b.removeAttribute('data-res'); b.setAttribute('aria-pressed', 'false'); });
+      const pool = s.querySelector<HTMLElement>('[data-pool]');
+      s.querySelectorAll<HTMLElement>('[data-built] .pq-chip, [data-bin-items] .pq-chip').forEach((c) => pool?.append(c));
+      s.querySelectorAll('[data-built] li:not(.pq-ghostline)').forEach((li) => li.remove());
+      syncGhost(s);
+    }
+    /** After a wrong sort, keep the chips that were right and send the others back. */
+    function retrySort(s: HTMLElement) {
+      const pool = s.querySelector<HTMLElement>('[data-pool]')!;
+      s.querySelectorAll<HTMLElement>('[data-bin-items] .pq-chip').forEach((c) => { if (c.dataset.res === 'bad') pool.append(c); c.removeAttribute('data-res'); });
+    }
+    const syncGhost = (s: HTMLElement) => { const g = s.querySelector<HTMLElement>('.pq-ghostline'); if (g) g.hidden = !!s.querySelector('[data-built] .pq-chip'); };
+    function canCheck(s: HTMLElement) {
+      const k = s.dataset.kind;
+      if (k === 'choice') return !!s.querySelector('.pq-opt[aria-checked="true"]');
+      if (k === 'fill') return !s.querySelector('.pq-blank:not([data-filled])');
+      if (k === 'order' || k === 'sort') return !s.querySelector('[data-pool] .pq-chip');
+      return true;
+    }
+
+    // placing chips
+    function place(chip: HTMLElement, zone: HTMLElement) {
+      const s = step();
+      if (mode !== 'check') return;
+      if (s.dataset.kind === 'order') {
+        const li = document.createElement('li');
+        li.append(chip);
+        s.querySelector('[data-built]')!.append(li);
+      } else if (s.dataset.kind === 'sort') {
+        zone.querySelector('[data-bin-items]')!.append(chip);
+        chip.setAttribute('aria-pressed', 'false');
+      }
+      sfx.step();
+      syncGhost(s);
+      s.querySelectorAll('[data-built] li').forEach((li) => { if (li.childElementCount === 0 && !li.classList.contains('pq-ghostline')) li.remove(); });
+      ready(canCheck(s));
+    }
+    draggable(root, place);
+
+    root.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('[data-pq-start]')) return start();
+      if (t.closest('[data-pq-again]')) return start();
+      if (t.closest('[data-pq-exit]')) return leave();
+      if (t.closest('[data-pq-quiz]')) { leave(); document.getElementById('knowledge-check')?.scrollIntoView({ behavior: 'smooth' }); return; }
+      const s = step();
+      if (!s || !s.contains(t) || play.hidden) return;
+      if (t.closest('[data-run]')) { stepTrace(s); return; }
+      if (mode !== 'check') return;
+      const chip = t.closest<HTMLElement>('.pq-chip');
+      if (chip?.dataset.dragged) return;
+      const k = s.dataset.kind;
+      const opt = t.closest<HTMLElement>('.pq-opt');
+      if (opt) { s.querySelectorAll('.pq-opt').forEach((o) => o.setAttribute('aria-checked', String(o === opt))); sfx.step(); ready(true); return; }
+      if (k === 'fill') {
+        if (chip && !chip.closest('.pq-blank')) {
+          const blank = s.querySelector<HTMLElement>('.pq-blank:not([data-filled])');
+          if (!blank) return;
+          blank.dataset.filled = chip.dataset.tok!;
+          blank.innerHTML = chip.innerHTML;
+          blank.setAttribute('aria-label', `Gap filled with ${chip.textContent}`);
+          (chip as HTMLButtonElement).disabled = true;
+          sfx.step();
+        }
+        const blank = t.closest<HTMLElement>('.pq-blank[data-filled]');
+        if (blank) {
+          s.querySelector<HTMLButtonElement>(`.pq-chip[data-tok="${blank.dataset.filled}"]`)!.disabled = false;
+          delete blank.dataset.filled; blank.innerHTML = '&nbsp;';
+        }
+        ready(canCheck(s));
+        return;
+      }
+      if (k === 'order' && chip) {
+        if (chip.closest('[data-built]')) { const li = chip.closest('li')!; s.querySelector('[data-pool]')!.append(chip); li.remove(); syncGhost(s); ready(false); }
+        else place(chip, s.querySelector('[data-built]')!);
+        return;
+      }
+      if (k === 'sort') {
+        if (chip && chip.closest('[data-bin-items]')) { s.querySelector('[data-pool]')!.append(chip); ready(false); return; }
+        if (chip) { s.querySelectorAll('[data-pool] .pq-chip').forEach((c) => c.setAttribute('aria-pressed', String(c === chip && c.getAttribute('aria-pressed') !== 'true'))); return; }
+        const bin = t.closest<HTMLElement>('[data-bin]');
+        const sel = s.querySelector<HTMLElement>('[data-pool] .pq-chip[aria-pressed="true"]');
+        if (bin && sel) place(sel, bin);
+        else if (bin) setFoot('info', 'Pick a name first', 'Tap a chip, then tap a bin. Or just drag it.');
+      }
+    });
+
+    async function check(): Promise<boolean> {
+      const s = step();
+      const k = s.dataset.kind;
+      if (k === 'choice') {
+        const sel = s.querySelector<HTMLElement>('.pq-opt[aria-checked="true"]');
+        const ok = sel?.dataset.opt === s.dataset.answer;
+        sel?.setAttribute('data-res', ok ? 'ok' : 'bad');
+        if (ok) return true;
+        return false;
+      }
+      if (k === 'fill') {
+        const want: string[] = JSON.parse(s.dataset.answer!);
+        const got = [...s.querySelectorAll<HTMLElement>('.pq-blank')].map((b) => s.querySelector(`.pq-chip[data-tok="${b.dataset.filled}"]`)?.textContent);
+        return got.every((g, n) => g === want[n]);
+      }
+      if (k === 'order') {
+        const want: string[] = JSON.parse(s.dataset.answer!);
+        const chips = [...s.querySelectorAll<HTMLElement>('[data-built] .pq-chip')];
+        chips.forEach((c, n) => c.dataset.res = c.dataset.line === want[n] ? 'ok' : 'bad');
+        return chips.every((c) => c.dataset.res === 'ok');
+      }
+      if (k === 'sort') {
+        const chips = [...s.querySelectorAll<HTMLElement>('[data-bin-items] .pq-chip')];
+        chips.forEach((c) => c.dataset.res = c.dataset.b === c.closest<HTMLElement>('[data-bin]')!.dataset.bin ? 'ok' : 'bad');
+        return chips.every((c) => c.dataset.res === 'ok');
+      }
+      if (k === 'code') {
+        const out = s.querySelector<HTMLElement>('[data-cout]')!;
+        go.disabled = true; go.textContent = 'Running…';
+        out.textContent = '';
+        const r = await run({ code: s.querySelector<HTMLTextAreaElement>('[data-src]')!.value, test: s.dataset.test });
+        out.textContent = ((r.stdout || '') + (r.error ? `\n${r.error}` : '')).trim() || '(no output)';
+        out.dataset.state = r.test?.pass ? 'ok' : 'bad';
+        s.dataset.why = r.test?.pass ? 'Real Python ran your code and the checks passed.' : r.test?.message ?? 'Fix the error and try again.';
+        go.disabled = false;
+        return !!r.test?.pass;
+      }
+      return true;
+    }
+
+    go.addEventListener('click', async () => {
+      const s = step();
+      if (mode === 'continue') {
+        if (foot.dataset.state === 'wrong') {
+          if (s.dataset.kind === 'sort') retrySort(s); else resetAnswer(s);
+          s.querySelectorAll('[data-res]').forEach((x) => x.removeAttribute('data-res'));
+          setFoot(''); mode = 'check';
+          go.textContent = s.dataset.kind === 'code' ? 'Run & check' : 'Check';
+          ready(canCheck(s));
+          return;
+        }
+        return i + 1 < steps.length ? show(i + 1) : finish();
+      }
+      const ok = await check();
+      if (ok) {
+        gradedN++;
+        if (!missed) { firstTry++; combo++; bestCombo = Math.max(bestCombo, combo); addXp(10 + (combo >= 3 ? 5 : 0)); }
+        else addXp(3);
+        paintCombo();
+        sfx.correct();
+        confetti(go);
+        nodes[i]?.setAttribute('data-done', '');
+        const h = missed ? 'Got it!' : combo >= 3 ? `${combo} in a row! +5 bonus` : PRAISE[Math.floor(Math.random() * PRAISE.length)];
+        setFoot('right', h, s.dataset.why ?? '');
+        go.textContent = 'Continue';
+      } else {
+        missed = true; combo = 0; paintCombo();
+        if (hearts > 0) { hearts--; paintHearts(); }
+        sfx.wrong();
+        s.setAttribute('data-bad', '');
+        setTimeout(() => s.removeAttribute('data-bad'), 500);
+        setFoot('wrong', hearts === 0 ? 'Not quite. Out of hearts, but keep going!' : 'Not quite', s.dataset.why ?? '');
+        go.textContent = 'Try again';
+      }
+      mode = 'continue';
+      go.focus({ preventScroll: true });
+    });
+
+    // Keyboard: 1–4 pick an option, Enter presses the big button.
+    root.addEventListener('keydown', (e) => {
+      if (play.hidden || (e.target as HTMLElement).matches('textarea, input')) return;
+      const s = step();
+      if (s?.dataset.kind === 'choice' && mode === 'check' && /^[1-9]$/.test(e.key)) {
+        s.querySelector<HTMLElement>(`.pq-opt[data-opt="${Number(e.key) - 1}"]`)?.click();
+      } else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('button, a, summary') && !go.disabled) { e.preventDefault(); go.click(); }
+    });
+    if (location.hash === '#quest' || location.hash === '#steps') { root.scrollIntoView(); start(); }
+  }
+</script>
+
+<style is:global>
+  .pq { --pq-r: 26px; position: relative; margin-top: 1.25rem; border-radius: var(--pq-r); overflow: hidden; scroll-margin-top: calc(var(--header-h, 64px) + 4rem); border: 1px solid var(--card-line); background: var(--card); box-shadow: 0 24px 60px -30px rgb(0 40 100 / .45); }
+  .pq code { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+  .pq .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* chunky buttons */
+  .pq-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 3rem; padding: .7rem 1.4rem; border-radius: 16px; font-weight: 800; font-size: 1rem; letter-spacing: .01em; transition: transform .08s, box-shadow .08s, filter .2s; text-decoration: none; }
+  .pq-go { color: #fff; background: linear-gradient(180deg, #2fd16b, #16a34a); box-shadow: 0 4px 0 #0f7a36; }
+  .pq-go:hover:not(:disabled) { filter: brightness(1.06); }
+  .pq-go:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #0f7a36; }
+  .pq-go:disabled { background: var(--pastel-grey); color: var(--text-muted); box-shadow: 0 4px 0 var(--border); cursor: not-allowed; }
+  .pq-soft { color: var(--text); background: var(--card); border: 2px solid var(--border); box-shadow: 0 4px 0 var(--border); }
+  .pq-soft:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--border); }
+
+  /* ---------- intro */
+  .pq-intro { position: relative; padding: 1.5rem 1.4rem 1.4rem; color: #fff; background: radial-gradient(120% 90% at 0% 0%, #3b82f6 0%, transparent 55%), radial-gradient(90% 90% at 100% 100%, #14b8a6 0%, transparent 60%), linear-gradient(135deg, #312e81, #1e3a8a 55%, #0f766e); }
+  .pq-intro::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgb(255 255 255 / .12) 1px, transparent 1px); background-size: 18px 18px; pointer-events: none; }
+  .pq-intro > * { position: relative; z-index: 1; }
+  .pq-intro-top { display: flex; gap: 1rem; align-items: center; }
+  .pq-mascot { flex: none; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 22px; font-size: 2.3rem; background: rgb(255 255 255 / .16); border: 1px solid rgb(255 255 255 / .3); animation: pq-bob 2.6s ease-in-out infinite; }
+  @keyframes pq-bob { 50% { transform: translateY(-5px) rotate(-4deg); } }
+  .pq-eyebrow { font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+  .pq.pq .pq-mission { margin: .2rem 0 0; color: #fff; font-size: clamp(1.15rem, 2.6vw, 1.45rem); line-height: 1.3; font-weight: 800; }
+  .pq-map { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .35rem; margin: 1.4rem 0 1.2rem; padding: 0; list-style: none; }
+  .pq-node { position: relative; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 999px; font-size: 1.35rem; background: rgb(255 255 255 / .16); border: 2px solid rgb(255 255 255 / .35); animation: pq-pop-in .45s backwards cubic-bezier(.3, 1.6, .5, 1); animation-delay: var(--d); }
+  .pq-node:nth-child(even) { transform: translateY(8px); }
+  .pq-node:not(:last-child)::after { content: ''; position: absolute; left: 100%; top: 50%; width: .4rem; height: 3px; border-radius: 3px; background: rgb(255 255 255 / .35); }
+  .pq-node[data-boss] { width: 3.4rem; height: 3.4rem; background: linear-gradient(180deg, #fbbf24, #f59e0b); border-color: #fde68a; }
+  .pq-node-badge { width: 3.4rem; height: 3.4rem; background: rgb(255 255 255 / .1); border-style: dashed; filter: grayscale(1); opacity: .8; }
+  .pq-node-badge[data-earned] { filter: none; opacity: 1; border-style: solid; background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+  @keyframes pq-pop-in { from { opacity: 0; transform: scale(.3); } }
+  .pq-intro-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; }
+  .pq-meta { display: flex; flex-wrap: wrap; gap: .4rem; flex: 1 1 18rem; margin: 0; }
+  .pq-meta span { padding: .3rem .65rem; border-radius: 999px; font-size: .8rem; font-weight: 700; background: rgb(255 255 255 / .14); border: 1px solid rgb(255 255 255 / .22); }
+  .pq-best { flex-basis: 100%; order: -1; margin: 0; font-size: .9rem; font-weight: 700; }
+  .pq-best-stars { color: #fcd34d; letter-spacing: .1em; margin-right: .3rem; } .pq-best-stars span { color: rgb(255 255 255 / .3); }
+  .pq-intro .pq-go { flex: none; min-width: 12rem; }
+
+  /* ---------- play */
+  .pq-play { display: flex; flex-direction: column; min-height: 30rem; background: linear-gradient(180deg, var(--accent-soft), var(--card) 9rem); }
+  .pq-hud { display: flex; align-items: center; gap: .7rem; padding: .85rem 1rem; }
+  .pq-x { flex: none; width: 2.3rem; height: 2.3rem; border-radius: 999px; color: var(--text-muted); font-size: 1rem; }
+  .pq-x:hover { background: var(--pastel-grey); }
+  .pq-prog { flex: 1; height: .95rem; border-radius: 999px; background: var(--pastel-grey); border: 1px solid var(--border); overflow: hidden; }
+  .pq-prog span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #22c55e, #4ade80); box-shadow: inset 0 3px 0 rgb(255 255 255 / .35); transition: width .45s cubic-bezier(.3, 1.3, .5, 1); }
+  .pq-combo { flex: none; font-weight: 800; color: #ea580c; }
+  .pq-pop { animation: pq-pulse .4s; }
+  @keyframes pq-pulse { 40% { transform: scale(1.35); } }
+  .pq-hearts { flex: none; display: flex; gap: 1px; font-style: normal; }
+  .pq-hearts i { font-style: normal; transition: transform .3s, filter .3s, opacity .3s; }
+  .pq-hearts i[data-lost] { filter: grayscale(1); opacity: .35; transform: scale(.75); }
+  .pq-xp { position: relative; flex: none; display: inline-flex; align-items: center; gap: .15rem; padding: .25rem .6rem; border-radius: 999px; font-weight: 800; color: #b45309; background: var(--pastel-yellow); }
+  .pq-float { position: absolute; right: .2rem; top: -1.1rem; font-weight: 900; color: #16a34a; animation: pq-float .9s ease-out forwards; pointer-events: none; }
+  @keyframes pq-float { to { transform: translateY(-1.6rem); opacity: 0; } }
+
+  .pq-stage { flex: 1; padding: .4rem 1.25rem 1.4rem; }
+  .pq-step { max-width: 40rem; margin: 0 auto; animation: pq-in .35s ease; }
+  .pq-step[data-bad] > * { animation: pq-shake .45s; }
+  @keyframes pq-in { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes pq-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .pq-kind { display: inline-flex; gap: .35rem; margin: 0; padding: .2rem .65rem; border-radius: 999px; font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-deep); background: var(--accent-soft); }
+  .pq.pq .pq-title { margin: .55rem 0 0; font-size: clamp(1.3rem, 3vw, 1.65rem); font-weight: 800; line-height: 1.2; outline: none; }
+  .pq-text { margin: .45rem 0 0; font-size: 1.05rem; color: var(--text-muted); }
+  .pq-text code, .pq-say code { padding: .05rem .35rem; border-radius: .35rem; background: var(--pastel-grey); color: var(--text); font-size: .9em; }
+  .pq-code { margin: 1rem 0 0; padding: 1rem 1.15rem; border-radius: 18px; background: #0b1424; color: #e6edf3; font: 1.05rem/1.75 var(--font-mono, ui-monospace, monospace); overflow-x: auto; white-space: pre; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+  .pq .tk-k { color: #ff9f7a; } .pq .tk-b { color: #5fd4e6; } .pq .tk-s { color: #a8e6a3; } .pq .tk-n { color: #f5c96a; } .pq .tk-c { color: #7d8da1; font-style: italic; } .pq .tk-d { color: #d2a8ff; }
+
+  /* options */
+  .pq-opts { display: grid; gap: .65rem; margin-top: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+  .pq-opt { display: flex; align-items: center; gap: .7rem; min-height: 3.4rem; padding: .6rem .9rem; border-radius: 16px; text-align: left; font-size: 1.05rem; background: var(--card); border: 2px solid var(--border); box-shadow: 0 4px 0 var(--border); transition: transform .08s, border-color .15s, background .15s; }
+  .pq-opt kbd { flex: none; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 8px; font: 700 .8rem/1 inherit; color: var(--text-muted); border: 2px solid var(--border); }
+  .pq-opt:hover { border-color: var(--accent); }
+  .pq-opt:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--border); }
+  .pq-opt[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 4px 0 var(--accent); }
+  .pq-opt[aria-checked='true'] kbd { color: var(--accent); border-color: var(--accent); }
+  .pq-opt[data-res='ok'] { border-color: #16a34a; background: var(--pastel-green); box-shadow: 0 4px 0 #16a34a; }
+  .pq-opt[data-res='bad'] { border-color: #dc2626; background: #fee2e2; color: #7f1d1d; box-shadow: 0 4px 0 #dc2626; }
+
+  /* chips, gaps, tray */
+  .pq-tray { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; min-height: 3.2rem; padding: .6rem; border-radius: 16px; border: 2px dashed var(--border); }
+  .pq-lines { flex-direction: column; align-items: stretch; }
+  .pq-chip { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .45rem .85rem; border-radius: 12px; font-size: 1rem; background: var(--card); border: 2px solid var(--border); box-shadow: 0 3px 0 var(--border); cursor: grab; touch-action: none; user-select: none; transition: transform .08s, border-color .15s, opacity .2s; }
+  .pq-chip:hover:not(:disabled) { border-color: var(--accent); }
+  .pq-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+  .pq-chip:disabled { opacity: .25; cursor: default; box-shadow: none; }
+  .pq-chip[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-3px); box-shadow: 0 6px 0 var(--accent); }
+  .pq-chip[data-res='ok'] { border-color: #16a34a; background: var(--pastel-green); box-shadow: 0 3px 0 #16a34a; }
+  .pq-chip[data-res='bad'] { border-color: #dc2626; background: #fee2e2; color: #7f1d1d; box-shadow: 0 3px 0 #dc2626; }
+  .pq-lifted { opacity: .3; }
+  .pq-drag-ghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; border-color: var(--accent); box-shadow: 0 18px 30px -10px rgb(0 40 100 / .45); }
+  .pq-blank { display: inline-block; min-width: 3.2rem; margin: 0 .15rem; padding: 0 .4rem; border-radius: 8px; vertical-align: middle; line-height: 1.6; color: #e6edf3; border: 2px dashed #5b7194; background: rgb(255 255 255 / .06); }
+  .pq-blank[data-filled] { border-style: solid; border-color: #4ade80; background: rgb(74 222 128 / .15); animation: pq-pulse .3s; }
+  .pq-built { display: flex; flex-direction: column; gap: .4rem; margin: 1rem 0 0; padding: .7rem; min-height: 4rem; border-radius: 16px; list-style: none; background: #0b1424; counter-reset: ln; transition: box-shadow .15s; }
+  .pq-built li { display: flex; align-items: center; gap: .55rem; counter-increment: ln; }
+  .pq-built li::before { content: counter(ln); flex: none; width: 1.4rem; text-align: right; font: .8rem var(--font-mono, monospace); color: #5b7194; }
+  .pq-built .pq-chip { flex: 1; justify-content: flex-start; }
+  .pq-ghostline { color: #7d8da1; font-size: .9rem; justify-content: center; padding: .6rem; }
+  .pq-built .pq-ghostline::before { content: none; }
+  [data-drop][data-over] { box-shadow: 0 0 0 3px var(--accent), 0 0 0 7px var(--accent-soft); }
+
+  /* sort bins */
+  .pq-bins { display: grid; gap: .75rem; margin-top: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+  .pq-bin { border-radius: 18px; padding: .5rem; min-height: 8rem; border: 2px solid var(--border); background: var(--bg-subtle); transition: box-shadow .15s, transform .15s; }
+  .pq-bin[data-tone='0'] { border-color: #86efac; background: var(--pastel-green); }
+  .pq-bin[data-tone='1'] { border-color: #fca5a5; background: #fff1f2; }
+  [data-theme='dark'] .pq-bin[data-tone='1'] { background: #3b1219; border-color: #7f1d1d; }
+  .pq-bin[data-over] { transform: scale(1.02); }
+  .pq-bin-h { display: block; width: 100%; padding: .45rem; border-radius: 12px; font-weight: 800; text-align: center; }
+  .pq-bin-h:hover { background: rgb(255 255 255 / .4); }
+  .pq-bin-items { display: flex; flex-wrap: wrap; gap: .45rem; padding: .3rem; }
+
+  /* trace */
+  .pq-trace { display: grid; gap: .75rem; margin-top: 1rem; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: 'code mem' 'code mon' 'say say' 'run run'; }
+  @media (max-width: 640px) { .pq-trace { grid-template-columns: 1fr; grid-template-areas: 'code' 'mem' 'mon' 'say' 'run'; } }
+  .pq-tcode { grid-area: code; margin: 0; padding: .8rem .4rem; border-radius: 18px; list-style: none; background: #0b1424; color: #e6edf3; font: 1.02rem/1.6 var(--font-mono, monospace); overflow-x: auto; }
+  .pq-tcode li { display: flex; align-items: center; gap: .45rem; padding: .2rem .6rem; border-radius: 10px; white-space: pre; transition: background .25s; }
+  .pq-arrow { flex: none; font-size: .7rem; color: transparent; }
+  .pq-tcode li[data-ran] { background: rgb(74 222 128 / .12); }
+  .pq-tcode li[data-now] { background: rgb(250 204 21 / .18); box-shadow: inset 3px 0 0 #facc15; }
+  .pq-tcode li[data-now] .pq-arrow { color: #facc15; animation: pq-nudge .8s ease-in-out infinite; }
+  @keyframes pq-nudge { 50% { transform: translateX(3px); } }
+  .pq-lbl { margin: 0 0 .4rem; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+  .pq-mem { grid-area: mem; padding: .7rem; border-radius: 18px; background: var(--bg-subtle); border: 1px solid var(--border); min-height: 7.5rem; }
+  .pq-jars { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .pq-empty { margin: .6rem 0; font-size: .85rem; color: var(--text-muted); }
+  .pq-jar { --c: #0078d4; position: relative; display: flex; flex-direction: column; align-items: center; min-width: 5rem; padding: 1.15rem .7rem .45rem; border-radius: 14px 14px 18px 18px; background: color-mix(in srgb, var(--c) 12%, var(--card)); border: 2px solid var(--c); }
+  .pq-jar[data-type='str'] { --c: #16a34a; } .pq-jar[data-type='float'] { --c: #7c3aed; } .pq-jar[data-type='bool'] { --c: #d97706; } .pq-jar[data-type='list'], .pq-jar[data-type='tuple'], .pq-jar[data-type='dict'], .pq-jar[data-type='set'] { --c: #db2777; } .pq-jar[data-type='NoneType'] { --c: #64748b; }
+  .pq-jar-tag { position: absolute; top: -.75rem; padding: .05rem .55rem; border-radius: 8px; font: 800 .82rem/1.5 var(--font-mono, monospace); color: #fff; background: var(--c); white-space: nowrap; }
+  .pq-jar-val { font: 800 1.25rem/1.3 var(--font-mono, monospace); color: var(--text); max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pq-jar-type { font-size: .68rem; font-weight: 700; color: var(--c); }
+  .pq-jar[data-new] { animation: pq-drop .5s cubic-bezier(.3, 1.6, .5, 1); }
+  .pq-jar[data-chg] .pq-jar-val { animation: pq-swap .5s cubic-bezier(.3, 1.6, .5, 1); }
+  .pq-jar-old { position: absolute; top: .9rem; font: 800 1.1rem var(--font-mono, monospace); color: var(--text-muted); text-decoration: line-through; pointer-events: none; animation: pq-away .8s ease-out forwards; }
+  @keyframes pq-drop { from { opacity: 0; transform: translateY(-30px) scale(.6); } }
+  @keyframes pq-swap { from { opacity: 0; transform: scale(.4); } }
+  @keyframes pq-away { from { opacity: .9; } to { opacity: 0; transform: translate(1.6rem, -2rem) rotate(18deg); } }
+  .pq-mon { grid-area: mon; padding: .7rem; border-radius: 18px; background: #04111f; border: 3px solid #1e293b; box-shadow: inset 0 0 22px rgb(34 197 94 / .12); }
+  .pq-mon .pq-lbl { color: #64748b; }
+  .pq-mon pre { margin: 0; min-height: 1.6rem; font: 1rem/1.5 var(--font-mono, monospace); color: #4ade80; white-space: pre-wrap; text-shadow: 0 0 8px rgb(74 222 128 / .5); }
+  .pq-say { grid-area: say; margin: 0; padding: .7rem .9rem; border-radius: 14px; font-size: .98rem; background: var(--pastel-yellow); color: var(--text); }
+  .pq-say-line { display: block; font-size: .8rem; font-weight: 700; color: var(--text-muted); }
+  .pq-ok { color: #15803d; }
+  [data-theme='dark'] .pq-ok { color: #4ade80; }
+  .pq-run { grid-area: run; justify-self: start; color: #fff; background: linear-gradient(180deg, #3b9bff, #0078d4); box-shadow: 0 4px 0 #005a9e; }
+  .pq-run:active { transform: translateY(3px); box-shadow: 0 1px 0 #005a9e; }
+
+  /* code */
+  .pq-coder textarea { display: block; width: 100%; margin-top: 1rem; padding: 1rem; border-radius: 18px; border: 2px solid #1e293b; background: #0b1424; color: #e6edf3; font: 1.02rem/1.6 var(--font-mono, monospace); resize: vertical; tab-size: 4; }
+  .pq-coder textarea:focus { outline: none; border-color: var(--accent); }
+  .pq-out { margin: .6rem 0 0; padding: .6rem .9rem; border-radius: 12px; min-height: 2.4rem; font: .95rem/1.5 var(--font-mono, monospace); white-space: pre-wrap; background: #04111f; color: #cbd5e1; }
+  .pq-out:empty::before { content: 'Output appears here'; color: #64748b; }
+  .pq-out[data-state='ok'] { color: #4ade80; } .pq-out[data-state='bad'] { color: #fca5a5; }
+  .pq-hint { margin-top: .6rem; font-size: .92rem; } .pq-hint summary { cursor: pointer; font-weight: 700; color: var(--accent-deep); }
+
+  /* footer feedback */
+  .pq-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding: 1rem 1.25rem; border-top: 2px solid var(--border); background: var(--card); transition: background .2s, border-color .2s; }
+  .pq-foot .pq-go { min-width: 10rem; margin-left: auto; }
+  .pq-fb { display: flex; align-items: center; gap: .7rem; min-width: 0; flex: 1 1 16rem; }
+  .pq-fb:empty, .pq-foot:not([data-state='right'], [data-state='wrong'], [data-state='info']) .pq-fb { visibility: hidden; }
+  .pq-fb-ic { flex: none; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 999px; font-size: 1.4rem; background: var(--card); }
+  .pq-fb-h { display: block; font-size: 1.15rem; font-weight: 900; }
+  .pq-fb-t { display: block; font-size: .92rem; }
+  .pq-foot[data-state='right'] { background: var(--pastel-green); border-color: #86efac; animation: pq-up .3s ease; }
+  .pq-foot[data-state='right'] .pq-fb-h { color: #15803d; }
+  .pq-foot[data-state='wrong'] { background: #fff1f2; border-color: #fca5a5; animation: pq-up .3s ease; }
+  .pq-foot[data-state='wrong'] .pq-fb-h { color: #b91c1c; }
+  .pq-foot[data-state='wrong'] .pq-go { background: linear-gradient(180deg, #f87171, #dc2626); box-shadow: 0 4px 0 #991b1b; }
+  .pq-foot[data-state='info'] { background: var(--pastel-blue); }
+  .pq-foot[data-state='info'] .pq-fb-ic { display: none; }
+  [data-theme='dark'] .pq-foot[data-state='wrong'] { background: #3b1219; border-color: #7f1d1d; }
+  [data-theme='dark'] .pq-foot[data-state='wrong'] .pq-fb-h { color: #fca5a5; }
+  [data-theme='dark'] .pq-foot[data-state='right'] .pq-fb-h { color: #4ade80; }
+  @keyframes pq-up { from { transform: translateY(12px); opacity: .4; } }
+
+  /* ---------- end */
+  .pq-end { padding: 2rem 1.25rem 1.6rem; text-align: center; background: radial-gradient(70% 60% at 50% 0%, #fde68a 0%, transparent 70%), var(--card); }
+  [data-theme='dark'] .pq-end { background: radial-gradient(70% 60% at 50% 0%, #4a3a0a 0%, transparent 70%), var(--card); }
+  .pq-end .pq-eyebrow { color: #b45309; margin-top: 1rem; }
+  .pq-medal { position: relative; display: grid; place-items: center; width: 7rem; height: 7rem; margin: 0 auto; border-radius: 999px; font-size: 3.4rem; background: linear-gradient(180deg, #a78bfa, #6d28d9); border: 5px solid #fde68a; box-shadow: 0 10px 0 #4c1d95, 0 20px 40px -10px rgb(109 40 217 / .6); animation: pq-medal .8s cubic-bezier(.3, 1.6, .5, 1); }
+  .pq-medal::before { content: ''; position: absolute; inset: -1.6rem; z-index: -1; border-radius: 999px; background: repeating-conic-gradient(from 0deg, rgb(251 191 36 / .35) 0 10deg, transparent 10deg 30deg); animation: pq-spin 12s linear infinite; }
+  @keyframes pq-medal { from { transform: scale(0) rotate(-200deg); } }
+  @keyframes pq-spin { to { transform: rotate(1turn); } }
+  .pq.pq .pq-end-h { margin: .2rem 0 0; font-size: 1.9rem; font-weight: 900; }
+  .pq-stars { display: flex; justify-content: center; gap: .3rem; margin: .6rem 0 0; font-size: 2.6rem; line-height: 1; }
+  .pq-stars i { font-style: normal; color: var(--pastel-grey); -webkit-text-stroke: 2px var(--border); }
+  .pq-stars i[data-on] { color: #fbbf24; -webkit-text-stroke: 2px #d97706; animation: pq-pop-in .5s backwards cubic-bezier(.3, 1.8, .5, 1); animation-delay: var(--d); }
+  .pq-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 8rem)); justify-content: center; gap: .6rem; margin: 1.2rem 0 0; }
+  .pq-tiles p { margin: 0; padding: .7rem .4rem; border-radius: 16px; border: 2px solid var(--border); background: var(--card); }
+  .pq-tiles b { display: block; font-size: 1.5rem; font-weight: 900; }
+  .pq-tiles span { font-size: .78rem; color: var(--text-muted); font-weight: 700; }
+  .pq-end-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: 1.4rem; }
+
+  /* confetti (body-level layer) */
+  .pq-confetti { position: fixed; z-index: 9999; width: 0; height: 0; pointer-events: none; }
+  .pq-confetti i { position: absolute; width: 8px; height: 12px; border-radius: 2px; animation: pq-burst 1s cubic-bezier(.2, .7, .4, 1) forwards; }
+  @keyframes pq-burst { to { transform: translate(var(--dx), calc(var(--dy) + 140px)) rotate(var(--rot)); opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) { .pq *, .pq *::before { animation: none !important; transition: none !important; } }
+</style>

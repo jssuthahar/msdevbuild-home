@@ -1,4 +1,5 @@
 ---
+import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
 /**
  * Course details for a Python Academy path: "understand before you start".
  * Same shared layout as Azure Academy's course pages (CourseDetails from
@@ -118,6 +119,7 @@ const course = pyLearnCourse(c);
       </div>
     </Fragment>
 
+    <ProfilePromo href="/profile/" topic={c.code} />
     <section class="cd-sec" aria-labelledby="learn-h">
       <div class="cd-learn">
         <h2 id="learn-h" class="cd-h2">What you'll learn</h2>

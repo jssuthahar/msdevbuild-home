@@ -60,7 +60,7 @@ export function pyLearnChrome(c: PyCourse) {
       ] },
       { icon: '🎯', label: 'Practice', items: [
         { icon: '▶', label: 'Python playground', href: '/python/playground/', desc: 'Full editor: several files, numpy, pandas, charts' },
-        { icon: '⚡', label: 'Learn step by step', href: `${x}variables/#steps`, desc: 'Bite-sized tap-to-answer steps (Variables)' },
+        { icon: '🎮', label: 'Lesson quest', href: `${x}variables/#quest`, desc: 'Watch, drag, predict and code (Variables)' },
         ...c.labs.filter((l) => l.href && !l.href.includes('#')).map((l) => ({ icon: '🎮', label: l.title.replace(/^Game lab: /, ''), href: l.href!, desc: l.text })),
       ] },
       ...(c.exam ? [{ icon: '⏱', label: 'Final exam', href: `/python/exam/${c.slug}/` }] : []),

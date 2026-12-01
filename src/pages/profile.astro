@@ -17,9 +17,13 @@ import { COUNTRY_NAMES } from '@msdevbuild/config/country';
 import { BRAND } from '@msdevbuild/config';
 import { COVERS } from '../lib/pro';
 import { loadSources } from '../lib/catalog';
+import { livePyCourses } from '../data/python/courses';
 const countries = Object.entries(COUNTRY_NAMES).sort((a, b) => a[1].localeCompare(b[1]));
 const { azure } = await loadSources();
-const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.code, name: c.name, lessons: c.lessons ?? 0 }]));
+const courses = Object.fromEntries([
+  ...azure.courses.map((c) => [c.slug, { code: c.code, name: c.name, lessons: c.lessons ?? 0 }]),
+  ...livePyCourses.map((c) => [c.slug, { code: c.code, name: c.name, lessons: c.modules.reduce((n, m) => n + (m.lessons?.length ?? 0), 0) }]),
+]);
 ---
 <BaseLayout title="My profile" description="Manage your MSDEVBUILD professional profile: experience, skills, certifications and your public page at msdevbuild.com/u/you." noindex>
   <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -29,7 +33,7 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
         <p class="eyebrow text-accent">My profile</p>
         <h1 class="display text-3xl sm:text-4xl">Your professional profile on MSDEVBUILD</h1>
         <p class="max-w-xl text-muted">
-          Build a profile like LinkedIn's, with your experience, skills and Azure Academy certifications, and share it at
+          Build a profile like LinkedIn's, with your experience, skills and your Azure Academy and Python Academy certifications, and share it at
           <b>msdevbuild.com/u/<i>you</i></b>. One account works here, on the blog and on Azure Academy.
         </p>
         <button type="button" class="btn btn-primary mt-2" data-account-signin>Sign in with Google</button>
@@ -37,7 +41,7 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
       </div>
       <ul class="tile justify-center space-y-3 text-sm">
         <li>✓ Free, and optional.</li>
-        <li>✓ Your certifications from Azure Academy, with links anyone can check.</li>
+        <li>✓ Certificates from Azure Academy and Python Academy appear automatically, with links anyone can check.</li>
         <li>✓ Share on LinkedIn with your own preview card.</li>
         <li>✓ You decide what is public and whether search engines show it.</li>
       </ul>
@@ -116,8 +120,8 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
 
           <!-- Certifications -->
           <section id="certifications" class="ed-card" aria-labelledby="cert-h">
-            <div class="ed-hrow"><h2 id="cert-h" class="ed-h">Licenses &amp; certifications</h2><button type="button" class="ed-add" data-import>↻ Import from Azure Academy</button></div>
-            <p class="text-sm text-muted">Practice certificates, passed mock exams and course progress from <a class="text-accent underline" href={BRAND.azure}>Azure Academy</a>. Tick what to show. These are practice results, not Microsoft certifications.</p>
+            <div class="ed-hrow"><h2 id="cert-h" class="ed-h">Licenses &amp; certifications</h2><button type="button" class="ed-add" data-import>↻ Refresh</button></div>
+            <p class="text-sm text-muted">Added automatically: certificates, passed exams and course progress from <a class="text-accent underline" href={BRAND.azure}>Azure Academy</a> and <a class="text-accent underline" href="/python/">Python Academy</a>. Untick anything you don't want to show. These are MSDEVBUILD results, not Microsoft, Python Software Foundation or other vendor certifications.</p>
             <ul class="ed-certs" data-certs></ul>
             <p class="status" data-status="import" role="status" aria-live="polite"></p>
           </section>
@@ -199,6 +203,7 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
     serializeAchievements, importAzureAchievements, strength, linkedInShareUrl, linkedInPost, linkedInAddCertUrl,
     type Role, type School, type Achievement, type CourseInfo,
   } from '../lib/pro';
+  import { pythonAchievements, mergeAchievements, hiddenKeys, setHidden } from '../lib/python/achievements';
 
   const COURSES: Record<string, CourseInfo> = JSON.parse(document.getElementById('courses')!.textContent || '{}');
   const BASE = ['name', 'headline', 'bio', 'country', 'linkedin', 'github', 'website'] as const;
@@ -369,14 +374,19 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
   /* ---------------- certifications ---------------- */
   function paintCerts() {
     const ul = $('[data-certs]');
-    if (!found.length) { ul.innerHTML = '<li class="ed-empty">Nothing imported yet. Press Import after studying on Azure Academy while signed in.</li>'; return; }
+    if (!found.length) { ul.innerHTML = '<li class="ed-empty">Nothing yet. Finish a lesson, pass an exam or earn a certificate on Azure Academy or Python Academy and it appears here automatically.</li>'; return; }
     ul.replaceChildren(...found.map((a) => {
       const li = document.createElement('li');
       const lab = document.createElement('label');
       lab.className = 'ed-cert';
       const box = document.createElement('input');
       box.type = 'checkbox'; box.checked = shown.has(achKey(a));
-      box.addEventListener('change', () => { box.checked ? shown.add(achKey(a)) : shown.delete(achKey(a)); touch(); });
+      box.addEventListener('change', () => {
+        box.checked ? shown.add(achKey(a)) : shown.delete(achKey(a));
+        // Remember unticked ones so automatic syncing never shows them again.
+        if (me) { const h = hiddenKeys(me.uid); box.checked ? h.delete(achKey(a)) : h.add(achKey(a)); setHidden(me.uid, h); }
+        touch();
+      });
       const t = document.createElement('span');
       const b = document.createElement('b'); b.textContent = a.title;
       const d = document.createElement('small'); d.textContent = [a.detail, a.date].filter(Boolean).join(' · ');
@@ -393,19 +403,41 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
       return li;
     }));
   }
+  /**
+   * Pull in everything earned on Azure Academy (Firestore) and Python Academy (this browser).
+   * Runs on every visit; when something new or changed turns up, a published profile is
+   * updated straight away, so a new certificate shows on /u/you without pressing anything.
+   */
+  async function syncAchievements(manual: boolean) {
+    if (!me) return;
+    if (manual) status('import', 'Checking Azure Academy and Python Academy…');
+    const shownNow = () => serializeAchievements(found.filter((a) => shown.has(achKey(a))));
+    const before = shownNow();
+    let azureFailed = false;
+    const azure = await importAzureAchievements(COURSES, FIRESTORE_REST).catch(() => { azureFailed = true; return [] as Achievement[]; });
+    const hidden = hiddenKeys(me.uid);
+    found = mergeAchievements(found, [...azure, ...pythonAchievements()], new Set());
+    shown = new Set(found.map(achKey).filter((k) => !hidden.has(k)));
+    paintCerts(); paintStrength();
+    const changed = shownNow() !== before;
+    if (changed && published && !dirty) {
+      try {
+        published = await publishPublic(draft(), published.username);
+        status('import', 'New achievements were added to your public profile.', 'good');
+      } catch { status('import', 'New achievements found. Press Save to add them to your public profile.'); dirty = true; status('save', 'Unsaved changes'); }
+    } else if (changed && !published) {
+      try { localStorage.setItem(draftKey(), JSON.stringify(draft())); } catch { /* blocked */ }
+      status('import', 'New achievements added. Publish your profile to show them at your link.', 'good');
+    } else if (changed) {
+      touch();
+    } else if (manual) {
+      status('import', azureFailed ? 'Could not read Azure Academy right now. Python Academy is up to date.' : found.length ? 'Everything is up to date.' : 'Nothing yet. Finish a lesson or pass an exam while signed in.', azureFailed ? 'bad' : '');
+    }
+  }
   $('[data-import]').addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
-    btn.disabled = true; status('import', 'Reading your Azure Academy progress…');
-    try {
-      const got = await importAzureAchievements(COURSES, FIRESTORE_REST);
-      const known = new Set(found.map(achKey));
-      for (const a of got) {
-        if (known.has(achKey(a))) found = found.map((x) => (achKey(x) === achKey(a) ? a : x));
-        else { found.push(a); shown.add(achKey(a)); }
-      }
-      paintCerts(); touch();
-      status('import', got.length ? `Found ${got.length}. Tick what to show, then Save.` : 'Nothing yet. Study on Azure Academy while signed in, then import again.', got.length ? 'good' : '');
-    } catch { status('import', 'Could not read Azure Academy right now. Try again in a moment.', 'bad'); }
+    btn.disabled = true;
+    await syncAchievements(true);
     btn.disabled = false;
   });
 
@@ -444,6 +476,7 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
       paintRows('role'); paintRows('school'); paintSkills(); paintCerts(); paintPublicState(); paintStrength();
       status('save', ''); dirty = false;
       void checkUsername();
+      void syncAchievements(false);
       if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
     } catch {
       loadedFor = '';

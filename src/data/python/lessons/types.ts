@@ -57,6 +57,14 @@ export interface Lesson {
   interview?: { level: 'beginner' | 'intermediate' | 'advanced'; q: string; a: string }[];
   /** Step-by-step mode. Lessons without steps show only the full lesson. */
   steps?: Step[];
+  /** Lesson quest framing: one-line mission and the badge earned at the end. */
+  quest?: Quest;
+}
+
+export interface Quest {
+  /** One short sentence: what the learner is helping with. */
+  mission: string;
+  badge: { icon: string; name: string };
 }
 
 /** Code block helper: keeps backslashes as typed (so "\n" stays two characters) and trims the edges. */
@@ -69,10 +77,14 @@ export const py = (s: TemplateStringsArray) => s.raw[0].replace(/^\n/, '').repla
  *   fill    tap tokens into the ___ blanks of `template`, in order
  *   order   tap the lines into the right order (`lines` is the correct order)
  *   code    write a few lines; `test` runs like a challenge test
+ *   trace   run `code` one line at a time and watch the variable boxes and output change (traced at build time)
+ *   sort    drag each item into the right bucket (`items[].b` is the bucket index)
  */
 export type Step =
   | { kind: 'learn'; title: string; text: string; code?: string }
   | { kind: 'choice'; title: string; text?: string; code?: string; options: string[]; answer: number; why: string; predict?: boolean }
   | { kind: 'fill'; title: string; text?: string; template: string; tokens: string[]; answer: string[]; why: string }
   | { kind: 'order'; title: string; text?: string; lines: string[]; why: string }
-  | { kind: 'code'; title: string; text: string; starter: string; solution: string; test: string; hint: string };
+  | { kind: 'code'; title: string; text: string; starter: string; solution: string; test: string; hint: string }
+  | { kind: 'trace'; title: string; text?: string; code: string }
+  | { kind: 'sort'; title: string; text?: string; buckets: string[]; items: { t: string; b: number }[]; why: string };

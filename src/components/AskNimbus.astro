@@ -16,9 +16,20 @@
  */
 import NimbusBot from '@msdevbuild/config/components/NimbusBot.astro';
 import { FAQ } from '../data/faq';
+import { courseLessons } from '../data/python';
+import { pyCourse } from '../data/python/courses';
 const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
+// Python Core lessons in order, for the home card's ring and "next lesson" (keys match lib/python/progress.ts).
+const core = pyCourse('py-101');
+const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.lesson.slug}`, t: r.lesson.title, u: r.href })) : [];
 ---
 <div id="nimbus" class="nim" data-msdb-feature="askNimbus">
+  <div id="nim-bubble" class="nim-bubble" role="status" hidden>
+    <button type="button" class="nim-bubble-x" data-nim-bubble-close aria-label="Dismiss">✕</button>
+    <p class="nim-bubble-t" id="nim-bubble-t"></p>
+    <p class="nim-bubble-s" id="nim-bubble-s"></p>
+    <div class="nim-bubble-btns" id="nim-bubble-btns"></div>
+  </div>
   <button id="nim-fab" type="button" class="nim-fab nimbus-glass" aria-expanded="false" aria-controls="nim-panel" aria-label="Ask Nimbus, the MSDEVBUILD guide">
     <span class="nim-fab-bot"><NimbusBot size={50} tap /></span>
     <span class="nim-fab-txt">Ask Nimbus</span>
@@ -43,6 +54,7 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
     <p class="nim-note">Answers come from MSDEVBUILD pages and stay on your device. No AI service.</p>
   </section>
   <script type="application/json" id="nim-faq" set:html={JSON.stringify(faq)} />
+  <script type="application/json" id="nim-py" set:html={JSON.stringify(pyLessons)} />
 </div>
 
 <script>
@@ -51,7 +63,7 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   type Hint = { uid: string; name: string } | null;
   type Quiz = { q: string; options: string[]; answer: number; why: string };
   type LessonCtx = { title: string; code: string; syntax: string; answer: string; story: string; eli10: string; realWorld: string; tip: string; learn: string[]; explain: string[]; quiz: Quiz[]; next: { title: string; href: string } | null };
-  import { load as loadPy, levelFor } from '../lib/python/progress';
+  import { load as loadPy, levelFor, streak } from '../lib/python/progress';
   import { loadCert, certUrl } from '../lib/python/certificate';
   import { sfx } from '../lib/python/sfx';
 
@@ -62,6 +74,7 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   const form = document.getElementById('nim-form') as HTMLFormElement;
   const input = document.getElementById('nim-q') as HTMLInputElement;
   const FAQ: Faq[] = JSON.parse(document.getElementById('nim-faq')!.textContent || '[]');
+  const PY: { k: string; t: string; u: string }[] = JSON.parse(document.getElementById('nim-py')?.textContent || '[]');
   const ava = panel.querySelector<SVGElement>('.nim-ava svg');
   const status = document.getElementById('nim-status')!;
   const lessonEl = document.getElementById('nim-lesson');
@@ -90,7 +103,8 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   function say(who: 'bot' | 'me', text: string, extra?: (box: HTMLElement) => void, m = 'talk') {
     const post = () => {
       const box = el('div', `nim-msg nim-${who}`);
-      box.append(el('p', '', text));
+      if (text) box.append(el('p', '', text));
+      else box.classList.add('nim-wide');
       extra?.(box);
       log.append(box);
       log.scrollTop = log.scrollHeight;
@@ -130,27 +144,106 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   }
 
   const TUTOR = ['🧒 Explain it simply', '📖 Tell me a story', '🏢 Real example', '💻 Show the code', '⚠️ Common mistake', '❓ Quiz me', '📌 Key points', '▶ Run it'];
+  const firstName = () => (user()?.name || '').trim().split(/\s+/)[0] || '';
+  /** "Good evening, Priya" signed in, "Good evening" signed out; late at night, a gentle "Studying late?". */
+  const greeting = () => {
+    const h = new Date().getHours();
+    const n = firstName();
+    if (h >= 22 || h < 5) return n ? `Studying late, ${n}? 🌙` : 'Studying late? 🌙';
+    const part = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    return n ? `${part}, ${n} 👋` : `${part} 👋`;
+  };
+
+  /** Python Core progress: % done, streak, level, and the lesson to do next (where they left off first). */
+  function pyState() {
+    const p = loadPy();
+    const isDone = (k: string) => !!p.lessons[k]?.done;
+    const done = PY.filter((l) => isDone(l.k)).length;
+    const last = p.last && PY.find((l) => l.u === p.last!.href && !isDone(l.k));
+    const next = last || PY.find((l) => !isDone(l.k)) || null;
+    return { p, done, total: PY.length, pct: PY.length ? Math.round((done * 100) / PY.length) : 0, next, days: streak(p), lv: levelFor(p.xp), started: done > 0 || p.xp > 0 };
+  }
+
+  const RING = (pct: number) => `<svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true" focusable="false"><circle cx="31" cy="31" r="26" fill="none" stroke="var(--border)" stroke-width="7"/><circle cx="31" cy="31" r="26" fill="none" stroke="url(#nim-ring-g)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(163.4 * pct) / 100} 163.4" transform="rotate(-90 31 31)"/><defs><linearGradient id="nim-ring-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#62e6ff"/></linearGradient></defs></svg>`;
+  function tile(icon: string, title: string, note: string, act: (() => void) | string, extra?: (t: HTMLElement) => void) {
+    const t = (typeof act === 'string' ? el('a', 'nim-tile') : el('button', 'nim-tile')) as HTMLAnchorElement & HTMLButtonElement;
+    if (typeof act === 'string') t.href = act; else { t.type = 'button'; t.addEventListener('click', act); }
+    t.append(el('span', 'nim-tile-i', icon), el('b', '', title), el('span', 'nim-tile-n', note));
+    extra?.(t);
+    return t;
+  }
+
+  /** The personal home card, like Azure Academy's: greeting, progress ring, streak, next lesson, quick actions. */
+  function homeCard(box: HTMLElement) {
+    const u = user();
+    const s = pyState();
+    const card = el('div', 'nim-home');
+    const top = el('div', 'nim-home-top');
+    if (s.started) {
+      const ring = el('div', 'nim-ring');
+      ring.innerHTML = RING(s.pct);
+      ring.append(el('span', '', `${s.pct}%`));
+      ring.setAttribute('role', 'img');
+      ring.setAttribute('aria-label', `${s.pct}% of Python Core done`);
+      top.append(ring);
+    }
+    const w = el('div', 'nim-home-w');
+    w.append(el('p', 'nim-hello', greeting()));
+    w.append(el('p', 'nim-home-sub', s.started
+      ? `${s.lv.icon} ${s.lv.name} · ${s.p.xp} XP${s.days > 1 ? ` · 🔥 ${s.days} days in a row` : ''}`
+      : u ? 'What shall we do today?' : 'I find articles, Python lessons and System Design topics.'));
+    top.append(w);
+    card.append(top);
+    if (s.next && (s.started || inPython)) {
+      const n = el('p', 'nim-next');
+      n.append(el('span', 'nim-next-l', s.started ? 'Next' : 'Start'), s.next.t);
+      card.append(n);
+      const go = el('a', 'nim-cta', s.started ? 'Continue lesson' : 'Start lesson 1') as HTMLAnchorElement;
+      go.href = s.next.u;
+      const prog = el('button', 'nim-cta nim-cta-2', '📈 My progress') as HTMLButtonElement;
+      prog.type = 'button';
+      prog.addEventListener('click', () => ask('📈 What is my progress?'));
+      const r = el('div', 'nim-row');
+      r.append(go, prog);
+      card.append(r);
+    } else if (s.started && !s.next) {
+      card.append(el('p', 'nim-next', `🎉 Every Python Core lesson done. Time for the final exam.`));
+    }
+    const tiles = el('div', 'nim-tiles');
+    tiles.append(
+      tile('💬', 'Ask a question', 'Articles, lessons, topics', () => input.focus()),
+      inPython || s.started ? tile('▶', 'Playground', 'Run Python now', '/python/playground/') : tile('🐍', 'Learn Python', 'Free, from zero', '/python/'),
+      tile('🧩', 'System Design', 'Nine topic groups', '/system-design/'),
+      u ? tile('👤', 'My profile', 'Edit, go public', '/profile/') : tile('🔑', 'Sign in', 'One account, every site', () => {}, (t) => (t.dataset.accountSignin = '')),
+    );
+    card.append(tiles);
+    box.append(card);
+  }
+
+  /** Set by a fresh sign-in, shown once at the top of the next hello(). */
+  let welcomeNote = '';
   function hello() {
     log.replaceChildren();
     queue = Promise.resolve();
     quizScore = { right: 0, asked: 0 };
     const u = user();
-    const first = u ? u.name.split(' ')[0] : '';
     input.placeholder = lesson ? `Ask about ${lesson.title}…` : inPython ? 'Ask about Python, your progress, certificate…' : 'Ask about a topic, your profile, Azure…';
+    if (welcomeNote) {
+      say('bot', welcomeNote, (b) => b.classList.add('nim-welcome'), 'cheer');
+      welcomeNote = '';
+    }
     if (lesson) {
       status.textContent = `Tutor · ${lesson.title}`;
-      say('bot', `${first ? `Hi ${first}! ` : 'Hi! '}I am your tutor for "${lesson.title}". Pick how you want to learn it, or ask me anything.`, undefined, 'wave');
+      say('bot', `${greeting()} I am your tutor for "${lesson.title}". Pick how you want to learn it, or ask me anything.`, undefined, 'wave');
       chips(TUTOR);
       return;
     }
     status.textContent = inPython ? 'Your Python study buddy' : 'Your MSDEVBUILD guide';
-    if (inPython) {
-      say('bot', `${first ? `Hi ${first}! ` : 'Hi! '}I am Nimbus, your Python study buddy. Where shall we go?`, undefined, 'wave');
-      chips(['🚀 Where do I start?', '📈 What is my progress?', '🏆 My certificate', '🗺️ Python roadmaps', '▶ Open the playground']);
-      return;
-    }
-    say('bot', u ? `Hi ${first}! What would you like to do?` : 'Hi, I am Nimbus. I can find articles, Python lessons and System Design topics, or help with your account. What are you looking for?', undefined, 'wave');
-    chips(u ? ['Edit my profile', 'My public profile', '🐍 Learn Python', 'System Design topics'] : ['What is MSDEVBUILD?', '🐍 Learn Python', 'System Design topics', 'Find an article']);
+    say('bot', '', homeCard, 'wave');
+    if (inPython) chips(['🚀 Where do I start?', '🏆 My certificate', '🗺️ Python roadmaps']);
+    else chips(u ? ['My public profile', 'Find an article', '🗺️ Python roadmaps'] : ['What is MSDEVBUILD?', 'Find an article', 'Azure practice']);
+    // The welcome reads from the top: greeting and ring first, not scrolled past.
+    queue = queue.then(() => { log.scrollTop = 0; });
   }
 
   /* ---------------- Lesson tutor */
@@ -208,13 +301,13 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   /* ---------------- Python Academy guide */
   function python(q: string): boolean {
     const c = q.replace(/^[^\w]+/u, '').toLowerCase();
-    if (/learn python|^python$/.test(c)) { say('bot', 'Python Academy teaches Python from zero to job-ready, free. Every lesson runs real Python in your browser and animates what the code does.', (b) => { link(b, 'Start Python Core', '/python/py-101/learn/', '60 lessons'); link(b, 'Python home', '/python/'); }); return true; }
+    if (/learn python|^python$/.test(c)) { say('bot', 'Python Academy teaches Python from zero to job-ready, free. Every lesson runs real Python in your browser and animates what the code does.', (b) => { link(b, 'Start Python Core', '/python/py-101/learn/', `${PY.length} lessons`); link(b, 'Python home', '/python/'); }); return true; }
     if (/where do i start|start learning|begin/.test(c)) { say('bot', 'Start with PY-101 Python Core. Lesson 1 takes about ten minutes.', (b) => { link(b, 'Lesson 1: What is Python?', '/python/py-101/what-is-python/'); link(b, 'Course dashboard', '/python/py-101/learn/'); }); return true; }
     if (/my progress|how am i doing|progress/.test(c)) {
       const p = loadPy();
       const done = Object.entries(p.lessons).filter(([k, v]) => k.startsWith('py-101/') && v.done).length;
       const lv = levelFor(p.xp);
-      say('bot', `${lv.icon} Level ${lv.level}, ${lv.name}: ${p.xp} XP. You have completed ${done} of 60 Python Core lessons.`, (b) => {
+      say('bot', `${lv.icon} Level ${lv.level}, ${lv.name}: ${p.xp} XP. You have completed ${done} of ${PY.length} Python Core lessons.`, (b) => {
         if (p.last) link(b, `Continue: ${p.last.title}`, p.last.href);
         link(b, 'Open my dashboard', '/python/py-101/learn/');
       }, done ? 'cheer' : 'talk');
@@ -356,7 +449,72 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
     const cmd = t.dataset.tutorCmd;
     if (cmd) void ask({ simple: '🧒 Explain it simply', story: '📖 Tell me a story', quiz: '❓ Quiz me', teach: '📌 Key points' }[cmd] ?? cmd);
   });
-  window.addEventListener('msdb-auth', () => { if (!panel.hidden) hello(); else log.replaceChildren(); });
+  /* ---------------- welcome after sign-in, and a once-a-day "welcome back" ---------------- */
+  const bubble = document.getElementById('nim-bubble')!;
+  const GREETED = 'msdb-nimbus-greeted';
+  const todayKey = () => new Date().toISOString().slice(0, 10);
+  const markGreeted = () => { try { localStorage.setItem(GREETED, todayKey()); } catch { /* blocked */ } };
+  const hideBubble = () => { bubble.classList.remove('is-in'); setTimeout(() => (bubble.hidden = true), 200); };
+  bubble.querySelector('[data-nim-bubble-close]')!.addEventListener('click', hideBubble);
+  fab.addEventListener('click', hideBubble);
+
+  // Signed out → signed in on this page (Google, or quietly from another MSDEVBUILD site): Nimbus opens and says welcome.
+  let wasIn = user();
+  window.addEventListener('msdb-auth', (e) => {
+    const now = (e as CustomEvent<Hint>).detail;
+    const fresh = !!now && !wasIn;
+    wasIn = now;
+    if (fresh) {
+      let seen = false;
+      try { seen = sessionStorage.getItem('msdb-nimbus-welcomed') === now!.uid; sessionStorage.setItem('msdb-nimbus-welcomed', now!.uid); } catch { /* blocked */ }
+      if (!seen) {
+        markGreeted();
+        hideBubble();
+        const n = firstName();
+        welcomeNote = `🎉 Welcome${n ? `, ${n}` : ''}! You are signed in. The same account works on this site, the blog and Azure Academy.`;
+        log.replaceChildren();
+        if (panel.hidden) open(true); else hello();
+        return;
+      }
+    }
+    if (!panel.hidden) hello(); else log.replaceChildren();
+  });
+
+  // Once a day, for someone signed in or learning Python: a small bubble by the button with their next step.
+  // Never for automation (unless a QA run sets msdb-nimbus-qa), never on top of the open chat or a dialog.
+  (() => {
+    let qa = false, greeted = '';
+    try { qa = localStorage.getItem('msdb-nimbus-qa') === '1'; greeted = localStorage.getItem(GREETED) || ''; } catch { return; }
+    if ((navigator.webdriver && !qa) || greeted === todayKey()) return;
+    const s = pyState();
+    const u = user();
+    if (!u && !s.started) return;
+    if (/\/(exam|certificate)\//.test(location.pathname)) return;
+    setTimeout(() => {
+      if (!panel.hidden || document.querySelector('dialog[open]')) return;
+      const n = firstName();
+      const onNext = s.next && s.next.u === location.pathname;
+      document.getElementById('nim-bubble-t')!.textContent = `Welcome back${n ? `, ${n}` : ''} 👋`;
+      document.getElementById('nim-bubble-s')!.textContent = s.started && s.next && !onNext
+        ? `${s.days > 1 ? `🔥 ${s.days} days in a row. ` : ''}Next up: ${s.next.t}`
+        : s.started ? `Python Core: ${s.pct}% done. Keep going!` : 'Ask me anything, or pick up where you left off.';
+      const btns = document.getElementById('nim-bubble-btns')!;
+      btns.replaceChildren();
+      if (s.started && s.next && !onNext) {
+        const go = el('a', 'nim-cta', 'Continue') as HTMLAnchorElement;
+        go.href = s.next.u;
+        btns.append(go);
+      }
+      const chat = el('button', `nim-cta${btns.childElementCount ? ' nim-cta-2' : ''}`, 'Open Nimbus') as HTMLButtonElement;
+      chat.type = 'button';
+      chat.addEventListener('click', () => { hideBubble(); open(true); });
+      btns.append(chat);
+      markGreeted();
+      bubble.hidden = false;
+      requestAnimationFrame(() => bubble.classList.add('is-in'));
+      mood('wave', 1600);
+    }, 2500);
+  })();
 </script>
 
 <style is:global>
@@ -410,4 +568,39 @@ const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
   .nim-opt:disabled { cursor: default; }
   @media (prefers-reduced-motion: reduce) { .nim-panel, .nim-msg, .nim-typing span { animation: none !important; } }
   .nim-note { margin: 0; padding: 0 .8rem .6rem; font-size: .7rem; color: var(--text-muted); text-align: center; }
+
+  /* Home card (Azure Academy style) */
+  .nim-wide { max-width: 100%; width: 100%; padding: 0 !important; border: 0 !important; background: none !important; }
+  .nim-home { padding: .9rem; border-radius: 1.1rem; border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); background: radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%), var(--bg); }
+  .nim-home-top { display: flex; align-items: center; gap: .75rem; }
+  .nim-ring { position: relative; flex: none; width: 62px; height: 62px; }
+  .nim-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: .85rem; }
+  .nim-home-w { min-width: 0; }
+  .nim-hello { margin: 0; font-size: 1.1rem; font-weight: 800; line-height: 1.25; }
+  .nim-home-sub { margin: .15rem 0 0; font-size: .8rem; color: var(--text-muted); }
+  .nim-next { margin: .8rem 0 0; font-size: .85rem; font-weight: 600; }
+  .nim-next-l { display: inline-block; margin-right: .4rem; padding: .05rem .45rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  .nim-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+  .nim-row .nim-cta, .nim-bubble .nim-cta { margin-top: 0; text-decoration: none; font-size: .82rem; }
+  a.nim-cta { display: inline-block; }
+  .nim-cta-2 { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  .nim-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .75rem; }
+  .nim-tile { display: grid; gap: .1rem; padding: .55rem .6rem; border-radius: .8rem; border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  .nim-tile:hover { border-color: var(--accent); }
+  .nim-tile-i { font-size: 1.05rem; }
+  .nim-tile b { font-size: .82rem; }
+  .nim-tile-n { font-size: .7rem; color: var(--text-muted); }
+  .nim-welcome { border-color: color-mix(in srgb, #107c10 40%, var(--border)) !important; background: color-mix(in srgb, #107c10 8%, var(--bg)) !important; font-weight: 600; }
+
+  /* Once-a-day "welcome back" bubble beside the button */
+  .nim-bubble { position: absolute; right: 0; bottom: calc(100% + .7rem); width: min(18rem, calc(100vw - 2rem)); padding: .8rem .9rem; border-radius: 1.1rem 1.1rem .3rem 1.1rem; border: 1px solid var(--glass-line, var(--border)); background: var(--bg); box-shadow: 0 24px 50px -18px rgb(0 25 60 / .45); opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; }
+  .nim-bubble.is-in { opacity: 1; transform: none; }
+  .nim-bubble[hidden] { display: none; }
+  .nim.is-open .nim-bubble { display: none; }
+  .nim-bubble-t { margin: 0 1.4rem 0 0; font-weight: 800; }
+  .nim-bubble-s { margin: .2rem 0 0; font-size: .82rem; color: var(--text-muted); }
+  .nim-bubble-btns { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+  .nim-bubble-x { position: absolute; top: .45rem; right: .45rem; width: 1.6rem; height: 1.6rem; border: 0; border-radius: 999px; background: none; color: var(--text-muted); cursor: pointer; }
+  .nim-bubble-x:hover { background: var(--bg-subtle); }
+  @media (prefers-reduced-motion: reduce) { .nim-bubble { transition: none; } }
 </style>

@@ -48,7 +48,7 @@ export const GET: APIRoute = async ({ props }) => {
   <text x="360" y="230" font-size="60" font-weight="800" fill="#fff">${x(cut(p.name, 26))}</text>
   <text x="360" y="290" font-size="30" fill="#e8f2fc">${x(role)}</text>
   ${where ? `<text x="360" y="340" font-size="24" fill="#bcd9f7">${x(cut(where, 50))}</text>` : ''}
-  ${certs ? `<text x="360" y="410" font-size="24" font-weight="700" fill="#ffd96b">🏅 ${certs} Azure Academy achievement${certs > 1 ? 's' : ''}</text>` : ''}
+  ${certs ? `<text x="360" y="410" font-size="24" font-weight="700" fill="#ffd96b">🏅 ${certs} academy achievement${certs > 1 ? 's' : ''}</text>` : ''}
   ${chips}
   <image href="${logo}" x="80" y="530" width="40" height="40"/>
   <text x="132" y="560" font-size="24" font-weight="800" fill="#fff">MSDEVBUILD</text>
