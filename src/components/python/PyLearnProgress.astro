@@ -1,0 +1,30 @@
+---
+/** Paints Python Academy progress into the shared learning screens. Include on any page that shows them. */
+---
+<script>
+  import { paintLearn } from '@msdevbuild/config/learn';
+  import { load, levelFor, streak } from '../../lib/python/progress';
+  const paint = () => {
+    const p = load();
+    paintLearn({
+      done: (k) => Boolean(p.lessons[k]?.done),
+      xp: p.xp,
+      streak: streak(p),
+      level: levelFor(p.xp),
+      lastUrl: p.last?.href,
+      stats: (keys) => {
+        const course = keys[0]?.split('/')[0] ?? '';
+        const exams = p.exams[course] ?? [];
+        const best = exams.reduce((b, a) => Math.max(b, a.pct), -1);
+        return {
+          challenges: String(keys.filter((k) => p.lessons[k]?.challenge).length),
+          robot: `${p.labs['robot-maze'] ?? 0} / 5`,
+          exam: best >= 0 ? `${best}%` : 'Not yet',
+        };
+      },
+    });
+  };
+  paint();
+  window.addEventListener('pyprogress', paint);
+  window.addEventListener('storage', paint);
+</script>

@@ -1,0 +1,205 @@
+---
+/**
+ * Game lab: steer a robot through mazes with real Python. Five levels, from
+ * calling a function to while loops with if/else. The robot API is injected
+ * as a prelude (src/data/python/robot.ts); the run returns the robot's moves,
+ * which this page animates. Ad-free (config.ts): it is a game, not an article.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PyEditor from '../../../components/python/PyEditor.astro';
+import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
+import { ROBOT_LEVELS } from '../../../data/python';
+import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
+
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/py-101/' }, { name: 'Robot Maze', href: '/python/labs/robot-maze/' }];
+const faq = [
+  { q: 'Is Robot Maze a good way to learn Python loops?', a: 'Yes. Each level is built so the obvious copy-paste answer stops working: level 3 rewards a for loop, level 4 changes length every run so only a while loop wins, and level 5 needs if/else inside a loop.' },
+  { q: 'Is this real Python?', a: 'Yes. Your code runs in real CPython 3 in your browser (Pyodide). The only extra things are the robot commands: move(), turn_left(), turn_right(), front_is_clear() and at_goal().' },
+  { q: 'What age is Robot Maze for?', a: 'Anyone who can read the instructions, from about age 10 up. Adults starting Python use it too, because seeing a robot hit a wall makes a logic bug obvious.' },
+];
+const schema = [
+  breadcrumbSchema(crumbs),
+  { '@type': 'LearningResource', name: 'Python Robot Maze', url: abs('/python/labs/robot-maze/'), learningResourceType: 'Game', educationalLevel: 'Beginner', teaches: ['Python functions', 'for loops', 'while loops', 'if/else'], isAccessibleForFree: true, author: { '@id': 'https://msdevbuild.com/#person' }, publisher: { '@id': 'https://msdevbuild.com/#organization' } },
+  faqSchema(faq),
+];
+const first = ROBOT_LEVELS[0];
+---
+<BaseLayout title="Python Robot Maze Game for Beginners" description="Free Python game for beginners: steer a robot through 5 mazes with real Python code. Learn functions, for loops, while loops and if/else as you play." schema={schema}>
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6" data-robot>
+    <script type="application/json" data-levels set:html={JSON.stringify(ROBOT_LEVELS)} />
+    <Breadcrumbs items={crumbs} />
+    <div class="mt-5 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="eyebrow text-accent">Game lab · PY-101 to PY-201</p>
+        <h1 class="display mt-2 text-4xl tracking-tight">Robot Maze</h1>
+        <p class="mt-2 max-w-2xl text-muted">Write Python to get the robot to the flag. Each level needs one new idea.</p>
+      </div>
+      <p class="chip" data-xp>0 XP</p>
+    </div>
+
+    <nav class="rm-levels mt-6" aria-label="Levels">
+      {ROBOT_LEVELS.map((lv) => <button type="button" data-level={lv.n}><span>Level {lv.n}</span>{lv.title}</button>)}
+    </nav>
+
+    <div class="rm-grid mt-6">
+      <section aria-labelledby="rm-title">
+        <h2 id="rm-title" class="text-xl font-bold" data-title>Level 1: {first.title}</h2>
+        <p class="chip mt-2" data-concept>{first.concept}</p>
+        <p class="mt-3" data-goal>{first.goal}</p>
+        <div class="rm-board mt-4" data-board role="img" aria-label="Maze"></div>
+        <p class="rm-msg mt-3" data-msg role="status" aria-live="polite">Press Run to send your program to the robot.</p>
+        <div class="tile mt-4 text-sm">
+          <p class="font-bold">Robot commands</p>
+          <ul class="rm-cmds">
+            <li><code>move()</code> one square forward</li>
+            <li><code>turn_left()</code> / <code>turn_right()</code> turn on the spot</li>
+            <li><code>front_is_clear()</code> True if no wall ahead</li>
+            <li><code>at_goal()</code> True when on the flag</li>
+          </ul>
+        </div>
+      </section>
+      <section>
+        <PyEditor id="robot-editor" code={first.starter} label="Robot program" minLines={9} timeoutMs={8000} file="robot.py" />
+        <details class="mt-3"><summary class="cursor-pointer font-semibold text-accent">Need a hint?</summary><pre class="rm-hint" data-hint>{first.hint}</pre></details>
+      </section>
+    </div>
+
+    <section class="mx-auto mt-12 max-w-3xl">
+      <h2 class="text-2xl font-bold">Questions people ask</h2>
+      {faq.map((f) => <div class="mt-4"><h3 class="font-bold">{f.q}</h3><p class="mt-1 text-muted">{f.a}</p></div>)}
+      <p class="mt-6"><a href="/python/py-101/" class="font-semibold text-accent hover:underline">Learn the basics first in PY-101 Python Fundamentals →</a></p>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { buildPrelude, gridFor, type RobotLevel } from '../../../data/python/robot';
+  import { load, update, XP } from '../../../lib/python/progress';
+
+  const root = document.querySelector<HTMLElement>('[data-robot]')!;
+  const levels: RobotLevel[] = JSON.parse(root.querySelector('[data-levels]')!.textContent!);
+  const editor = document.getElementById('robot-editor')!;
+  const board = root.querySelector<HTMLElement>('[data-board]')!;
+  const msg = root.querySelector<HTMLElement>('[data-msg]')!;
+  const DIRS = 'NESW';
+  let level = levels[0];
+  let grid = gridFor(level);
+  let animating = 0;
+
+  function draw(g: string[]) {
+    board.style.setProperty('--cols', String(g[0].length));
+    board.innerHTML = g.map((row) => [...row].map((c) => `<span class="c c-${c === '#' ? 'w' : c === 'G' ? 'g' : 'f'}">${c === 'G' ? '🏁' : ''}</span>`).join('')).join('') + '<span class="bot" aria-hidden="true">🤖</span>';
+    const y = g.findIndex((r) => r.includes('S'));
+    place(g[y].indexOf('S'), y, DIRS.indexOf(level.dir));
+    board.setAttribute('aria-label', `Maze, ${g[0].length} by ${g.length} squares. The robot starts facing ${({ N: 'up', E: 'right', S: 'down', W: 'left' } as const)[level.dir]}.`);
+  }
+  function place(x: number, y: number, d: number, crash = false) {
+    const bot = board.querySelector<HTMLElement>('.bot')!;
+    bot.style.setProperty('--x', String(x));
+    bot.style.setProperty('--y', String(y));
+    bot.style.setProperty('--r', `${d * 90 - 90}deg`);
+    bot.classList.toggle('crash', crash);
+  }
+
+  function select(n: number) {
+    level = levels[n - 1];
+    grid = gridFor(level);
+    clearInterval(animating);
+    root.querySelector('[data-title]')!.textContent = `Level ${level.n}: ${level.title}`;
+    root.querySelector('[data-concept]')!.textContent = level.concept;
+    root.querySelector('[data-goal]')!.textContent = level.goal;
+    root.querySelector('[data-hint]')!.textContent = level.hint;
+    msg.textContent = 'Press Run to send your program to the robot.';
+    msg.dataset.kind = '';
+    editor.dispatchEvent(new CustomEvent('pye:load', { detail: { code: level.starter } }));
+    draw(grid);
+    paintLevels();
+  }
+
+  function paintLevels() {
+    const best = load().labs['robot-maze'] ?? 0;
+    root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) => {
+      const n = Number(b.dataset.level);
+      b.dataset.won = String(n <= best);
+      b.setAttribute('aria-current', String(n === level.n));
+    });
+    root.querySelector('[data-xp]')!.textContent = `${load().xp} XP`;
+  }
+
+  editor.addEventListener('pye:beforerun', ((e: CustomEvent<{ prelude: string }>) => {
+    clearInterval(animating);
+    grid = gridFor(level); // a fresh corridor on level 4
+    draw(grid);
+    e.detail.prelude = buildPrelude(grid, level.dir);
+    msg.textContent = 'Running…';
+    msg.dataset.kind = '';
+  }) as EventListener);
+
+  editor.addEventListener('pye:ran', ((e: CustomEvent) => {
+    const r = e.detail.result;
+    let lab: { actions: string[]; won: boolean; crash: string | null };
+    try { lab = JSON.parse(r.lab ?? ''); } catch { msg.textContent = r.error ? 'Your program stopped with an error. Read the output below the editor.' : 'Nothing happened.'; msg.dataset.kind = 'fail'; return; }
+    const y0 = grid.findIndex((row) => row.includes('S'));
+    let x = grid[y0].indexOf('S'), y = y0, d = DIRS.indexOf(level.dir), i = 0;
+    const D = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    const speed = Math.max(60, Math.min(260, 4000 / Math.max(1, lab.actions.length)));
+    animating = window.setInterval(() => {
+      const a = lab.actions[i++];
+      if (a === 'F') { x += D[d][0]; y += D[d][1]; place(x, y, d); }
+      else if (a === 'L') { d = (d + 3) % 4; place(x, y, d); }
+      else if (a === 'R') { d = (d + 1) % 4; place(x, y, d); }
+      else if (a === 'X') place(x, y, d, true);
+      if (i >= lab.actions.length) {
+        clearInterval(animating);
+        if (lab.won) {
+          const best = load().labs['robot-maze'] ?? 0;
+          update((p) => { if (level.n > best) { p.labs['robot-maze'] = level.n; p.xp += XP.labLevel; } });
+          msg.textContent = level.n < levels.length ? `🎉 Level ${level.n} done in ${lab.actions.length} commands. On to level ${level.n + 1}!` : '🏆 You finished every level. You now know functions, for, while and if/else.';
+          msg.dataset.kind = 'pass';
+          paintLevels();
+          if (level.n < levels.length) {
+            const next = document.createElement('button');
+            next.className = 'btn btn-primary btn-sm ml-2';
+            next.textContent = 'Next level →';
+            next.onclick = () => select(level.n + 1);
+            msg.append(next);
+          }
+        } else {
+          msg.textContent = lab.crash ? '💥 Crash! The robot hit a wall. Check which way it faces before each move().' : r.error ? 'The program stopped with an error before the flag. See the output.' : 'The robot stopped before the flag. Add more instructions.';
+          msg.dataset.kind = 'fail';
+        }
+      }
+    }, lab.actions.length ? speed : 0);
+  }) as EventListener);
+
+  root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((b) => b.addEventListener('click', () => select(Number(b.dataset.level))));
+  draw(grid);
+  paintLevels();
+</script>
+
+<style>
+  .rm-levels { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .rm-levels button { display: flex; flex-direction: column; align-items: flex-start; padding: .55rem .9rem; border-radius: .9rem; border: 1px solid var(--border); background: var(--glass); font-weight: 700; font-size: .9rem; cursor: pointer; }
+  .rm-levels button span { font-size: .7rem; font-weight: 600; color: var(--text-muted); }
+  .rm-levels button[data-won='true'] span::after { content: ' ✓'; color: #107c10; }
+  .rm-levels button[aria-current='true'] { border-color: var(--accent); background: var(--accent-soft); }
+  .rm-grid { display: grid; gap: 2rem; }
+  @media (min-width: 1024px) { .rm-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
+  .rm-board { --cell: min(3rem, calc((100vw - 3rem) / var(--cols))); position: relative; display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); width: max-content; max-width: 100%; border-radius: .8rem; overflow: hidden; border: 1px solid var(--border); }
+  @media (min-width: 1024px) { .rm-board { --cell: min(3rem, calc(44vw / var(--cols))); } }
+  .rm-board :global(.c) { display: grid; place-items: center; width: var(--cell); height: var(--cell); font-size: calc(var(--cell) * .55); }
+  .rm-board :global(.c-w) { background: #12203a; }
+  .rm-board :global(.c-f), .rm-board :global(.c-g) { background: #e8f3fc; box-shadow: inset 0 0 0 1px rgb(0 120 212 / .12); }
+  :global([data-theme='dark']) .rm-board :global(.c-f), :global([data-theme='dark']) .rm-board :global(.c-g) { background: #1b2a44; }
+  .rm-board :global(.bot) { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: var(--cell); height: var(--cell); font-size: calc(var(--cell) * .62); transform: translate(calc(var(--x) * var(--cell)), calc(var(--y) * var(--cell))); transition: transform .18s ease; }
+  .rm-board :global(.bot)::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 8%, #00b7c3 0 12%, transparent 13%); transform: rotate(calc(var(--r) + 90deg)); }
+  .rm-board :global(.bot.crash) { animation: shake .3s 2; filter: drop-shadow(0 0 6px #ff4d4d); }
+  @keyframes shake { 25% { margin-left: -4px; } 75% { margin-left: 4px; } }
+  @media (prefers-reduced-motion: reduce) { .rm-board :global(.bot) { transition: none; } .rm-board :global(.bot.crash) { animation: none; } }
+  .rm-msg { min-height: 1.5rem; font-weight: 700; }
+  .rm-msg[data-kind='pass'] { color: #107c10; }
+  .rm-msg[data-kind='fail'] { color: #b42318; }
+  .rm-cmds { display: grid; gap: .3rem; margin-top: .4rem; }
+  .rm-cmds code { padding: .05rem .35rem; border-radius: .3rem; background: var(--bg-subtle); }
+  .rm-hint { margin-top: .5rem; padding: .7rem .9rem; border-radius: .7rem; background: var(--bg-subtle); white-space: pre-wrap; font: .85rem/1.5 var(--font-mono, ui-monospace, monospace); }
+</style>

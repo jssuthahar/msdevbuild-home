@@ -3,6 +3,7 @@
    glass, header, pill menu. Only home-site rules stay below. */
 @import '@msdevbuild/config/tokens.css';
 @import '@msdevbuild/config/base.css';
+@import '@msdevbuild/config/learn.css';
 @source '../../node_modules/@msdevbuild/config';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -365,3 +366,7 @@ html[data-ads='debug'] .ad-host ins {
 html:has(ins.adsbygoogle[data-anchor-status='displayed'][style*='bottom: 0']) #nimbus {
   bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 110px);
 }
+
+/* Shared learning screens (@msdevbuild/config learn): this site's --card is translucent glass,
+   so the course summary card and learner card get a solid background, like Azure Academy. */
+.cd-card, .lc { background: var(--bg); }

@@ -1,0 +1,18 @@
+---
+/** A read-only, highlighted Python (or plain output) block. */
+import { highlight } from '../../lib/python/highlight';
+interface Props { code: string; output?: boolean; label?: string }
+const { code, output = false, label } = Astro.props;
+---
+<figure class:list={['pyc', { 'pyc-out': output }]}>
+  {label && <figcaption>{label}</figcaption>}
+  {output ? <pre><code>{code}</code></pre> : <pre><code class="language-python" set:html={highlight(code)} /></pre>}
+</figure>
+<style>
+  .pyc { margin: 0; overflow: hidden; border-radius: .9rem; border: 1px solid #1e2b42; background: #0b1424; color: #e6edf3; }
+  .pyc figcaption { padding: .4rem .9rem; border-bottom: 1px solid #1e2b42; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #8ea2bd; }
+  .pyc pre { margin: 0; overflow-x: auto; padding: .9rem 1rem; font: .875rem/1.6 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+  .pyc code { background: none; border: 0; padding: 0; color: inherit; font: inherit; }
+  .pyc-out { background: #070e1a; }
+  .pyc-out pre { color: #cfe3ff; }
+</style>

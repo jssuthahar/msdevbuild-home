@@ -1,0 +1,67 @@
+---
+/**
+ * Learning dashboard for a Python Academy path, same as Azure Academy's /<exam>/learn/:
+ * learner card (level, XP, streak, Continue), learning tools and the curriculum.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import LearnerCard from '@msdevbuild/config/components/learn/LearnerCard.astro';
+import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
+import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
+import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
+import { PY_COURSES, courseLessons, questionPool, type PyCourse } from '../../../data/python';
+import { pyLearnCourse } from '../../../lib/python/learn-course';
+import { breadcrumbSchema, abs } from '../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return PY_COURSES.filter((c) => c.status === 'live').map((course) => ({ params: { course: course.slug }, props: { course } }));
+}
+const { course: c } = Astro.props as { course: PyCourse };
+const x = `/python/${c.slug}`;
+const course = pyLearnCourse(c);
+const lessons = courseLessons(c);
+const tools: [string, string, string, string][] = [
+  ['▶', 'Python playground', `${lessons[0].href}#sim-live`, 'Live editor: run any Python'],
+  ['🔍', 'Visualiser', `${lessons[3].href}#sim-visual`, 'Watch code run line by line'],
+  ['🎮', 'Robot Maze', '/python/labs/robot-maze/', 'Game lab: steer a robot with Python'],
+  ['⏱️', 'Practice exam', `/python/exam/${c.slug}/`, `${c.exam?.questions} timed questions, explained`],
+  ['📖', 'Course overview', `${x}/`, 'What the course covers and why'],
+];
+const crumbs = [{ name: 'Home', href: '/' }, { name: c.code, href: `${x}/` }, { name: 'Learn', href: `${x}/learn/` }];
+const title = `${c.code} Python Learning Dashboard`;
+const description = `Your ${c.code} ${c.name} learning space: all ${lessons.length} lessons in order, your progress, XP and streak, plus the game lab and practice exam.`;
+const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, description, url: abs(`${x}/learn/`), isPartOf: { '@id': `${abs(`${x}/`)}#course` } }];
+---
+<BaseLayout title={title} description={description} schema={schema}>
+  <div class="mx-auto max-w-[1000px] px-4 py-8 sm:px-6">
+    <Breadcrumbs items={crumbs} />
+    <h1 class="mt-3 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">{c.code} learning dashboard</h1>
+    <p class="mt-2 text-muted">Pick up where you left off, or open any lesson below. Everything stays on this device.</p>
+
+    <div class="mt-6">
+      <LearnerCard course={course} finalTitle="Time for the practice exam" stats={[['challenges', 'Challenges solved', '0'], ['robot', 'Robot Maze levels', '0 / 5'], ['exam', 'Best exam score', 'Not yet']]} />
+    </div>
+
+    <section class="mt-10" aria-labelledby="tools-h">
+      <h2 id="tools-h" class="text-xl font-bold">Learning tools</h2>
+      <ul class="ld-tools mt-4">
+        {tools.map(([ic, t, href, d]) => (
+          <li><a href={href} class="ld-tool"><span class="ld-ic" aria-hidden="true">{ic}</span><span class="min-w-0"><span class="block font-semibold">{t}</span><span class="block text-xs text-muted">{d}</span></span></a></li>
+        ))}
+      </ul>
+    </section>
+
+    <section id="curriculum" class="mt-10 scroll-mt-40" aria-labelledby="cur-h">
+      <h2 id="cur-h" class="text-xl font-bold">All lessons</h2>
+      <p class="mt-1 text-sm text-muted">In course order. A green tick means the lesson is complete.</p>
+      <div class="mt-4"><Curriculum course={course} summary={`${c.modules.length} modules · ${lessons.length} lessons · ${questionPool(c).length} practice questions`} unit="modules" /></div>
+    </section>
+  </div>
+  <PyLearnProgress />
+</BaseLayout>
+
+<style>
+  .ld-tools { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); }
+  .ld-tool { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 56px; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); padding: .75rem .9rem; transition: border-color .2s; }
+  .ld-tool:hover, .ld-tool:focus-visible { border-color: var(--accent); }
+  .ld-ic { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 12px; background: var(--pastel-blue); font-size: 1.25rem; }
+</style>

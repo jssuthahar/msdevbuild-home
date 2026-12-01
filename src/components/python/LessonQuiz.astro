@@ -1,0 +1,103 @@
+---
+/**
+ * The knowledge check at the end of a lesson: multiple choice, marked in the
+ * browser, explanation for every question. Passing (4 of 5) completes the lesson.
+ * Questions are plain HTML so search engines and answer engines can read them.
+ */
+import type { McqQuestion } from '../../data/python';
+interface Props { questions: McqQuestion[]; lessonKey: string; pass?: number }
+const { questions, lessonKey, pass = Math.ceil(questions.length * 0.8) } = Astro.props;
+---
+<form class="pyq" data-pyq data-key={lessonKey} data-pass={pass} novalidate>
+  <ol>
+    {questions.map((q, i) => (
+      <li>
+        <fieldset data-answer={q.answer}>
+          <legend><span class="pyq-n">{i + 1}.</span> {q.q}</legend>
+          {q.options.map((o, j) => (
+            <label><input type="radio" name={`q${i}`} value={j} /> <span>{o}</span></label>
+          ))}
+          <p class="pyq-why" hidden><strong data-verdict></strong> {q.why}</p>
+        </fieldset>
+      </li>
+    ))}
+  </ol>
+  <div class="pyq-foot">
+    <button type="submit" class="btn btn-primary">Check my answers</button>
+    <button type="reset" class="btn btn-outline" hidden data-retry>Try again</button>
+    <p class="pyq-score" data-score role="status" aria-live="polite"></p>
+  </div>
+</form>
+
+<script>
+  import { update, XP } from '../../lib/python/progress';
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-pyq]')) {
+    const sets = [...form.querySelectorAll<HTMLFieldSetElement>('fieldset')];
+    const score = form.querySelector<HTMLElement>('[data-score]')!;
+    const retry = form.querySelector<HTMLButtonElement>('[data-retry]')!;
+    const pass = Number(form.dataset.pass);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const unanswered = sets.filter((f) => !f.querySelector('input:checked'));
+      if (unanswered.length) {
+        score.textContent = `Answer all ${sets.length} questions first (${unanswered.length} left).`;
+        unanswered[0].querySelector('input')!.focus();
+        return;
+      }
+      let right = 0;
+      for (const f of sets) {
+        const chosen = Number(f.querySelector<HTMLInputElement>('input:checked')!.value);
+        const ok = chosen === Number(f.dataset.answer);
+        if (ok) right++;
+        f.dataset.result = ok ? 'right' : 'wrong';
+        f.querySelectorAll<HTMLInputElement>('input').forEach((inp) => {
+          inp.disabled = true;
+          inp.closest('label')!.dataset.correct = String(Number(inp.value) === Number(f.dataset.answer));
+        });
+        const why = f.querySelector<HTMLElement>('.pyq-why')!;
+        why.hidden = false;
+        why.querySelector('[data-verdict]')!.textContent = ok ? 'Correct.' : 'Not quite.';
+      }
+      const passed = right >= pass;
+      score.textContent = `${right} of ${sets.length} correct. ${passed ? 'Lesson complete!' : `You need ${pass} to complete the lesson.`}`;
+      score.dataset.passed = String(passed);
+      retry.hidden = false;
+      update((p) => {
+        const l = (p.lessons[form.dataset.key!] ??= {});
+        const firstPass = passed && !l.done;
+        l.quiz = Math.max(l.quiz ?? 0, right);
+        if (passed) l.done = true;
+        l.at = new Date().toISOString();
+        if (firstPass) p.xp += XP.lesson;
+      });
+    });
+    form.addEventListener('reset', () => {
+      for (const f of sets) {
+        delete f.dataset.result;
+        f.querySelectorAll<HTMLInputElement>('input').forEach((i) => { i.disabled = false; delete i.closest('label')!.dataset.correct; });
+        f.querySelector<HTMLElement>('.pyq-why')!.hidden = true;
+      }
+      score.textContent = '';
+      retry.hidden = true;
+      sets[0].querySelector('input')!.focus();
+    });
+  }
+</script>
+
+<style>
+  .pyq ol { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .pyq fieldset { padding: 1rem 1.1rem; border-radius: 1rem; border: 1px solid var(--border); background: var(--glass); }
+  .pyq legend { float: left; width: 100%; margin-bottom: .6rem; font-weight: 700; }
+  .pyq-n { color: var(--accent); }
+  .pyq label { display: flex; align-items: flex-start; gap: .6rem; padding: .5rem .65rem; border-radius: .7rem; border: 1px solid transparent; cursor: pointer; }
+  .pyq label:hover { background: var(--bg-subtle); }
+  .pyq input { margin-top: .3rem; accent-color: var(--accent); }
+  .pyq fieldset[data-result] label[data-correct='true'] { border-color: #107c10; background: rgb(16 124 16 / .08); }
+  .pyq fieldset[data-result] label:has(input:checked)[data-correct='false'] { border-color: #b42318; background: rgb(180 35 24 / .08); }
+  .pyq-why { clear: both; margin: .6rem 0 0; font-size: .9rem; color: var(--text-muted); }
+  .pyq fieldset[data-result='right'] [data-verdict] { color: #107c10; }
+  .pyq fieldset[data-result='wrong'] [data-verdict] { color: #b42318; }
+  .pyq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
+  .pyq-score { margin: 0; font-weight: 700; }
+  .pyq-score[data-passed='true'] { color: #107c10; }
+</style>

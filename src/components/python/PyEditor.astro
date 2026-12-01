@@ -1,0 +1,223 @@
+---
+/**
+ * A live Python editor: real CPython (Pyodide) runs the code in a Web Worker.
+ * Used for the lesson example, the lesson challenge, the playground and the hub demo.
+ *
+ * Events on the element (for pages that build on it):
+ *   pye:load       detail { code, stdin? }      replace the code (e.g. "Open in editor")
+ *   pye:beforerun  detail { prelude }           set detail.prelude to inject code (game labs)
+ *   pye:ran        detail { result, mode }      after every run; result.test is set for challenges
+ */
+import { highlight } from '../../lib/python/highlight';
+
+interface Props {
+  id: string;
+  code: string;
+  stdin?: string;
+  /** challenge: shows "Check answer" and runs `test`. */
+  mode?: 'example' | 'challenge' | 'playground';
+  test?: string;
+  solution?: string;
+  /** Shown as a tick when the output matches. */
+  expected?: string;
+  file?: string;
+  /** Always show the Input box (playground), even when stdin is empty. */
+  showInput?: boolean;
+  timeoutMs?: number;
+  minLines?: number;
+  label?: string;
+}
+const { id, code, stdin = '', mode = 'example', test = '', solution = '', expected = '', file = 'main.py', showInput = false, timeoutMs = 10000, minLines = 6, label = 'Python code editor' } = Astro.props;
+const hasInput = showInput || !!stdin || /\binput\(/.test(code);
+---
+<section class="pye" id={id} data-pye data-mode={mode} data-test={test || undefined} data-solution={solution || undefined} data-expected={expected || undefined} data-timeout={timeoutMs} aria-label={label}>
+  <div class="pye-bar">
+    <span class="pye-file"><span class="pye-dot" aria-hidden="true"></span>{file}</span>
+    <span class="pye-status" data-status aria-live="polite"></span>
+    <span class="pye-actions">
+      <button type="button" class="pye-btn" data-reset title="Put the original code back">Reset</button>
+      {solution && <button type="button" class="pye-btn" data-solution-btn hidden>Show solution</button>}
+      {mode === 'challenge' && <button type="button" class="pye-btn" data-run-only title="Run without checking (Ctrl+Enter)">Run</button>}
+      <button type="button" class="pye-btn pye-run" data-run title={mode === 'challenge' ? 'Run and check your answer' : 'Run (Ctrl+Enter)'}>
+        <span aria-hidden="true">▶</span> <span data-label>{mode === 'challenge' ? 'Check answer' : 'Run'}</span>
+      </button>
+    </span>
+  </div>
+  <div class="pye-code" style={`--min-lines:${minLines}`}>
+    <pre class="pye-hl" aria-hidden="true" data-hl set:html={highlight(code) + '\n'}></pre>
+    <textarea data-src spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label={`${label}. Press Escape then Tab to leave the editor.`} aria-keyshortcuts="Control+Enter Meta+Enter">{code}</textarea>
+  </div>
+  <details class="pye-stdin" open={hasInput} hidden={!hasInput && mode !== 'playground'}>
+    <summary>Input <span>one line per input() call</span></summary>
+    <textarea data-stdin rows="2" spellcheck="false" aria-label="Program input, one line per input() call">{stdin}</textarea>
+  </details>
+  <div class="pye-out" data-out-wrap>
+    <div class="pye-out-head"><span>Output</span><button type="button" class="pye-link" data-clear>Clear</button></div>
+    <pre data-out role="log" aria-live="polite" aria-label="Program output"><span class="pye-hint">Press Run to see the output. Python runs in your browser.</span></pre>
+  </div>
+  <p class="pye-result" data-result role="status" hidden></p>
+</section>
+
+<script>
+  import { highlight } from '../../lib/python/highlight';
+  import { run, warm, onStatus, stop, type RunResult } from '../../lib/python/runner';
+
+  for (const el of document.querySelectorAll<HTMLElement>('[data-pye]')) {
+    const src = el.querySelector<HTMLTextAreaElement>('[data-src]')!;
+    const hl = el.querySelector<HTMLElement>('[data-hl]')!;
+    const stdin = el.querySelector<HTMLTextAreaElement>('[data-stdin]');
+    const out = el.querySelector<HTMLElement>('[data-out]')!;
+    const status = el.querySelector<HTMLElement>('[data-status]')!;
+    const result = el.querySelector<HTMLElement>('[data-result]')!;
+    const runBtn = el.querySelector<HTMLButtonElement>('[data-run]')!;
+    const label = runBtn.querySelector<HTMLElement>('[data-label]')!;
+    const runOnly = el.querySelector<HTMLButtonElement>('[data-run-only]');
+    const solBtn = el.querySelector<HTMLButtonElement>('[data-solution-btn]');
+    const mode = el.dataset.mode!;
+    const initialCode = src.value;
+    const initialStdin = stdin?.value ?? '';
+    let busy = false;
+    let escaped = false;
+
+    const paint = () => { hl.innerHTML = highlight(src.value) + '\n'; hl.scrollTop = src.scrollTop; hl.scrollLeft = src.scrollLeft; };
+    src.addEventListener('input', paint);
+    src.addEventListener('scroll', () => { hl.scrollTop = src.scrollTop; hl.scrollLeft = src.scrollLeft; });
+
+    // Editing keys: Tab indents (Escape first to tab out), Enter keeps indentation, Ctrl/Cmd+Enter runs.
+    const insert = (text: string) => {
+      const { selectionStart: a, selectionEnd: b, value } = src;
+      src.value = value.slice(0, a) + text + value.slice(b);
+      src.selectionStart = src.selectionEnd = a + text.length;
+      paint();
+    };
+    src.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { escaped = true; return; }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); go(mode === 'challenge'); return; }
+      if (e.key === 'Tab' && !escaped && !e.shiftKey) { e.preventDefault(); insert('    '); return; }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        const line = src.value.slice(0, src.selectionStart).split('\n').pop()!;
+        const indent = line.match(/^\s*/)![0] + (/:\s*(#.*)?$/.test(line) ? '    ' : '');
+        e.preventDefault();
+        insert('\n' + indent);
+      }
+      escaped = false;
+    });
+    const warmUp = () => warm();
+    el.addEventListener('pointerenter', warmUp, { once: true });
+    src.addEventListener('focus', warmUp, { once: true });
+
+    onStatus((s, text) => {
+      if (busy && s !== 'loading') return; // the run reports its own timing
+      status.textContent = text;
+      status.dataset.state = s;
+    });
+
+    const write = (text: string, cls?: string) => {
+      const span = document.createElement('span');
+      if (cls) span.className = cls;
+      span.textContent = text;
+      out.append(span);
+      out.scrollTop = out.scrollHeight;
+    };
+
+    async function go(check: boolean) {
+      if (busy) { stop(); return; }
+      busy = true;
+      runBtn.dataset.busy = '1';
+      label.textContent = 'Stop';
+      out.textContent = '';
+      result.hidden = true;
+      const detail = { prelude: '' };
+      el.dispatchEvent(new CustomEvent('pye:beforerun', { detail }));
+      const r: RunResult = await run({
+        code: src.value,
+        stdin: stdin?.value ?? '',
+        test: check ? el.dataset.test : '',
+        prelude: detail.prelude,
+        timeoutMs: Number(el.dataset.timeout) || 10000,
+        onOut: (t) => write(t),
+      });
+      busy = false;
+      delete runBtn.dataset.busy;
+      label.textContent = mode === 'challenge' ? 'Check answer' : 'Run';
+      if (!out.textContent && r.stdout) write(r.stdout);
+      if (r.error) write((out.textContent && !out.textContent.endsWith('\n') ? '\n' : '') + r.error, 'pye-err');
+      if (!out.textContent) write('(no output)', 'pye-hint');
+      status.textContent = r.error ? (r.timedOut ? 'Stopped: time limit' : 'Finished with an error') : `Finished in ${r.ms} ms`;
+      status.dataset.state = r.error ? 'error' : 'ok';
+
+      const exp = el.dataset.expected;
+      if (!check && exp && !r.error) {
+        const same = r.stdout.trim() === exp.trim();
+        result.hidden = false;
+        result.dataset.kind = same ? 'pass' : 'info';
+        result.textContent = same ? '✓ Output matches the expected output.' : 'Your output differs from the original example. That is fine when you are experimenting.';
+      }
+      if (r.test) {
+        result.hidden = false;
+        result.dataset.kind = r.test.pass ? 'pass' : 'fail';
+        result.textContent = (r.test.pass ? '✓ ' : '✗ ') + r.test.message;
+        if (!r.test.pass && solBtn) solBtn.hidden = false;
+      }
+      el.dispatchEvent(new CustomEvent('pye:ran', { detail: { result: r, mode }, bubbles: true }));
+    }
+
+    runBtn.addEventListener('click', () => go(mode === 'challenge'));
+    runOnly?.addEventListener('click', () => go(false));
+    el.querySelector('[data-clear]')!.addEventListener('click', () => { out.textContent = ''; result.hidden = true; });
+    el.querySelector('[data-reset]')!.addEventListener('click', () => {
+      src.value = initialCode;
+      if (stdin) stdin.value = initialStdin;
+      paint();
+      result.hidden = true;
+    });
+    solBtn?.addEventListener('click', () => {
+      if (!confirm('Show the solution? Trying once more first helps it stick.')) return;
+      src.value = el.dataset.solution!;
+      paint();
+      solBtn.hidden = true;
+    });
+    el.addEventListener('pye:load', ((e: CustomEvent<{ code: string; stdin?: string }>) => {
+      src.value = e.detail.code;
+      if (stdin && e.detail.stdin !== undefined) { stdin.value = e.detail.stdin; stdin.closest('details')!.open = true; }
+      paint();
+      warm();
+    }) as EventListener);
+  }
+</script>
+
+<style is:global>
+  .pye { --pye-bg: #0b1424; --pye-line: #1e2b42; --pye-fg: #e6edf3; display: flex; flex-direction: column; overflow: hidden; border-radius: 1rem; border: 1px solid var(--pye-line); background: var(--pye-bg); color: var(--pye-fg); box-shadow: var(--glass-shadow); }
+  .pye-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .55rem .7rem; border-bottom: 1px solid var(--pye-line); background: #0f1b30; }
+  .pye-file { display: inline-flex; align-items: center; gap: .45rem; font: 600 .8rem/1 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); color: #b8c6db; }
+  .pye-dot { width: .55rem; height: .55rem; border-radius: 999px; background: #3fb8ff; box-shadow: 0 0 8px #3fb8ff; }
+  .pye-status { flex: 1; min-width: 6rem; font-size: .75rem; color: #8ea2bd; }
+  .pye-status[data-state='ok'] { color: #6fdc8c; }
+  .pye-status[data-state='error'], .pye-status[data-state='failed'] { color: #ff8b8b; }
+  .pye-actions { display: flex; gap: .4rem; }
+  .pye-btn { padding: .4rem .8rem; border-radius: 999px; border: 1px solid #2a3b58; background: transparent; color: #d6e2f0; font-size: .8rem; font-weight: 600; cursor: pointer; }
+  .pye-btn:hover { border-color: #3fb8ff; }
+  .pye-btn:focus-visible, .pye textarea:focus-visible, .pye-link:focus-visible { outline: 2px solid #3fb8ff; outline-offset: 2px; }
+  .pye-run { border-color: transparent; background: linear-gradient(135deg, #0078d4, #00a3c4); color: #fff; }
+  .pye-run[data-busy] { background: #b42318; }
+  .pye-code { position: relative; display: grid; min-height: calc(var(--min-lines) * 1.6em + 2rem); max-height: 28rem; font: .875rem/1.6 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); }
+  .pye-code > * { grid-area: 1 / 1; margin: 0; padding: 1rem; border: 0; font: inherit; white-space: pre; tab-size: 4; overflow-wrap: normal; letter-spacing: 0; }
+  .pye-hl { overflow: hidden; pointer-events: none; color: var(--pye-fg); }
+  .pye-code textarea { resize: none; overflow: auto; background: transparent; color: transparent; caret-color: #fff; outline: none; }
+  .pye-code textarea::selection { background: rgb(63 184 255 / .35); color: transparent; }
+  .tk-k { color: #ff9f7a; } .tk-b { color: #5fd4e6; } .tk-s { color: #a8e6a3; } .tk-n { color: #f5c96a; } .tk-c { color: #7d8da1; font-style: italic; } .tk-d { color: #d2a8ff; }
+  .pye-stdin { border-top: 1px solid var(--pye-line); }
+  .pye-stdin summary { cursor: pointer; padding: .45rem .8rem; font-size: .78rem; font-weight: 700; color: #b8c6db; }
+  .pye-stdin summary span { font-weight: 400; color: #8ea2bd; }
+  .pye-stdin textarea { display: block; width: 100%; padding: .5rem .9rem; border: 0; border-top: 1px dashed var(--pye-line); background: #08101d; color: var(--pye-fg); font: .85rem/1.5 var(--font-mono, ui-monospace, monospace); resize: vertical; }
+  .pye-out { border-top: 1px solid var(--pye-line); background: #070e1a; }
+  .pye-out-head { display: flex; justify-content: space-between; padding: .4rem .8rem; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #8ea2bd; }
+  .pye-link { border: 0; background: none; color: #8ea2bd; font-size: .72rem; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .pye-out pre { min-height: 4.5rem; max-height: 16rem; margin: 0; overflow: auto; padding: 0 .9rem .9rem; font: .85rem/1.55 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; word-break: break-word; }
+  .pye-err { color: #ff9b9b; }
+  .pye-hint { color: #6f819b; }
+  .pye-result { margin: 0; padding: .65rem .9rem; font-size: .88rem; font-weight: 600; border-top: 1px solid var(--pye-line); }
+  .pye-result[data-kind='pass'] { background: rgb(16 124 16 / .25); color: #9ff0a8; }
+  .pye-result[data-kind='fail'] { background: rgb(180 35 24 / .25); color: #ffb4ab; }
+  .pye-result[data-kind='info'] { color: #b8c6db; }
+</style>

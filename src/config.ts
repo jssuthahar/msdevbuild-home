@@ -18,6 +18,7 @@ export const SITE = {
 export const NAV = [
   { label: 'Home', href: '/' },
   { label: 'Courses', href: '/courses/' },
+  { label: 'Python', href: '/python/py-101/' },
   { label: 'System Design', href: '/system-design/' },
   { label: 'Community', href: '/u/' },
   { label: 'Azure Academy', href: BRAND.azure, external: true },

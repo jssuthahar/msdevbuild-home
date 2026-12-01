@@ -1,0 +1,195 @@
+---
+/**
+ * Course details for a Python Academy path: "understand before you start".
+ * Same shared layout as Azure Academy's course pages (CourseDetails from
+ * @msdevbuild/config): dark banner, sticky summary card, then the sections.
+ * Discover (/courses/) → this page (understand) → /python/<course>/learn/ (learn).
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.astro';
+import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
+import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
+import PyEditor from '../../../components/python/PyEditor.astro';
+import { PY_COURSES, DISCLAIMER, PY_UPDATED, courseLessons, questionPool, lessonMinutes, ROBOT_LEVELS, type PyCourse } from '../../../data/python';
+import { pyLearnCourse } from '../../../lib/python/learn-course';
+import { breadcrumbSchema, courseSchema, faqSchema } from '../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return PY_COURSES.filter((c) => c.status === 'live').map((course) => ({ params: { course: course.slug }, props: { course } }));
+}
+const { course: c } = Astro.props as { course: PyCourse };
+const x = `/python/${c.slug}`;
+const lessons = courseLessons(c);
+const pool = questionPool(c).length;
+const minutes = lessons.reduce((s, r) => s + lessonMinutes(r.lesson), 0);
+const updatedText = new Date(PY_UPDATED).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+const includes: [string, string][] = [
+  ['📘', `${lessons.length} step-by-step lessons`],
+  ['▶', 'A live Python editor in every lesson'],
+  ['🔍', 'A visualiser that shows each line run'],
+  ['🎯', `${lessons.length} coding challenges checked by tests`],
+  ['✅', `${pool} original quiz questions`],
+  ['🎮', `Robot Maze game lab, ${ROBOT_LEVELS.length} levels`],
+  ['⏱️', `Timed ${c.exam?.questions}-question practice exam`],
+  ['🏅', 'XP, levels and a learning streak'],
+];
+const ways: [string, string, string][] = [
+  ['▶', 'Live code', 'Every example is real Python 3 you can edit and run. No install, nothing leaves your browser.'],
+  ['🔍', 'Visualise', 'Step through a program line by line and watch every variable change.'],
+  ['🎯', 'Challenges', 'A small task at the end of every lesson. Hidden tests tell you if you got it right.'],
+  ['🎮', 'Game lab', 'Steer a robot through mazes with Python. Each level needs one new idea.'],
+  ['✅', 'Quizzes', 'Five questions after each lesson, with the reason behind every answer.'],
+  ['⏱️', 'Practice exam', `${c.exam?.questions} random questions, ${c.exam?.minutes} minutes, explained afterwards.`],
+];
+const audience = [
+  { icon: '🌱', title: 'Complete beginners', text: 'Never written a line of code? Lesson 1 starts at zero.' },
+  { icon: '🤖', title: 'AI tool users', text: 'You use ChatGPT or Copilot to write Python and want to understand what it gives you.' },
+  { icon: '🎓', title: 'Students', text: 'School, college or university: build the base for data, AI and software jobs.' },
+  { icon: '🔁', title: 'Career changers', text: 'Testers, analysts and admins adding automation to their work.' },
+];
+const sequence: [string, string, string][] = [
+  ['⚡', 'Read the answer', 'Each lesson opens with a 30-second answer.'],
+  ['▶', 'Run it', 'Run the example, change it, break it, fix it.'],
+  ['🔍', 'Watch it', 'Step through the code in the visualiser.'],
+  ['🎯', 'Prove it', 'Solve the challenge. The tests check your code.'],
+  ['✅', 'Pass the quiz', '4 of 5 right and the lesson is complete.'],
+  ['⏱️', 'Sit the exam', `Aim for ${c.exam?.pass}% or more.`],
+];
+const faq = [
+  { q: `Is ${c.code} ${c.name} free?`, a: `Yes. All ${lessons.length} lessons, the live editor, the visualiser, the challenges, the game lab and the practice exam are free. No account is needed.` },
+  { q: `How long does ${c.code} take?`, a: `About ${Math.round(minutes / 60)} to ${c.hours} hours: ${lessons.length} lessons of roughly ${Math.round(minutes / lessons.length)} minutes, plus the game lab and the practice exam. Twenty minutes a day finishes it in two to three weeks.` },
+  { q: `Do I need to install Python for ${c.code}?`, a: 'No. Every lesson runs real Python 3 in your browser using Pyodide (CPython compiled to WebAssembly). Install Python from python.org later, when you build programs on your own computer.' },
+  { q: `Is the ${c.credential} an official certification?`, a: `No. ${DISCLAIMER} It shows you finished the path and passed its practice exam.` },
+  { q: 'What comes after PY-101?', a: 'PY-201 Python Logic & Programming (conditions, loops, functions, lists and dictionaries), then application development, data science, game development and AI paths.' },
+];
+const title = `${c.code} ${c.name}: Free Course`;
+const description = `Free ${c.code} ${c.name} course: ${lessons.length} lessons with a live Python editor, step-by-step visualiser, coding challenges and a practice exam.`;
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Courses', href: '/courses/' }, { name: c.code, href: `${x}/` }];
+const schema = [breadcrumbSchema(crumbs), courseSchema(c), faqSchema(faq)];
+const course = pyLearnCourse(c);
+---
+<BaseLayout title={title} description={description} schema={schema}>
+  <CourseDetails
+    eyebrow={`${c.tier} · ${c.code} · Python Academy`}
+    heading={`${c.name}: learn Python by running it`}
+    subtitle={c.blurb}
+    breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}
+  >
+    <Fragment slot="hero">
+      <ul class="cd-badges">
+        <li class="cd-badge cd-badge-free">Free</li>
+        <li class="cd-badge">{c.difficulty} friendly</li>
+        <li class="cd-badge">{lessons.length} lessons</li>
+        <li class="cd-badge">{pool} questions</li>
+        <li class="cd-badge">No install needed</li>
+      </ul>
+      <p class="cd-by">Updated {updatedText} · Python 3 · English · by Suthahar Jegatheesan</p>
+    </Fragment>
+
+    <Fragment slot="card">
+      <div class="cd-banner">
+        <span class="py-icon" aria-hidden="true">🐍</span>
+        <span class="cd-banner-code">{c.code}</span>
+        <span class="cd-banner-name">{c.name}</span>
+      </div>
+      <div class="cd-card-in">
+        <p class="cd-price">Free <span>· every lesson, lab and exam</span></p>
+        <a href={`${x}/learn/`} class="btn btn-accent cd-card-btn" data-start-learning>Start learning</a>
+        <a href={`/python/exam/${c.slug}/`} class="btn btn-outline cd-card-btn mt-2">Take the practice exam</a>
+        <div class="cd-progress" data-cd-progress hidden>
+          <div class="flex justify-between text-sm"><span>Your progress</span><strong data-cd-pct>0%</strong></div>
+          <div class="bar mt-1.5"><span data-cd-bar style="width:0%"></span></div>
+        </div>
+        <h2 class="cd-inc-h">This course includes</h2>
+        <ul class="cd-inc">{includes.map(([ic, t]) => <li><span aria-hidden="true">{ic}</span>{t}</li>)}</ul>
+        <h2 class="cd-inc-h">At a glance</h2>
+        <dl class="cd-facts">
+          <div><dt>Level</dt><dd>{c.tier}</dd></div>
+          <div><dt>Time</dt><dd>≈ {c.hours} hours</dd></div>
+          <div><dt>Pass mark</dt><dd>{c.exam?.pass}%</dd></div>
+          <div><dt>Prerequisites</dt><dd>None</dd></div>
+        </dl>
+        <p class="cd-note">{DISCLAIMER}</p>
+      </div>
+    </Fragment>
+
+    <section class="cd-sec" aria-labelledby="learn-h">
+      <div class="cd-learn">
+        <h2 id="learn-h" class="cd-h2">What you'll learn</h2>
+        <ul class="cd-learn-list">{c.objectives.map((o) => <li><span aria-hidden="true">✓</span>{o}</li>)}</ul>
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="try-h">
+      <h2 id="try-h" class="cd-h2">Try it right now</h2>
+      <p class="cd-p">This is the editor you get in every lesson. Press <strong>Run</strong>.</p>
+      <div class="mt-4">
+        <PyEditor id="hero-editor" code={'name = "Python"\nyear = 1991\nprint(f"Hello, {name}!")\nprint("You are", 2026 - year, "years old.")'} minLines={4} label="Try Python" />
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="who-h">
+      <h2 id="who-h" class="cd-h2">Who this course is for</h2>
+      <div class="cd-who">
+        {audience.map((a) => <div class="cd-who-card"><span class="text-3xl" aria-hidden="true">{a.icon}</span><h3 class="mt-2 font-semibold">{a.title}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{a.text}</p></div>)}
+      </div>
+    </section>
+
+    <section id="curriculum" class="cd-sec scroll-mt-28" aria-labelledby="cur-h">
+      <h2 id="cur-h" class="cd-h2">Course curriculum</h2>
+      <p class="cd-p">Every lesson has the same flow: a 30-second answer, then Try it (live code, visualiser and a challenge), a story, an explanation, a pro tip and a quiz.</p>
+      <div class="mt-4"><Curriculum course={course} summary={`${c.modules.length} modules · ${lessons.length} lessons · ${pool} practice questions`} unit="modules" /></div>
+    </section>
+
+    <section id="features" class="cd-sec scroll-mt-28" aria-labelledby="feat-h">
+      <h2 id="feat-h" class="cd-h2">How you'll learn</h2>
+      <p class="cd-p">Six ways to learn and check yourself, all free and all in your browser.</p>
+      <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {ways.map(([ic, t, d]) => <div class="card p-5"><span class="text-3xl" aria-hidden="true">{ic}</span><h3 class="mt-2 text-lg font-semibold">{t}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{d}</p></div>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="game-h">
+      <a href="/python/labs/robot-maze/" class="py-game card card-link">
+        <span class="text-5xl" aria-hidden="true">🤖</span>
+        <span>
+          <span id="game-h" class="block text-xl font-bold">Game lab: Robot Maze</span>
+          <span class="mt-1 block text-muted">Write Python to get a robot to the flag. {ROBOT_LEVELS.length} levels, from your first function call to while loops with if/else.</span>
+          <span class="mt-2 inline-block font-semibold text-accent">Play now →</span>
+        </span>
+      </a>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="road-h">
+      <h2 id="road-h" class="cd-h2">Recommended learning sequence</h2>
+      <ol class="cd-seq">
+        {sequence.map(([ic, t, d], i) => <li><span class="cd-seq-ic" aria-hidden="true">{ic}</span><span class="cd-seq-n">Step {i + 1}</span><span class="font-semibold">{t}</span><span class="text-sm text-muted">{d}</span></li>)}
+      </ol>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="cd-h2">Frequently asked questions</h2>
+      <div class="faq mt-4">
+        {faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="ready-h">
+      <div class="cd-ready">
+        <span class="text-5xl" aria-hidden="true">🐍</span>
+        <div class="min-w-0 flex-1">
+          <h2 id="ready-h" class="text-2xl font-bold">Ready when you are</h2>
+          <p class="mt-1 text-muted">Lesson 1 takes about ten minutes. Your progress is saved in this browser as you go.</p>
+        </div>
+        <a href={`${x}/learn/`} class="btn btn-accent cd-card-btn sm:w-auto" data-start-learning>Start learning</a>
+      </div>
+    </section>
+  </CourseDetails>
+  <PyLearnProgress />
+</BaseLayout>
+
+<style>
+  .py-icon { grid-row: span 2; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: rgb(255 255 255 / .18); font-size: 1.9rem; }
+  .py-game { display: flex; align-items: center; gap: 1.25rem; padding: 1.4rem; border-radius: 18px; }
+</style>

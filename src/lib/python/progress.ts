@@ -1,0 +1,67 @@
+/**
+ * Python Academy progress, kept in this browser (localStorage). Works signed out,
+ * like every MSDEVBUILD site. Every change fires a `pyprogress` event so the
+ * sidebar ticks, course progress bars and the hub's "continue" card update live.
+ */
+const KEY = 'msdb:python:v1';
+
+export interface ExamAttempt { score: number; total: number; pct: number; passed: boolean; secs: number; at: string }
+export interface Progress {
+  lessons: Record<string, { quiz?: number; done?: boolean; challenge?: boolean; at?: string }>;
+  exams: Record<string, ExamAttempt[]>;
+  labs: Record<string, number>;
+  xp: number;
+  last?: { href: string; title: string };
+  days: string[];
+}
+
+const empty = (): Progress => ({ lessons: {}, exams: {}, labs: {}, xp: 0, days: [] });
+
+export function load(): Progress {
+  try {
+    return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+  } catch {
+    return empty();
+  }
+}
+
+function save(p: Progress) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!p.days.includes(today)) p.days = [...p.days, today].slice(-60);
+  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode: progress lasts for the page only */ }
+  window.dispatchEvent(new CustomEvent('pyprogress', { detail: p }));
+}
+
+export function update(fn: (p: Progress) => void) {
+  const p = load();
+  fn(p);
+  save(p);
+  return p;
+}
+
+export const lessonKey = (course: string, slug: string) => `${course}/${slug}`;
+
+/** Days in a row, ending today or yesterday, with any activity. */
+export function streak(p: Progress) {
+  const set = new Set(p.days);
+  const d = new Date();
+  if (!set.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+export const XP = { lesson: 20, challenge: 30, examPass: 100, labLevel: 15 } as const;
+
+/** Python Academy levels, by XP. */
+const LEVELS = [
+  { xp: 0, icon: '🥚', name: 'Python Hatchling' },
+  { xp: 60, icon: '🐍', name: 'Pythonista' },
+  { xp: 180, icon: '⚡', name: 'Code Runner' },
+  { xp: 360, icon: '🧠', name: 'Problem Solver' },
+  { xp: 600, icon: '🏆', name: 'Python Pro' },
+];
+export function levelFor(xp: number) {
+  const i = LEVELS.reduce((n, l, j) => (xp >= l.xp ? j : n), 0);
+  return { level: i + 1, icon: LEVELS[i].icon, name: LEVELS[i].name };
+}

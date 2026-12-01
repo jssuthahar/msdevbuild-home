@@ -1,0 +1,18 @@
+---
+import type { Crumb } from '../../lib/python/schema';
+interface Props { items: Crumb[] }
+const { items } = Astro.props;
+---
+<nav aria-label="Breadcrumb" class="pyb">
+  <ol>
+    {items.map((c, i) => (
+      <li>{i < items.length - 1 ? <a href={c.href}>{c.name}</a> : <span aria-current="page">{c.name}</span>}</li>
+    ))}
+  </ol>
+</nav>
+<style>
+  .pyb ol { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; font-size: .8rem; color: var(--text-muted); }
+  .pyb li + li::before { content: '›'; margin-right: .25rem; opacity: .6; }
+  .pyb a { color: inherit; }
+  .pyb a:hover { color: var(--accent); }
+</style>
