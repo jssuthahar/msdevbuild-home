@@ -5,9 +5,10 @@
  * kept out of the index until a country has 3+ members, so no thin pages are indexed.
  */
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import MemberCard from '../../../components/MemberCard.astro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles, type PublicProfile } from '../../../lib/public-profile';
-import { parseSkills, currentRole } from '../../../lib/pro';
+import { parseSkills } from '../../../lib/pro';
 import { earnedBadges } from '../../../lib/badges';
 import { SITE } from '../../../config';
 
@@ -40,6 +41,7 @@ const schema = [
 ];
 ---
 <BaseLayout title={`Tech professionals in ${country}`} description={answer.length > 155 ? `${answer.slice(0, 154).trimEnd()}…` : answer} schema={schema} noindex={people.length < 3}>
+  <div class="mc-stage">
   <section class="mx-auto max-w-6xl px-4 pt-14 pb-6 sm:px-6">
     <p class="eyebrow text-accent"><a href="/u/" class="hover:underline">Community</a> · {flagOf(cc)} {country}</p>
     <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">Tech professionals in {country}</h1>
@@ -48,18 +50,9 @@ const schema = [
     <div class="mt-6"><a href="/profile/" class="btn btn-primary">Add my profile</a></div>
   </section>
   <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-label={`Members in ${country}`}>
-    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {sorted.map((p) => { const cur = currentRole(p); const b = earnedBadges(p); return (
-        <li class="flex">
-          <a href={`/u/${p.username}/`} class="tile w-full flex-row items-center gap-4">
-            <span class="avatar avatar-sm">{p.photo ? <img src={p.photo} alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer" /> : <span>{p.name.charAt(0).toUpperCase()}</span>}</span>
-            <span class="min-w-0">
-              <span class="block truncate font-semibold">{p.name}</span>
-              <span class="block truncate text-sm text-muted">{p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : `@${p.username}`)}</span>
-              <span class="block truncate text-xs text-muted">{[p.city, b.length ? `🏅 ${b.length} badge${b.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span>
-            </span>
-          </a>
-        </li>); })}
+    <ul class="mc-grid">
+      {sorted.map((p, i) => <MemberCard p={p} i={i} />)}
     </ul>
   </section>
+  </div>
 </BaseLayout>

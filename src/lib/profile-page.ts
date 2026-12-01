@@ -52,6 +52,8 @@ export function skillCategory(skill: string): Cat {
 const enc = encodeURIComponent;
 const edit = (o: RenderOpts, section: string) => (o.owner ? `<a class="pf-edit" href="/profile/#${section}">Edit</a>` : '');
 const monogram = (s: string) => esc((s.trim().charAt(0) || '?').toUpperCase());
+/** Letters as spans for the name's jump-in (CSS --c = running letter index). */
+const letters = (s: string, from = 0) => [...s].map((ch, i) => `<span class="pf-ch" style="--c:${from + i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
 const hue = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const day = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const LINKS = [['linkedin', 'LinkedIn'], ['github', 'GitHub'], ['website', 'Website']] as const;
@@ -120,7 +122,7 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
   <div class="pf-wrap pf-hero-grid">
     <div class="pf-hero-text">
       <p class="pf-kicker pf-in" style="--d:0">${esc([cur?.role, cur?.org].filter(Boolean).join(' · ') || 'Professional profile')}${o.owner ? ' <a class="pf-edit" href="/profile/#intro">Edit</a>' : ''}</p>
-      <h1 class="pf-name pf-in" style="--d:1">${nameParts.length > 1 ? `${esc(nameParts.slice(0, -1).join(' '))} <span>${esc(nameParts.at(-1)!)}</span>` : esc(p.name)}</h1>
+      <h1 class="pf-name" aria-label="${esc(p.name)}">${nameParts.length > 1 ? `<span class="pf-name-a">${letters(nameParts.slice(0, -1).join(' '))}</span> <span class="pf-name-b">${letters(nameParts.at(-1)!, nameParts.slice(0, -1).join(' ').length + 1)}</span>` : letters(p.name)}</h1>
       ${p.headline ? `<p class="pf-headline pf-in" style="--d:2">${esc(p.headline)}</p>` : ''}
       ${bioLead ? `<p class="pf-lede pf-in" style="--d:3">${esc(bioLead)}</p>` : ''}
       <div class="pf-meta pf-in" style="--d:4">
@@ -133,7 +135,7 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
         ${sharePanel}
       </div>
     </div>
-    <div class="pf-hero-art pf-in" style="--d:2">
+    <div class="pf-hero-art pf-bounce">
       <figure class="pf-portrait${photo ? '' : ' pf-portrait-mono'}">
         ${photo ? `<img src="${esc(photo.replace(/=s\d+(-c)?$/, '=s800-c'))}" alt="${esc(p.name)}" width="520" height="650" referrerpolicy="no-referrer" data-initial="${monogram(p.name)}" fetchpriority="high">` : `<span>${monogram(p.name)}</span>`}
         ${certN ? '<figcaption class="pf-verified"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>MSDEVBUILD certified</figcaption>' : ''}

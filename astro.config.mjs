@@ -16,7 +16,7 @@ export default defineConfig({
   // Personal pages stay out; member profiles have their own sitemap (src/pages/sitemap-profiles.xml.ts)
   // that lists only the ones whose owner allows search engines.
   integrations: [sitemap({
-    filter: (page) => !page.includes('/profile') && !/\/u\/[^/]+\/$/.test(page),
+    filter: (page) => !page.includes('/profile') && !page.includes('/offline/') && !/\/u\/[^/]+\/$/.test(page),
     serialize: (item) => (PY_UPDATED && item.url.includes('/python/') ? { ...item, lastmod: PY_UPDATED } : item),
   })],
   // Cast: @tailwindcss/vite and astro can resolve different vite versions, whose Plugin types differ.

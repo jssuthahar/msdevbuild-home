@@ -1,0 +1,23 @@
+---
+/**
+ * /offline/: what the installed app shows for a page it has not saved yet while there is no
+ * connection (src/pages/sw.js.ts precaches it). noindex: it is not a page to search for.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="You are offline" description="You are offline. Pages you opened before still work; this one needs a connection." noindex ads={false}>
+  <section class="mx-auto flex max-w-xl flex-col items-center gap-4 px-4 py-24 text-center">
+    <div class="offline-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="40" height="40"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.4a10 10 0 0 1 14 0M8.5 15.9a5 5 0 0 1 7 0M12 19.5h.01M3 3l18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <h1 class="display text-3xl">You're offline</h1>
+    <p class="text-muted">This page needs a connection. Pages you opened before still work, and anything you learn in Python Academy is saved on this device.</p>
+    <div class="flex flex-wrap justify-center gap-3">
+      <button type="button" class="btn btn-primary" onclick="location.reload()">Try again</button>
+      <a class="btn btn-outline" href="/">Home</a>
+    </div>
+  </section>
+</BaseLayout>
+<style>
+  .offline-ico { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); }
+</style>

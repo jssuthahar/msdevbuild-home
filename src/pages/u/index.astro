@@ -1,17 +1,27 @@
 ---
 /**
- * /u/: MSDEVBUILD members who published a public profile (built at deploy).
- * Anyone can be here: sign in, open My profile, publish.
+ * /u/: the MSDEVBUILD community. Members who published a profile and allow search engines,
+ * as glass cards (MemberCard), with instant search: name, role, company, skills, city and
+ * country, plus filters (country, skill, certified) and sorting. The query is
+ * kept in the URL (?q=, &country=, &skill=), so a search can be shared, and the home page
+ * search box lands here.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import MemberCard from '../../components/MemberCard.astro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles } from '../../lib/public-profile';
+import { parseSkills } from '../../lib/pro';
+import { earnedBadges } from '../../lib/badges';
 // Only members who allow search engines are listed here (the rest are reachable by link only).
 const people = (await listPublicProfiles()).filter((p) => p.searchable !== 'no');
+const sorted = [...people].sort((a, b) => earnedBadges(b).length - earnedBadges(a).length || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
 const countries = [...people.reduce((m, p) => (p.country ? m.set(p.country, (m.get(p.country) ?? 0) + 1) : m), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+const skillCount = new Map<string, { label: string; n: number }>();
+people.forEach((p) => parseSkills(p.skills).forEach((s) => { const k = s.toLowerCase(); skillCount.set(k, { label: s, n: (skillCount.get(k)?.n ?? 0) + 1 }); }));
+const topSkills = [...skillCount.values()].sort((a, b) => b.n - a.n).slice(0, 14);
 const schema = [{
   '@type': 'CollectionPage', name: 'MSDEVBUILD community', url: 'https://www.msdevbuild.com/u/',
-  mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: people.slice(0, 100).map((p, i) => ({
+  mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: sorted.slice(0, 100).map((p, i) => ({
     '@type': 'ListItem', position: i + 1, url: `https://www.msdevbuild.com/u/${p.username}/`, name: p.name,
   })) },
 }];
@@ -19,41 +29,154 @@ const schema = [{
 <BaseLayout
   title="Community"
   schema={schema}
-  description="Meet the MSDEVBUILD community: learners and engineers sharing a public profile. Sign in and publish your own page at msdevbuild.com/u/you."
+  description="Meet the MSDEVBUILD community: search engineers and learners by name, skill, role or country. Publish your own profile at msdevbuild.com/u/you."
 >
-  <section class="mx-auto max-w-6xl px-4 pt-14 pb-6 sm:px-6">
-    <p class="eyebrow text-accent">Community</p>
-    <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">People learning and building with MSDEVBUILD</h1>
-    <p class="mt-4 max-w-2xl text-lg text-muted">Everyone here chose to share a public profile. Want yours on this page?</p>
-    <div class="mt-6 flex flex-wrap gap-3">
-      <a href="/profile/#public" class="btn btn-primary">Create my public profile</a>
-    </div>
-  </section>
-  {countries.length > 0 && (
-    <nav class="mx-auto max-w-6xl px-4 sm:px-6" aria-label="Members by country">
-      <ul class="flex flex-wrap gap-2">{countries.map(([cc, n]) => <li><a class="chip" href={`/u/in/${cc.toLowerCase()}/`}>{flagOf(cc)} {nameOf(cc)} · {n}</a></li>)}</ul>
-    </nav>
-  )}
-  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-label="Members">
-    {people.length === 0 ? (
-      <div class="tile items-center text-center">
-        <p class="text-lg font-semibold">No public profiles yet.</p>
-        <p class="text-muted">Be the first: sign in, open My profile and press Publish.</p>
+  <div class="mc-stage">
+    <section class="mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
+      <p class="eyebrow text-accent">Community</p>
+      <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">People learning and building with MSDEVBUILD</h1>
+      <p class="mt-4 max-w-2xl text-lg text-muted">
+        {people.length > 0 ? `${people.length} member${people.length > 1 ? 's' : ''}${countries.length ? ` in ${countries.length} countr${countries.length > 1 ? 'ies' : 'y'}` : ''}, with verified badges and certificates.` : 'Everyone here chose to share a public profile.'} Find people by skill, role or place.
+      </p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href="/profile/#public" class="btn btn-primary">Create my public profile</a>
       </div>
-    ) : (
-      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {people.map((p) => (
-          <li class="flex">
-            <a href={`/u/${p.username}/`} class="tile w-full flex-row items-center gap-4">
-              <span class="avatar avatar-sm">{p.photo ? <img src={p.photo} alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer" /> : <span>{p.name.charAt(0).toUpperCase()}</span>}</span>
-              <span class="min-w-0">
-                <span class="block truncate font-semibold">{p.name}{p.country && <span class="ml-1">{flagOf(p.country)}</span>}</span>
-                <span class="block truncate text-sm text-muted">{p.headline || `@${p.username}`}</span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-label="Members">
+      {people.length === 0 ? (
+        <div class="tile items-center text-center">
+          <p class="text-lg font-semibold">No public profiles yet.</p>
+          <p class="text-muted">Be the first: sign in, open My profile and press Publish.</p>
+        </div>
+      ) : (
+        <>
+          <form class="ms" role="search" data-ms onsubmit="return false">
+            <div class="ms-row">
+              <label class="ms-q">
+                <span class="sr-only">Search members</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <input type="search" name="q" placeholder="Search name, skill, role, company or city" autocomplete="off" enterkeyhint="search" data-ms-q />
+                <kbd aria-hidden="true">/</kbd>
+              </label>
+              <label><span class="sr-only">Country</span>
+                <select name="country" data-ms-country>
+                  <option value="">All countries</option>
+                  {countries.map(([cc, n]) => <option value={cc}>{flagOf(cc)} {nameOf(cc)} ({n})</option>)}
+                </select>
+              </label>
+              <label><span class="sr-only">Sort</span>
+                <select name="sort" data-ms-sort>
+                  <option value="badges">Most badges</option>
+                  <option value="new">Recently updated</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </label>
+            </div>
+            <div class="ms-row">
+              <button type="button" class="ms-chip" aria-pressed="false" data-ms-flag="cert"><span aria-hidden="true">✓</span> Certified</button>
+              {topSkills.length > 0 && <span class="ms-skills" aria-label="Filter by skill">{topSkills.map((s) => <button type="button" class="ms-chip" aria-pressed="false" data-ms-skill={s.label.toLowerCase()}>{s.label}</button>)}</span>}
+            </div>
+            <div class="ms-meta"><span role="status" aria-live="polite" data-ms-count></span><button type="button" class="ms-clear" data-ms-clear hidden>Clear all</button></div>
+          </form>
+
+          <ul class="mc-grid mt-6" data-ms-list>
+            {sorted.map((p, i) => <MemberCard p={p} i={i} />)}
+          </ul>
+          <div class="ms-empty" data-ms-empty hidden><b>No one matches that yet.</b>Try a different skill or country, or <a class="text-accent underline" href="/profile/#public">be the first with your profile</a>.</div>
+
+          {countries.length > 0 && (
+            <nav class="mt-12" aria-label="Members by country">
+              <p class="mb-3 text-sm font-semibold text-muted">Browse by country</p>
+              <ul class="flex flex-wrap gap-2">{countries.map(([cc, n]) => <li><a class="chip" href={`/u/in/${cc.toLowerCase()}/`}>{flagOf(cc)} {nameOf(cc)} · {n}</a></li>)}</ul>
+            </nav>
+          )}
+        </>
+      )}
+    </section>
+  </div>
 </BaseLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-ms]');
+  if (form) {
+    const q = form.querySelector<HTMLInputElement>('[data-ms-q]')!;
+    const country = form.querySelector<HTMLSelectElement>('[data-ms-country]')!;
+    const sort = form.querySelector<HTMLSelectElement>('[data-ms-sort]')!;
+    const list = document.querySelector<HTMLElement>('[data-ms-list]')!;
+    const empty = document.querySelector<HTMLElement>('[data-ms-empty]')!;
+    const count = form.querySelector<HTMLElement>('[data-ms-count]')!;
+    const clear = form.querySelector<HTMLButtonElement>('[data-ms-clear]')!;
+    const items = [...list.querySelectorAll<HTMLElement>('[data-member]')];
+    const flags = new Set<string>();
+    let skill = '';
+
+    // Initial state from the URL (?q=…&country=MY&skill=azure&cert=1&sort=new).
+    const u = new URLSearchParams(location.search);
+    q.value = u.get('q') ?? '';
+    if (u.get('country')) country.value = u.get('country')!.toUpperCase();
+    if (u.get('sort')) sort.value = u.get('sort')!;
+    skill = (u.get('skill') ?? '').toLowerCase();
+    if (u.get('cert')) flags.add('cert');
+
+    const rx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const html = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    /** Marks the matched words in role, place and skills (the name keeps its letter animation). */
+    function highlight(li: HTMLElement, terms: string[]) {
+      for (const n of li.querySelectorAll<HTMLElement>('.mc-role, .mc-place, .mc-skills span')) {
+        const text = n.dataset.text ?? (n.dataset.text = n.textContent ?? '');
+        n.innerHTML = terms.length ? html(text).replace(new RegExp(`(${terms.map(rx).join('|')})`, 'gi'), '<mark class="ms-hit">$1</mark>') : html(text);
+      }
+    }
+
+    function apply() {
+      const terms = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const cc = country.value;
+      let shown = 0;
+      for (const li of items) {
+        const d = li.dataset;
+        const ok = terms.every((t) => d.search!.includes(t))
+          && (!cc || d.country === cc)
+          && (!skill || (d.skills ?? '').split('|').includes(skill))
+          && (!flags.has('cert') || d.cert === '1');
+        li.hidden = !ok;
+        if (ok) { shown++; highlight(li, terms.filter((t) => t.length > 1)); }
+      }
+      const key = (li: HTMLElement) => (sort.value === 'name' ? li.dataset.name! : sort.value === 'new' ? li.dataset.updated! : li.dataset.badges!.padStart(3, '0') + li.dataset.updated!);
+      const ordered = [...items].sort((a, b) => (sort.value === 'name' ? key(a).localeCompare(key(b)) : key(b).localeCompare(key(a))));
+      ordered.forEach((li, i) => { li.style.setProperty('--i', String(i)); list.append(li); });
+      empty.hidden = shown > 0;
+      const active = !!(terms.length || cc || skill || flags.size);
+      const total = `${items.length} member${items.length > 1 ? 's' : ''}`;
+      count.innerHTML = active ? `<b>${shown}</b> of ${total}` : `<b>${total}</b>`;
+      clear.hidden = !active;
+      form!.querySelectorAll<HTMLButtonElement>('[data-ms-skill]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.msSkill === skill)));
+      form!.querySelectorAll<HTMLButtonElement>('[data-ms-flag]').forEach((b) => b.setAttribute('aria-pressed', String(flags.has(b.dataset.msFlag!))));
+      const p = new URLSearchParams();
+      if (q.value.trim()) p.set('q', q.value.trim());
+      if (cc) p.set('country', cc);
+      if (skill) p.set('skill', skill);
+      flags.forEach((f) => p.set(f, '1'));
+      if (sort.value !== 'badges') p.set('sort', sort.value);
+      const qs = p.toString();
+      history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
+    }
+
+    let t = 0;
+    q.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(apply, 90); });
+    country.addEventListener('change', apply);
+    sort.addEventListener('change', apply);
+    form.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('button');
+      if (!b) return;
+      if (b.dataset.msSkill !== undefined) { skill = skill === b.dataset.msSkill ? '' : b.dataset.msSkill; apply(); }
+      else if (b.dataset.msFlag) { flags.has(b.dataset.msFlag) ? flags.delete(b.dataset.msFlag) : flags.add(b.dataset.msFlag); apply(); }
+      else if (b.hasAttribute('data-ms-clear')) { q.value = ''; country.value = ''; skill = ''; flags.clear(); sort.value = 'badges'; apply(); q.focus(); }
+    });
+    // "/" focuses search, like GitHub.
+    addEventListener('keydown', (e) => {
+      if (e.key === '/' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); q.focus(); }
+    });
+    apply();
+  }
+</script>

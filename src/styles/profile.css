@@ -32,7 +32,6 @@
 .pf-kicker { display: flex; align-items: center; gap: .9rem; margin: 0 0 1.4rem; font-size: .78rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--pf-mute); }
 .pf-kicker::before { content: ''; width: 2.25rem; height: 2px; background: var(--pf-accent); }
 .pf-name { margin: 0; font-size: clamp(3rem, 7.6vw, 6.4rem); font-weight: 800; line-height: .92; letter-spacing: -.05em; overflow-wrap: anywhere; }
-.pf-name span { display: block; color: var(--pf-accent); }
 .pf-headline { margin: 1.5rem 0 0; max-width: 38rem; font-size: clamp(1.15rem, 1.8vw, 1.4rem); font-weight: 500; line-height: 1.4; letter-spacing: -.01em; }
 .pf-lede { margin: 1rem 0 0; max-width: 36rem; font-size: 1.05rem; line-height: 1.65; color: var(--pf-mute); }
 .pf-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; margin-top: 1.6rem; font-size: .92rem; }
@@ -265,7 +264,6 @@
   .pf-qr { position: static; margin-top: 3mm; padding: 0; box-shadow: none; }
   .pf-qr svg { width: 22mm; height: 22mm; }
   .pf-name { font-size: 26pt; }
-  .pf-name span { display: inline; }
   .pf-kicker { margin-bottom: 3mm; }
   .pf-headline { margin-top: 2mm; font-size: 12pt; }
   .pf-lede, .pf-meta { margin-top: 2mm; font-size: 9.5pt; }
@@ -294,3 +292,18 @@
 @keyframes pp-toast { from { transform: translate(-50%, 140%); } }
 @keyframes pp-medal { from { transform: scale(0) rotate(-180deg); } }
 @media (prefers-reduced-motion: reduce) { .pp-toast, .pp-toast-medal { animation: none !important; } }
+
+/* ---------- Jumping name and portrait (hero) ---------- */
+.pf-name .pf-name-b { display: block; color: var(--pf-accent); }
+.pf-ch { display: inline-block; animation: pf-jump .7s calc(180ms + var(--c) * 38ms) cubic-bezier(.3, 1.7, .5, 1) both; }
+.pf-name:hover .pf-ch { animation: pf-jump-again .6s calc(var(--c) * 30ms) cubic-bezier(.3, 1.7, .5, 1); }
+.pf-bounce { animation: pf-drop 1s .25s cubic-bezier(.3, 1.5, .5, 1) both; }
+.pf-portrait { transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+.pf-hero-art:hover .pf-portrait { transform: translateY(-8px) rotate(-1deg); }
+.pf-qr { transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+.pf-hero-art:hover .pf-qr { transform: translateY(-4px) rotate(2deg); }
+@keyframes pf-jump { 0% { opacity: 0; transform: translateY(.6em) rotate(6deg); } 55% { opacity: 1; transform: translateY(-.18em) rotate(-2deg); } 100% { transform: none; } }
+@keyframes pf-jump-again { 40% { transform: translateY(-.22em); } 70% { transform: translateY(.03em); } }
+@keyframes pf-drop { 0% { opacity: 0; transform: translateY(-2.5rem) scale(.92); } 55% { opacity: 1; transform: translateY(.6rem) scale(1.02); } 75% { transform: translateY(-.25rem); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pf-ch, .pf-bounce, .pf-name:hover .pf-ch { animation: none !important; } .pf-portrait, .pf-qr { transition: none !important; } }
+@media print { .pf-ch, .pf-bounce { animation: none !important; opacity: 1 !important; transform: none !important; } .pf-name .pf-name-b { display: inline; } }

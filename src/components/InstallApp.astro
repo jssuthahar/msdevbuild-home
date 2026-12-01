@@ -1,0 +1,151 @@
+---
+/**
+ * Installable app (PWA): registers /sw.js (src/pages/sw.js.ts) and offers "Install the app".
+ *
+ *   Chrome / Edge / Android   the browser's install prompt (beforeinstallprompt), offered in a
+ *                             small card once someone is engaged (2nd page or 25 s), never in
+ *                             the installed app, hidden for 30 days after "Not now"
+ *   iPhone / iPad (Safari)    no prompt exists there: a sheet with the two Add to Home Screen steps
+ *   Any [data-install] link   opens whichever applies (footer "Install the app")
+ *   New version deployed      "Update ready · Refresh" inside the installed app
+ *
+ * The worker is registered on the live site only, never on localhost dev.
+ */
+---
+<div class="ia" data-ia hidden role="dialog" aria-labelledby="ia-t" aria-describedby="ia-s">
+  <img src="/icon-192.png" alt="" width="48" height="48" class="ia-icon" />
+  <div class="ia-text">
+    <p id="ia-t" class="ia-t">Install the MSDEVBUILD app</p>
+    <p id="ia-s" class="ia-s">One tap from your home screen. Opens full screen, keeps pages you read for offline.</p>
+  </div>
+  <div class="ia-actions">
+    <button type="button" class="btn btn-primary btn-sm" data-ia-go>Install</button>
+    <button type="button" class="ia-later" data-ia-later>Not now</button>
+  </div>
+</div>
+
+<div class="ia-ios" data-ia-ios hidden role="dialog" aria-modal="true" aria-labelledby="ia-ios-t">
+  <div class="ia-ios-card">
+    <button type="button" class="ia-x" data-ia-close aria-label="Close">×</button>
+    <img src="/icon-192.png" alt="" width="64" height="64" class="ia-icon" />
+    <p id="ia-ios-t" class="ia-t">Add MSDEVBUILD to your Home Screen</p>
+    <ol class="ia-steps">
+      <li><span class="ia-n">1</span><span>Tap <b>Share</b> <svg viewBox="0 0 24 24" width="18" height="18" aria-label="Share icon"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> in the Safari toolbar.</span></li>
+      <li><span class="ia-n">2</span><span>Scroll and tap <b>Add to Home Screen</b> <svg viewBox="0 0 24 24" width="18" height="18" aria-label="Add icon"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>, then <b>Add</b>.</span></li>
+    </ol>
+    <p class="ia-s">Using Chrome on iPhone? Open this page in Safari first.</p>
+  </div>
+</div>
+
+<div class="ia-update" data-ia-update hidden role="status">
+  Update ready <button type="button" data-ia-refresh>Refresh</button>
+</div>
+
+<script>
+  const KEY = 'msdb-install';
+  type State = { views?: number; later?: number; done?: boolean };
+  const read = (): State => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const write = (s: State) => { try { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...s })); } catch { /* blocked */ } };
+
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const card = document.querySelector<HTMLElement>('[data-ia]')!;
+  const sheet = document.querySelector<HTMLElement>('[data-ia-ios]')!;
+  let prompt: any = null;
+
+  const state = read();
+  write({ views: (state.views ?? 0) + 1 });
+  const snoozed = state.later && Date.now() - state.later < 30 * 864e5;
+  const engaged = () => (read().views ?? 0) >= 2;
+
+  function offer() {
+    if (standalone || snoozed || read().done || !card.hidden) return;
+    if (!prompt && !ios) return;
+    card.hidden = false;
+    requestAnimationFrame(() => card.classList.add('ia-on'));
+  }
+  function hideCard() { card.classList.remove('ia-on'); setTimeout(() => { card.hidden = true; }, 300); }
+  async function install() {
+    if (prompt) {
+      prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      prompt = null;
+      hideCard();
+      if (outcome === 'accepted') write({ done: true }); else write({ later: Date.now() });
+    } else if (ios) { hideCard(); sheet.hidden = false; }
+    else alert('Use your browser menu and choose "Install app" or "Add to Home screen".');
+  }
+
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    prompt = e;
+    document.documentElement.dataset.installable = '';
+    if (engaged()) offer(); else setTimeout(offer, 25000);
+  });
+  addEventListener('appinstalled', () => { write({ done: true }); hideCard(); });
+  if (ios && !standalone) {
+    document.documentElement.dataset.installable = '';
+    if (engaged()) setTimeout(offer, 1500); else setTimeout(offer, 25000);
+  }
+
+  card.querySelector('[data-ia-go]')!.addEventListener('click', install);
+  card.querySelector('[data-ia-later]')!.addEventListener('click', () => { write({ later: Date.now() }); hideCard(); });
+  sheet.addEventListener('click', (e) => { if (e.target === sheet || (e.target as Element).closest('[data-ia-close]')) sheet.hidden = true; });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') sheet.hidden = true; });
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest('[data-install]');
+    if (!a) return;
+    e.preventDefault();
+    if (standalone) { alert('You are already using the MSDEVBUILD app.'); return; }
+    void install();
+  });
+
+  // Service worker: live site only.
+  if ('serviceWorker' in navigator && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
+    addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        const bar = document.querySelector<HTMLElement>('[data-ia-update]')!;
+        reg.addEventListener('updatefound', () => {
+          const w = reg.installing;
+          w?.addEventListener('statechange', () => {
+            // A new version took over while the app was open: offer a refresh (installed app only).
+            if (w.state === 'activated' && navigator.serviceWorker.controller && standalone) bar.hidden = false;
+          });
+        });
+        bar.querySelector('[data-ia-refresh]')!.addEventListener('click', () => location.reload());
+      }).catch(() => { /* not supported here: the site works the same without it */ });
+    });
+  }
+</script>
+
+<style is:global>
+  .ia {
+    position: fixed; z-index: 70; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .9rem;
+    width: min(34rem, calc(100vw - 1.5rem)); padding: .9rem 1rem; border-radius: 1rem; border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: 0 24px 60px -24px rgb(0 30 80 / .5); transform: translate(-50%, 140%); transition: transform .45s cubic-bezier(.2, .9, .3, 1.2);
+  }
+  .ia[hidden] { display: none; }
+  .ia.ia-on { transform: translate(-50%, 0); }
+  .ia-icon { flex: none; border-radius: 22%; box-shadow: 0 6px 16px -6px rgb(0 0 0 / .35); }
+  .ia-text { flex: 1; min-width: 0; }
+  .ia-t { margin: 0; font-weight: 750; }
+  .ia-s { margin: .15rem 0 0; font-size: .82rem; color: var(--text-muted); line-height: 1.4; }
+  .ia-actions { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+  .ia-later { border: 0; background: none; color: var(--text-muted); font: inherit; font-size: .78rem; cursor: pointer; }
+  @media (max-width: 520px) { .ia { flex-wrap: wrap; } .ia-actions { flex-direction: row; width: 100%; justify-content: flex-end; gap: 1rem; } }
+  .ia-ios { position: fixed; inset: 0; z-index: 80; display: grid; align-items: end; justify-items: center; background: rgb(8 16 32 / .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  .ia-ios[hidden] { display: none; }
+  .ia-ios-card { position: relative; display: grid; justify-items: center; gap: .8rem; width: min(30rem, 100%); margin: 0 .75rem max(.75rem, env(safe-area-inset-bottom)); padding: 1.6rem 1.4rem 1.3rem; border-radius: 1.4rem; background: var(--bg); text-align: center; animation: ia-up .35s cubic-bezier(.2, .9, .3, 1.1); }
+  .ia-x { position: absolute; top: .6rem; right: .8rem; border: 0; background: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; }
+  .ia-steps { display: grid; gap: .7rem; width: 100%; margin: .3rem 0 0; padding: 0; list-style: none; text-align: left; }
+  .ia-steps li { display: flex; align-items: center; gap: .8rem; padding: .75rem .9rem; border-radius: .8rem; background: var(--bg-subtle); font-size: .92rem; }
+  .ia-steps svg { display: inline; vertical-align: -.25em; color: #0a84ff; }
+  .ia-n { display: grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; font-size: .8rem; }
+  .ia-update { position: fixed; z-index: 70; top: max(.75rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .7rem; padding: .5rem .6rem .5rem 1rem; border-radius: 999px; background: #0b1220; color: #fff; font-size: .88rem; box-shadow: 0 12px 30px -12px rgb(0 0 0 / .5); }
+  .ia-update[hidden] { display: none; }
+  .ia-update button { border: 0; border-radius: 999px; padding: .3rem .8rem; background: #fff; color: #0b1220; font: inherit; font-weight: 700; cursor: pointer; }
+  @keyframes ia-up { from { transform: translateY(40px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ia, .ia-ios-card { transition: none; animation: none; } }
+  @media print { .ia, .ia-ios, .ia-update { display: none !important; } }
+</style>

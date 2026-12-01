@@ -5,6 +5,7 @@ import SiteEngage from '@msdevbuild/config/components/SiteEngage.astro';
 import { BRAND, SOCIAL } from '@msdevbuild/config';
 import Header, { type LearnChrome } from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import InstallApp from '../components/InstallApp.astro';
 import AskNimbus from '../components/AskNimbus.astro';
 import AdsHead from '../components/AdsHead.astro';
 import { SITE } from '../config';
@@ -54,7 +55,13 @@ const graph = {
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#00528f" />
+    <meta name="theme-color" content="#00528f" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MSDEVBUILD" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="application-name" content="MSDEVBUILD" />
     <meta name="author" content={BRAND.author} />
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={SITE.title} />
@@ -94,6 +101,7 @@ const graph = {
     </main>
     <Footer compact={!!learn} />
     <AskNimbus />
+    <InstallApp />
 
     <!-- Optional sign-in, one account for every MSDEVBUILD site (shared @msdevbuild/config/account).
          Firebase loads only on "Sign in", or for someone signed in here or on another MSDEVBUILD site. -->
