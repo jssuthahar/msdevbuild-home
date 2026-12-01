@@ -11,6 +11,7 @@
  *   practice certificates are self-assessed and are not Microsoft certifications.
  * - Profile strength and LinkedIn links.
  */
+import { badges as allBadges } from './badges';
 import type { PublicProfile } from './public-profile';
 import { PRO_LIMITS } from './public-profile';
 
@@ -19,8 +20,8 @@ export const SITE_URL = 'https://www.msdevbuild.com';
 
 /* ------------------------------------------------------------ escaping */
 
-const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const httpsOnly = (u: unknown) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
+export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+export const httpsOnly = (u: unknown) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
 /** Achievement links may only point at an MSDEVBUILD academy. */
 const academyOnly = (u: unknown) => (typeof u === 'string' && (u.startsWith(`${AZURE}/`) || u.startsWith(`${SITE_URL}/python/`)) && /^[^\s"'<>]+$/.test(u) ? u : '');
 /** Which academy an achievement comes from: Python Academy course slugs start with "py-". */
@@ -94,7 +95,7 @@ export const serializeAchievements = (l: Achievement[]) => fit(l, PRO_LIMITS.ach
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtMonth = (m?: string) => (!m ? '' : m.length === 4 ? m : `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ''} ${m.slice(0, 4)}`.trim());
-function duration(start: string, end: string) {
+export function duration(start: string, end: string) {
   if (!start) return '';
   const [sy, sm = '01'] = start.split('-');
   const now = new Date();
@@ -104,7 +105,7 @@ function duration(start: string, end: string) {
   const y = Math.floor(months / 12), mo = months % 12;
   return [y && `${y} yr${y > 1 ? 's' : ''}`, mo && `${mo} mo${mo > 1 ? 's' : ''}`].filter(Boolean).join(' ');
 }
-const range = (start = '', end = '') => (start ? `${fmtMonth(start)} – ${end ? fmtMonth(end) : 'Present'}` : end ? fmtMonth(end) : '');
+export const range = (start = '', end = '') => (start ? `${fmtMonth(start)} – ${end ? fmtMonth(end) : 'Present'}` : end ? fmtMonth(end) : '');
 
 export const currentRole = (p: PublicProfile) => parseRoles(p.experience).find((r) => !r.end);
 export const place = (p: PublicProfile, countryName: (c: string) => string) => [p.city, p.country ? countryName(p.country) : ''].filter(Boolean).join(', ');
@@ -126,6 +127,30 @@ export function summarySentence(p: PublicProfile, countryName: (c: string) => st
   if (where) s += `, based in ${where}`;
   if (skillText) s += `, with skills in ${skillText}`;
   return `${s}.`;
+}
+
+/**
+ * Short questions and answers about the person, written from their own profile.
+ * Shown on the page ("Quick answers") and as FAQPage data, so AI answers and
+ * search can quote a direct, sourced sentence.
+ */
+export function profileQa(p: PublicProfile, countryName: (c: string) => string): { q: string; a: string }[] {
+  const first = p.name.split(' ')[0] || p.name;
+  const roles = parseRoles(p.experience);
+  const cur = roles.find((r) => !r.end);
+  const skills = parseSkills(p.skills);
+  const ach = parseAchievements(p.achievements).filter((a) => a.kind !== 'learning');
+  const earned = allBadges(p).filter((b) => b.earned);
+  const where = place(p, countryName);
+  const join = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '');
+  const out = [{ q: `Who is ${p.name}?`, a: summarySentence(p, countryName) }];
+  if (cur) out.push({ q: `What does ${first} do?`, a: `${first} works as ${/^[aeiou]/i.test(cur.role) ? 'an' : 'a'} ${cur.role}${cur.org ? ` at ${cur.org}` : ''}${cur.start ? `, since ${fmtMonth(cur.start)}` : ''}.${roles.length > 1 ? ` Earlier roles include ${join(roles.filter((r) => r !== cur).slice(0, 2).map((r) => `${r.role}${r.org ? ` at ${r.org}` : ''}`))}.` : ''}` });
+  if (skills.length) out.push({ q: `What are ${first}'s skills?`, a: `${first}'s skills include ${join(skills.slice(0, 8))}.` });
+  if (ach.length) out.push({ q: `What certifications does ${first} have?`, a: `${first}'s MSDEVBUILD results: ${ach.slice(0, 4).map((a) => `${a.title}${a.detail ? ` (${a.detail.split(' · ')[0]})` : ''}`).join('; ')}. Each one links to a page anyone can check.` });
+  if (earned.length) out.push({ q: `What badges has ${first} earned?`, a: `${first} has earned ${earned.length} MSDEVBUILD badge${earned.length > 1 ? 's' : ''}: ${join(earned.map((b) => `${b.label} (${b.why.charAt(0).toLowerCase()}${b.why.slice(1)})`))}.` });
+  if (where) out.push({ q: `Where is ${first} based?`, a: `${first} is based in ${where}.` });
+  if (p.openTo) out.push({ q: `Is ${first} open to opportunities?`, a: `Yes. ${first} is open to: ${p.openTo}. Use the LinkedIn or GitHub links on this profile to get in touch.` });
+  return out;
 }
 
 export function personSchema(p: PublicProfile, url: string, countryName: (c: string) => string) {
@@ -152,7 +177,10 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
       ...(p.headline && { jobTitle: cur?.role || p.headline }),
       ...(cur?.org && { worksFor: { '@type': 'Organization', name: cur.org } }),
       ...(p.photo && { image: p.photo }),
-      ...((p.city || p.country) && { homeLocation: { '@type': 'Place', name: place(p, countryName) } }),
+      ...((p.city || p.country) && { homeLocation: { '@type': 'Place', name: place(p, countryName), address: { '@type': 'PostalAddress', ...(p.city && { addressLocality: p.city }), ...(p.country && { addressCountry: p.country }) } } }),
+      ...(cur && { hasOccupation: { '@type': 'Occupation', name: cur.role, ...(parseSkills(p.skills).length && { skills: parseSkills(p.skills).join(', ') }), ...(p.country && { occupationLocation: { '@type': 'Country', name: countryName(p.country) } }) } }),
+      ...(allBadges(p).some((b) => b.earned) && { award: allBadges(p).filter((b) => b.earned).map((b) => `MSDEVBUILD ${b.label} badge: ${b.why}`) }),
+      ...(p.openTo && { seeks: { '@type': 'Demand', description: p.openTo } }),
       ...(parseSkills(p.skills).length && { knowsAbout: parseSkills(p.skills) }),
       ...(schools.length && { alumniOf: schools.map((s) => ({ '@type': 'EducationalOrganization', name: s.school })) }),
       ...(ach.some((a) => a.kind === 'cert') && {
@@ -167,6 +195,22 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
   };
 }
 
+/** Skills an academy result shows you have. */
+export function skillsFromAchievements(list: Achievement[]): string[] {
+  const out = new Set<string>();
+  for (const a of list) {
+    if (isPython(a)) { out.add('Python'); continue; }
+    out.add('Microsoft Azure');
+    if (/^AI-/i.test(a.code)) out.add('Azure AI');
+    if (/^DP-/i.test(a.code)) out.add('Data engineering');
+    if (/^AZ-(104|305)/i.test(a.code)) out.add('Cloud administration');
+    if (/^AZ-204/i.test(a.code)) out.add('Azure development');
+    if (/^AZ-400/i.test(a.code)) out.add('Azure DevOps');
+    if (/^AZ-500|SC-/i.test(a.code)) out.add('Security');
+  }
+  return [...out];
+}
+
 /* ------------------------------------------------------------ rendering */
 
 export interface RenderOpts {
@@ -176,95 +220,22 @@ export interface RenderOpts {
   owner?: boolean;
 }
 
-const pencil = (section: string, label: string) =>
-  `<a class="pp-edit" href="/profile/#${section}" aria-label="Edit ${esc(label)}" title="Edit ${esc(label)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>`;
-const ICON: Record<AchievementKind, string> = { cert: '🏅', mock: '✅', learning: '📘' };
+/** Whole years since the earliest role start, or 0 when no role has a start date. */
+export function careerYears(roles: Role[]) {
+  const starts = roles.map((r) => r.start).filter(Boolean).sort();
+  if (!starts[0]) return 0;
+  const [y, m = '01'] = starts[0].split('-');
+  const now = new Date();
+  return Math.max(0, Math.floor(((now.getFullYear() - Number(y)) * 12 + now.getMonth() + 1 - Number(m)) / 12));
+}
 
-/** The whole public profile as HTML (escaped). */
-export function profileHtml(p: PublicProfile, o: RenderOpts): string {
-  const roles = parseRoles(p.experience);
-  const schools = parseSchools(p.education);
-  const skills = parseSkills(p.skills);
-  const ach = parseAchievements(p.achievements);
-  const cur = roles.find((r) => !r.end);
-  const where = place(p, o.countryName);
-  const links = ([['linkedin', 'LinkedIn'], ['github', 'GitHub'], ['website', 'Website']] as const)
-    .map(([k, label]) => ({ label, href: httpsOnly(p[k]) })).filter((l) => l.href);
-  const initial = esc((p.name || '?').trim().charAt(0).toUpperCase());
-  const avatar = httpsOnly(p.photo)
-    ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" width="152" height="152" referrerpolicy="no-referrer" data-initial="${initial}">`
-    : `<span>${initial}</span>`;
-  const card = (id: string, title: string, body: string, editLabel = title) =>
-    `<section class="pp-card" id="${id}" aria-labelledby="${id}-h"><div class="pp-card-h"><h2 id="${id}-h">${esc(title)}</h2>${o.owner ? pencil(id, editLabel) : ''}</div>${body}</section>`;
-
-  const header = `
-<section class="pp-card pp-top" aria-label="${esc(p.name)}">
-  <div class="pp-cover" style="background:${coverCss(p.cover)}">${o.owner ? pencil('intro', 'intro') : ''}</div>
-  <div class="pp-top-body">
-    <div class="avatar pp-avatar">${avatar}</div>
-    <div class="pp-id">
-      <h1 class="pp-name">${esc(p.name)}</h1>
-      ${p.headline ? `<p class="pp-headline">${esc(p.headline)}</p>` : ''}
-      <p class="pp-meta">${[where && `${p.country ? `${o.flag(p.country)} ` : ''}${esc(where)}`, `@${esc(p.username)}`].filter(Boolean).join(' · ')}</p>
-      ${cur?.org ? `<p class="pp-meta"><b>${esc(cur.org)}</b>${schools[0] ? ` · ${esc(schools[0].school)}` : ''}</p>` : schools[0] ? `<p class="pp-meta">${esc(schools[0].school)}</p>` : ''}
-      ${p.openTo ? `<p class="pp-open"><b>Open to</b> ${esc(p.openTo)}</p>` : ''}
-      ${links.length ? `<p class="pp-links">${links.map((l) => `<a class="chip" href="${esc(l.href)}" rel="nofollow ugc noopener me" target="_blank">${l.label}</a>`).join('')}</p>` : ''}
-    </div>
-  </div>
-</section>`;
-
-  const about = p.bio ? card('about', 'About', `<p class="pp-text">${esc(p.bio)}</p>`) : o.owner ? card('about', 'About', '<p class="pp-empty">Add a short summary of what you do and what you are learning.</p>') : '';
-
-  const exp = roles.length
-    ? card('experience', 'Experience', `<ol class="pp-list">${roles.map((r) => `
-<li class="pp-item"><span class="pp-logo" aria-hidden="true">${esc((r.org || r.role).charAt(0).toUpperCase())}</span><div>
-  <h3>${esc(r.role)}</h3>
-  ${r.org || r.type ? `<p>${esc([r.org, r.type].filter(Boolean).join(' · '))}</p>` : ''}
-  ${r.start ? `<p class="pp-sub">${esc(range(r.start, r.end))}${duration(r.start, r.end) ? ` · ${esc(duration(r.start, r.end))}` : ''}</p>` : ''}
-  ${r.location ? `<p class="pp-sub">${esc(r.location)}</p>` : ''}
-  ${r.summary ? `<p class="pp-text">${esc(r.summary)}</p>` : ''}
-</div></li>`).join('')}</ol>`)
-    : o.owner ? card('experience', 'Experience', '<p class="pp-empty">Add your current and past roles.</p>') : '';
-
-  const edu = schools.length
-    ? card('education', 'Education', `<ol class="pp-list">${schools.map((e) => `
-<li class="pp-item"><span class="pp-logo" aria-hidden="true">🎓</span><div>
-  <h3>${esc(e.school)}</h3>
-  ${e.degree ? `<p>${esc(e.degree)}</p>` : ''}
-  ${e.start || e.end ? `<p class="pp-sub">${esc([fmtMonth(e.start), fmtMonth(e.end)].filter(Boolean).join(' – '))}</p>` : ''}
-</div></li>`).join('')}</ol>`)
-    : o.owner ? card('education', 'Education', '<p class="pp-empty">Add your school, college or university.</p>') : '';
-
-  const certs = ach.length
-    ? card('certifications', 'Licenses & certifications', `<ol class="pp-list">${ach.map((a) => `
-<li class="pp-item"><span class="pp-logo pp-logo-ms" aria-hidden="true">${ICON[a.kind]}</span><div>
-  <h3>${esc(a.title)}</h3>
-  <p>MSDEVBUILD ${academyName(a)}</p>
-  <p class="pp-sub">${esc([a.date && `${a.kind === 'learning' ? 'Last studied' : a.kind === 'mock' ? 'Passed' : 'Issued'} ${fmtMonth(a.date.slice(0, 7))}`, a.detail].filter(Boolean).join(' · '))}</p>
-  ${a.url ? `<a class="pp-btn" href="${esc(a.url)}" target="_blank" rel="noopener">${a.kind === 'cert' ? 'Show credential' : `View on ${academyName(a)}`} ↗</a>` : ''}
-</div></li>`).join('')}</ol><p class="pp-note">Results from MSDEVBUILD ${[...new Set(ach.map(academyName))].join(' and ')}. Not Microsoft, Python Software Foundation or other vendor certifications.</p>`)
-    : o.owner ? card('certifications', 'Licenses & certifications', '<p class="pp-empty">Finish a lesson, pass an exam or earn a certificate on Azure Academy or Python Academy and it shows here.</p>') : '';
-
-  const sk = skills.length
-    ? card('skills', 'Skills', `<ul class="pp-skills">${skills.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`)
-    : o.owner ? card('skills', 'Skills', '<p class="pp-empty">Add the skills you want to be found for.</p>') : '';
-
-  const facts = `
-<aside class="pp-side" aria-label="Quick facts">
-  <section class="pp-card">
-    <h2 class="pp-side-h">Quick facts</h2>
-    <p class="pp-text">${esc(summarySentence(p, o.countryName))}</p>
-    <dl class="pp-facts">
-      ${cur ? `<div><dt>Current role</dt><dd>${esc(cur.role)}${cur.org ? ` · ${esc(cur.org)}` : ''}</dd></div>` : ''}
-      ${where ? `<div><dt>Location</dt><dd>${esc(where)}</dd></div>` : ''}
-      ${skills.length ? `<div><dt>Top skills</dt><dd>${esc(skills.slice(0, 5).join(' · '))}</dd></div>` : ''}
-      ${ach.length ? `<div><dt>Achievements</dt><dd>${ach.length} on MSDEVBUILD academies</dd></div>` : ''}
-      ${p.updatedAt ? `<div><dt>Updated</dt><dd><time datetime="${esc(p.updatedAt)}">${esc(new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</time></dd></div>` : ''}
-    </dl>
-  </section>
-</aside>`;
-
-  return `<div class="pp">${header}<div class="pp-grid"><div class="pp-main">${about}${exp}${certs}${edu}${sk}</div>${facts}</div></div>`;
+/** A score out of 100 from an achievement detail ("Final exam 87%", "870/1000", "12 of 60 lessons"). */
+export function achievementPct(a: Achievement): number | null {
+  const d = a.detail ?? '';
+  let m = d.match(/(\d+)\s*\/\s*1000/); if (m) return Math.min(100, Math.round(Number(m[1]) / 10));
+  m = d.match(/(\d+)\s*%/); if (m) return Math.min(100, Number(m[1]));
+  m = d.match(/(\d+) of (\d+) lessons/); if (m && Number(m[2])) return Math.min(100, Math.round((Number(m[1]) / Number(m[2])) * 100));
+  return null;
 }
 
 /* ------------------------------------------------- Azure Academy import */
@@ -376,6 +347,7 @@ export function linkedInPost(p: PublicProfile, url: string) {
     `My professional profile is live on MSDEVBUILD 🚀`,
     p.headline ? `\n${p.headline}.` : '',
     ach.length ? `\nHighlights: ${ach.slice(0, 3).map((a) => a.title).join('; ')}.` : '',
+    allBadges(p).some((b) => b.earned) ? `\n🏅 Badges: ${allBadges(p).filter((b) => b.earned).map((b) => b.label).join(' · ')}.` : '',
     skills.length ? `\nSkills: ${skills.join(', ')}.` : '',
     `\n${url}`,
     `\n#MSDEVBUILD ${ach.some(isPython) ? '#Python ' : ''}#Azure #LearningInPublic`,

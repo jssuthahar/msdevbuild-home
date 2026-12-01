@@ -13,7 +13,8 @@
  * personalise suggestions.
  */
 import type { PublicProfile } from './public-profile';
-import { COVERS, coverCss, parseRoles, parseSchools, parseSkills, strength, isPython, serializeSkills, serializeRoles, serializeSchools, type Achievement, type Role, type School } from './pro';
+export { skillsFromAchievements } from './pro';
+import { COVERS, coverCss, parseRoles, parseSchools, parseSkills, strength, skillsFromAchievements, serializeSkills, serializeRoles, serializeSchools, type Achievement, type Role, type School } from './pro';
 
 /* ------------------------------------------------------------ data */
 
@@ -45,22 +46,6 @@ const SKILL_IDEAS = ['Microsoft Azure', 'Python', 'C#', '.NET', 'TypeScript', 'S
 const YEARS = [[0, 'Just getting started', '🌱'], [1, 'Finding my feet', '🌿'], [3, 'Getting good at this', '🌳'], [6, 'Seasoned', '⛰️'], [10, 'Veteran', '🏔️'], [15, 'Legend status', '🌋']] as const;
 const yearsLabel = (y: number) => [...YEARS].reverse().find(([n]) => y >= n)!;
 const yearsText = (y: number) => (y <= 0 ? 'just starting out' : y >= 20 ? 'with 20+ years of experience' : `with ${y} year${y === 1 ? '' : 's'} of experience`);
-
-/** Skills an academy result shows you have. */
-export function skillsFromAchievements(list: Achievement[]): string[] {
-  const out = new Set<string>();
-  for (const a of list) {
-    if (isPython(a)) { out.add('Python'); continue; }
-    out.add('Microsoft Azure');
-    if (/^AI-/i.test(a.code)) out.add('Azure AI');
-    if (/^DP-/i.test(a.code)) out.add('Data engineering');
-    if (/^AZ-(104|305)/i.test(a.code)) out.add('Cloud administration');
-    if (/^AZ-204/i.test(a.code)) out.add('Azure development');
-    if (/^AZ-400/i.test(a.code)) out.add('Azure DevOps');
-    if (/^AZ-500|SC-/i.test(a.code)) out.add('Security');
-  }
-  return [...out];
-}
 
 /* ------------------------------------------------------------ state */
 

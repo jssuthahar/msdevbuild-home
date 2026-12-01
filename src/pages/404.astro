@@ -18,7 +18,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       }
     })();
   </script>
-  <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6" data-u hidden>
+  <section class="pf-page" data-u hidden>
     <div data-profile><p class="py-16 text-center text-muted">Loading profile…</p></div>
     <p class="mt-6 text-center"><a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a></p>
   </section>
@@ -44,7 +44,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const nf = document.querySelector<HTMLElement>('[data-nf]')!;
     u.hidden = false; nf.hidden = true;
     void mountProfile(u.querySelector<HTMLElement>('[data-profile]')!, m[1], '').then((state) => {
-      if (state === 'live') { document.title = `${document.querySelector('.pp-name')?.textContent ?? m[1]} | MSDEVBUILD`; return; }
+      if (state === 'live') { document.title = `${document.querySelector('.pf-name')?.textContent ?? m[1]} | MSDEVBUILD`; return; }
       u.hidden = true; nf.hidden = false;
     });
   }

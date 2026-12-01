@@ -4,10 +4,11 @@
  * Anyone can be here: sign in, open My profile, publish.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { flagOf } from '@msdevbuild/config/country';
+import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles } from '../../lib/public-profile';
 // Only members who allow search engines are listed here (the rest are reachable by link only).
 const people = (await listPublicProfiles()).filter((p) => p.searchable !== 'no');
+const countries = [...people.reduce((m, p) => (p.country ? m.set(p.country, (m.get(p.country) ?? 0) + 1) : m), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
 const schema = [{
   '@type': 'CollectionPage', name: 'MSDEVBUILD community', url: 'https://www.msdevbuild.com/u/',
   mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: people.slice(0, 100).map((p, i) => ({
@@ -28,6 +29,11 @@ const schema = [{
       <a href="/profile/#public" class="btn btn-primary">Create my public profile</a>
     </div>
   </section>
+  {countries.length > 0 && (
+    <nav class="mx-auto max-w-6xl px-4 sm:px-6" aria-label="Members by country">
+      <ul class="flex flex-wrap gap-2">{countries.map(([cc, n]) => <li><a class="chip" href={`/u/in/${cc.toLowerCase()}/`}>{flagOf(cc)} {nameOf(cc)} · {n}</a></li>)}</ul>
+    </nav>
+  )}
   <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-label="Members">
     {people.length === 0 ? (
       <div class="tile items-center text-center">

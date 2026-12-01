@@ -13,7 +13,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ShareButtons from '@msdevbuild/config/components/ShareButtons.astro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles, type PublicProfile } from '../../lib/public-profile';
-import { profileHtml, personSchema, summarySentence, currentRole } from '../../lib/pro';
+import { personSchema, summarySentence, currentRole, profileQa } from '../../lib/pro';
+import { profileHtml } from '../../lib/profile-page';
 import { SITE } from '../../config';
 
 export async function getStaticPaths() {
@@ -30,20 +31,30 @@ const title = role ? `${p.name} – ${role.length > 48 ? `${role.slice(0, 47).tr
 const sentence = summarySentence(p, nameOf);
 const description = sentence.length > 150 ? `${sentence.slice(0, 149).trimEnd()}…` : sentence;
 const html = profileHtml(p, { countryName: nameOf, flag: flagOf });
+// Answer-engine data: the same questions the page shows under "Quick answers".
+const qa = profileQa(p, nameOf);
+const faq = qa.length > 1 ? [{ '@type': 'FAQPage', '@id': `${url}#faq`, about: { '@id': `${url}#person` }, mainEntity: qa.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }] : [];
+const crumbs = [
+  { name: 'Home', item: `${SITE.url}/` },
+  { name: 'Community', item: `${SITE.url}/u/` },
+  ...(p.country ? [{ name: nameOf(p.country), item: `${SITE.url}/u/in/${p.country.toLowerCase()}/` }] : []),
+  { name: p.name, item: url },
+];
+const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, ...c })) };
 ---
 <BaseLayout
   title={title}
   description={description}
-  schema={[personSchema(p, url, nameOf)]}
+  schema={[personSchema(p, url, nameOf), breadcrumb, ...faq]}
   image={`/u/${p.username}/og.png`}
   imageAlt={`${p.name} on MSDEVBUILD`}
   ogType="profile"
   noindex={p.searchable === 'no'}
   ads={false}
 >
-  <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+  <div class="pf-page">
     <div data-profile data-username={p.username} data-updated={p.updatedAt ?? ''} set:html={html} />
-    <div class="mt-6 flex flex-col items-center gap-3 text-center" data-share>
+    <div class="pf-wrap mt-10 flex flex-col items-center gap-3 text-center" data-share>
       <ShareButtons url={url} text={`${p.name} on MSDEVBUILD`} class="justify-center" />
       <a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a>
     </div>

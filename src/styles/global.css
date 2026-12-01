@@ -4,6 +4,7 @@
 @import '@msdevbuild/config/tokens.css';
 @import '@msdevbuild/config/base.css';
 @import '@msdevbuild/config/learn.css';
+@import './profile.css';
 @source '../../node_modules/@msdevbuild/config';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));

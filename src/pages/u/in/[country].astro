@@ -1,0 +1,65 @@
+---
+/**
+ * /u/in/{country}/: MSDEVBUILD members in one country (location search and AI answers:
+ * "Azure engineers in Malaysia"). Built only for countries with a searchable member;
+ * kept out of the index until a country has 3+ members, so no thin pages are indexed.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { flagOf, nameOf } from '@msdevbuild/config/country';
+import { listPublicProfiles, type PublicProfile } from '../../../lib/public-profile';
+import { parseSkills, currentRole } from '../../../lib/pro';
+import { earnedBadges } from '../../../lib/badges';
+import { SITE } from '../../../config';
+
+export async function getStaticPaths() {
+  const all = (await listPublicProfiles()).filter((p) => p.searchable !== 'no' && p.country);
+  const by = new Map<string, PublicProfile[]>();
+  for (const p of all) by.set(p.country, [...(by.get(p.country) ?? []), p]);
+  return [...by].map(([cc, people]) => ({ params: { country: cc.toLowerCase() }, props: { cc, people } }));
+}
+interface Props { cc: string; people: PublicProfile[] }
+const { cc, people } = Astro.props;
+const country = nameOf(cc);
+const url = `${SITE.url}/u/in/${cc.toLowerCase()}/`;
+// Most common skills here, for the summary sentence and the skill filter.
+const counts = new Map<string, number>();
+people.forEach((p) => parseSkills(p.skills).forEach((s) => counts.set(s, (counts.get(s) ?? 0) + 1)));
+const topSkills = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s]) => s);
+const cities = [...new Set(people.map((p) => p.city).filter(Boolean))].slice(0, 4) as string[];
+const certified = people.filter((p) => earnedBadges(p).some((b) => b.id === 'certified')).length;
+const sorted = [...people].sort((a, b) => earnedBadges(b).length - earnedBadges(a).length);
+const answer = `MSDEVBUILD has ${people.length} public member profile${people.length > 1 ? 's' : ''} in ${country}${cities.length ? `, including ${cities.join(', ')}` : ''}.${topSkills.length ? ` Common skills: ${topSkills.slice(0, 4).join(', ')}.` : ''}${certified ? ` ${certified} hold${certified === 1 ? 's' : ''} an MSDEVBUILD certificate.` : ''}`;
+const schema = [
+  { '@type': 'CollectionPage', '@id': `${url}#page`, name: `MSDEVBUILD members in ${country}`, url, description: answer, about: { '@type': 'Country', name: country },
+    mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: sorted.slice(0, 100).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE.url}/u/${p.username}/`, name: p.name })) } },
+  { '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Community', item: `${SITE.url}/u/` },
+    { '@type': 'ListItem', position: 3, name: country, item: url },
+  ] },
+];
+---
+<BaseLayout title={`Tech professionals in ${country}`} description={answer.length > 155 ? `${answer.slice(0, 154).trimEnd()}…` : answer} schema={schema} noindex={people.length < 3}>
+  <section class="mx-auto max-w-6xl px-4 pt-14 pb-6 sm:px-6">
+    <p class="eyebrow text-accent"><a href="/u/" class="hover:underline">Community</a> · {flagOf(cc)} {country}</p>
+    <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">Tech professionals in {country}</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">{answer}</p>
+    {topSkills.length > 0 && <ul class="mt-5 flex flex-wrap gap-2" aria-label="Common skills">{topSkills.map((s) => <li class="chip">{s}</li>)}</ul>}
+    <div class="mt-6"><a href="/profile/" class="btn btn-primary">Add my profile</a></div>
+  </section>
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-label={`Members in ${country}`}>
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {sorted.map((p) => { const cur = currentRole(p); const b = earnedBadges(p); return (
+        <li class="flex">
+          <a href={`/u/${p.username}/`} class="tile w-full flex-row items-center gap-4">
+            <span class="avatar avatar-sm">{p.photo ? <img src={p.photo} alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer" /> : <span>{p.name.charAt(0).toUpperCase()}</span>}</span>
+            <span class="min-w-0">
+              <span class="block truncate font-semibold">{p.name}</span>
+              <span class="block truncate text-sm text-muted">{p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : `@${p.username}`)}</span>
+              <span class="block truncate text-xs text-muted">{[p.city, b.length ? `🏅 ${b.length} badge${b.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span>
+            </span>
+          </a>
+        </li>); })}
+    </ul>
+  </section>
+</BaseLayout>
