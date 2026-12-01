@@ -1,0 +1,158 @@
+---
+/**
+ * /profile: the signed-in visitor's own MSDEVBUILD profile, as a full page.
+ *
+ * Nothing here is new data: it is the same profiles/{uid} every MSDEVBUILD
+ * site reads and writes (getProfile from @msdevbuild/config/account, owner-only
+ * by firestore.rules), and "Edit profile" opens the shared <ProfileDialog>
+ * that <AccountMenu> in the header already puts on the page. Rendered in the
+ * browser only; the static HTML holds no personal data, and it is noindex.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { BRAND } from '@msdevbuild/config';
+---
+<BaseLayout title="My profile" description="Your MSDEVBUILD profile: one account for the home site, the blog and Azure Academy." noindex>
+  <section class="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+    <p class="eyebrow text-accent">My profile</p>
+
+    <!-- Signed out (or sign-in not configured) -->
+    <div class="prof-out tile mt-6 items-start" data-prof-out>
+      <h1 class="display text-3xl">Sign in to see your profile</h1>
+      <p class="max-w-xl text-muted">
+        One MSDEVBUILD account works here, on the blog and on Azure Academy. Your profile is private: only you can
+        see it.
+      </p>
+      <button type="button" class="btn btn-primary mt-2" data-account-signin>Sign in with Google</button>
+      <p class="prof-none text-sm text-muted">Sign-in is not switched on for this copy of the site.</p>
+    </div>
+
+    <!-- Signed in -->
+    <div class="prof-in mt-6 space-y-6" data-prof-in>
+      <div class="glass-premium flex flex-col gap-5 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8">
+        <div class="prof-avatar" aria-hidden="true">
+          <img data-p="photo" alt="" width="96" height="96" referrerpolicy="no-referrer" hidden />
+          <span data-p="initial"></span>
+        </div>
+        <div class="min-w-0 flex-1 space-y-1">
+          <h1 class="display truncate text-3xl" data-p="name">…</h1>
+          <p class="text-lg" data-p="headline"></p>
+          <p class="text-sm text-muted"><span data-p="country"></span><span data-p="email"></span></p>
+        </div>
+        <div class="flex flex-wrap gap-2 sm:flex-col">
+          <button type="button" class="btn btn-primary btn-sm" data-profile-open>Edit profile</button>
+          <button type="button" class="btn btn-outline btn-sm" data-account-signout>Sign out</button>
+        </div>
+      </div>
+
+      <p class="text-sm" data-p="status" role="status" aria-live="polite"></p>
+
+      <div class="grid gap-5 md:grid-cols-[1.4fr_1fr]">
+        <section class="tile" aria-labelledby="about-h">
+          <h2 id="about-h" class="font-bold">About</h2>
+          <p class="whitespace-pre-line text-muted italic" data-p="bio">Add a few words about what you are working on or learning. Use Edit profile.</p>
+          <ul class="flex flex-wrap gap-2" data-p="links"></ul>
+          <p class="text-xs text-muted" data-p="updated"></p>
+        </section>
+
+        <section class="tile" aria-labelledby="sites-h">
+          <h2 id="sites-h" class="font-bold">Your MSDEVBUILD sites</h2>
+          <p class="text-sm text-muted">Signed in on one, signed in on all.</p>
+          <ul class="space-y-2 text-sm">
+            <li><a class="prof-site" href={BRAND.azure}><span>▲</span>Azure Academy: lessons and exam progress</a></li>
+            <li><a class="prof-site" href={`${BRAND.blog}/history/`}><span>✎</span>Blog: your reading history</a></li>
+            <li><a class="prof-site" href="/system-design/"><span>◆</span>System Design topics</a></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="tile" aria-labelledby="priv-h">
+        <h2 id="priv-h" class="font-bold">Privacy</h2>
+        <p class="text-sm text-muted">
+          Your profile is private to you. The site owner can see it only if you write in. Nothing is posted for you.
+          To delete your account and profile, <a class="text-accent underline" href={`${BRAND.blog}/contact/`}>contact MSDEVBUILD</a>.
+        </p>
+      </section>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { getProfile, hint, type Hint, type Profile } from '@msdevbuild/config/account';
+  import { flagOf, nameOf } from '@msdevbuild/config/country';
+
+  const $ = <T extends HTMLElement = HTMLElement>(k: string) => document.querySelector<T>(`[data-p="${k}"]`)!;
+  const LINKS = [['linkedin', 'LinkedIn'], ['github', 'GitHub'], ['website', 'Website']] as const;
+  let loadedFor = '';
+
+  function paintUser(h: Hint) {
+    $('name').textContent = h.name;
+    $('email').textContent = h.email;
+    const img = $<HTMLImageElement>('photo');
+    const initial = $('initial');
+    initial.textContent = (h.name || '?').trim().charAt(0).toUpperCase();
+    img.hidden = !h.photo; initial.hidden = !!h.photo;
+    if (h.photo) img.src = h.photo;
+    img.onerror = () => { img.hidden = true; initial.hidden = false; };
+  }
+
+  function paintProfile(p: Profile) {
+    if (p.name) $('name').textContent = p.name;
+    $('headline').textContent = p.headline || '';
+    $('country').textContent = p.country ? `${flagOf(p.country)} ${nameOf(p.country)} · ` : '';
+    const bio = $('bio');
+    bio.textContent = p.bio || 'Add a few words about what you are working on or learning. Use Edit profile.';
+    bio.classList.toggle('italic', !p.bio);
+    const ul = $('links');
+    ul.replaceChildren(...LINKS.filter(([k]) => p[k]).map(([k, label]) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      // cleanProfile/firestore.rules only ever store https:// links.
+      a.href = p[k]; a.textContent = label; a.className = 'chip hover:border-[var(--accent)]';
+      a.target = '_blank'; a.rel = 'noopener nofollow';
+      li.append(a);
+      return li;
+    }));
+    $('updated').textContent = p.updatedAt ? `Updated ${new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+  }
+
+  async function load(force = false) {
+    const h = hint();
+    if (!h) { loadedFor = ''; return; }
+    paintUser(h);
+    if (!force && loadedFor === h.uid) return;
+    loadedFor = h.uid;
+    const status = $('status');
+    status.textContent = 'Loading your profile…';
+    status.removeAttribute('data-bad');
+    try {
+      const p = await getProfile();
+      if (p) paintProfile(p);
+      status.textContent = '';
+    } catch {
+      loadedFor = '';
+      status.textContent = 'Could not load your profile. Check your connection and refresh.';
+      status.setAttribute('data-bad', '');
+    }
+  }
+
+  window.addEventListener('msdb-auth', () => void load());
+  // The shared edit dialog closes after a save: show the saved values.
+  document.getElementById('msdb-profile')?.addEventListener('close', () => void load(true));
+  void load();
+</script>
+
+<style is:global>
+  .prof-in, .prof-out { display: none; }
+  html[data-auth='in'] .prof-in { display: block; }
+  html:not([data-auth='in']) .prof-out { display: flex; }
+  .prof-none { display: none; }
+  html[data-auth='none'] .prof-none { display: block; }
+  html[data-auth='none'] .prof-out [data-account-signin] { display: none; }
+
+  .prof-avatar { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 6rem; height: 6rem; overflow: hidden; border-radius: 999px; background: var(--accent); color: #fff; font-size: 2.4rem; font-weight: 700; box-shadow: 0 0 0 4px var(--accent-soft); }
+  .prof-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .prof-site { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border-radius: .7rem; border: 1px solid var(--border); }
+  .prof-site:hover { border-color: var(--accent); }
+  .prof-site span { color: var(--accent-deep); }
+  [data-p='status'][data-bad] { color: #c42b1c; }
+</style>

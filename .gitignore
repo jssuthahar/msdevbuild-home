@@ -24,3 +24,11 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Astro (www.msdevbuild.com)
+.astro/
+.DS_Store
+.env.local
+.env.production
+# Written at build time from PUBLIC_FIREBASE_API_KEY (npm run prebuild), keeps the key out of git
+/public/__/firebase/

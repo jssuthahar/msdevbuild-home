@@ -1,0 +1,97 @@
+@import 'tailwindcss';
+/* Shared MSDEVBUILD brand (msdevbuild-config): palette, fonts, buttons, eyebrow,
+   glass, header, pill menu. Only home-site rules stay below. */
+@import '@msdevbuild/config/tokens.css';
+@import '@msdevbuild/config/base.css';
+@source '../../node_modules/@msdevbuild/config';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --header-h: 6.75rem;
+  --card: var(--glass);
+  --card-line: var(--glass-line);
+  color-scheme: light;
+  scrollbar-gutter: stable;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+html {
+  scroll-padding-top: var(--header-h);
+}
+body {
+  background: var(--page-wash);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+a {
+  text-underline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--ink-text);
+}
+.skip-link:focus {
+  left: 0.5rem;
+}
+
+.bg-subtle {
+  background: var(--bg-subtle);
+}
+
+/* A card with a lit edge, used for the site tiles and topic groups. */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.4rem;
+  border-radius: 1.25rem;
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(14px);
+  transition: transform 0.15s, border-color 0.15s;
+}
+a.tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+.tile-ico {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.85rem;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 1.35rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.gradient-text {
+  background: var(--gp-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

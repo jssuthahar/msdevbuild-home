@@ -1,0 +1,17 @@
+---
+// One privacy policy for every MSDEVBUILD site, kept on the blog. The shared
+// sign-in dialog links to /privacy/, so this page forwards there.
+import { BRAND } from '@msdevbuild/config';
+const to = `${BRAND.blog}/privacy/`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Privacy | MSDEVBUILD</title>
+    <meta http-equiv="refresh" content={`0; url=${to}`} />
+    <link rel="canonical" href={to} />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body><p>The MSDEVBUILD privacy policy is at <a href={to}>{to}</a>.</p></body>
+</html>

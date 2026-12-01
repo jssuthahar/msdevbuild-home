@@ -1,0 +1,65 @@
+---
+/**
+ * The glass header shared in look with blog.msdevbuild.com and azure.msdevbuild.com
+ * (.hdr-glass, .glass-pill-nav from @msdevbuild/config). Bell, sign-in and the
+ * profile menu are the shared components, so they behave the same on every site.
+ */
+import SiteBell from '@msdevbuild/config/components/SiteBell.astro';
+import AccountMenu from '@msdevbuild/config/components/AccountMenu.astro';
+import ThemeToggle from './ThemeToggle.astro';
+import { NAV, SITE } from '../config';
+
+const path = Astro.url.pathname;
+const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+---
+
+<header class="site-header hdr-glass sticky top-0 z-50">
+  <div class="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
+    <a href="/" class="flex min-w-0 items-center gap-2.5" aria-label={`${SITE.title}: home`}>
+      <img src="/favicon.svg" alt="" width="30" height="30" class="shrink-0" />
+      <span class="min-w-0 leading-tight">
+        <span class="block truncate font-semibold tracking-tight"><span class="header-ms">MS</span>DEVBUILD</span>
+        <span class="block truncate text-[0.7rem] text-muted">Multi-Stack Dev Build · {SITE.tagline}</span>
+      </span>
+    </a>
+
+    <div class="ml-auto flex shrink-0 items-center gap-1">
+      <SiteBell site={SITE.id} />
+      <ThemeToggle />
+      <AccountMenu logo="/icon-192.png" />
+    </div>
+  </div>
+
+  <div class="topbar-wrap relative">
+    <nav class="topbar h-[3.25rem] overflow-x-auto px-2" aria-label="Main">
+      <ul class="glass-pill-nav text-sm">
+        {NAV.map((item) => (
+          <li class="flex">
+            <a
+              href={item.href}
+              aria-current={!('external' in item) && isActive(item.href) ? 'page' : undefined}
+            >
+              {item.label}
+              {'external' in item && <span aria-hidden="true" class="ml-1 opacity-60">↗</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .topbar {
+    scrollbar-width: none;
+  }
+  .topbar::-webkit-scrollbar {
+    display: none;
+  }
+</style>
+
+<script>
+  const onScroll = () => document.querySelector('.site-header')?.classList.toggle('is-scrolled', scrollY > 4);
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+</script>

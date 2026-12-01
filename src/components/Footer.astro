@@ -1,0 +1,34 @@
+---
+import BrandLine from '@msdevbuild/config/components/BrandLine.astro';
+import SocialLinks from '@msdevbuild/config/components/SocialLinks.astro';
+import { BRAND } from '@msdevbuild/config';
+const year = new Date().getFullYear();
+---
+<footer class="mt-20 border-t border-default">
+  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+    <div class="space-y-3">
+      <BrandLine />
+      <p class="max-w-sm text-sm text-muted">Free, practical learning for cloud, AI, mobile and system design, by {BRAND.author}.</p>
+      <SocialLinks />
+    </div>
+    <nav aria-label="MSDEVBUILD sites" class="text-sm">
+      <p class="mb-2 font-semibold">Sites</p>
+      <ul class="space-y-1.5 text-muted">
+        <li><a class="hover:underline" href="/">Home</a></li>
+        <li><a class="hover:underline" href="/system-design/">System Design</a></li>
+        <li><a class="hover:underline" href={BRAND.azure}>Azure Academy</a></li>
+        <li><a class="hover:underline" href={BRAND.blog}>Blog</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="More" class="text-sm">
+      <p class="mb-2 font-semibold">More</p>
+      <ul class="space-y-1.5 text-muted">
+        <li><a class="hover:underline" href="/profile/">My profile</a></li>
+        <li><a class="hover:underline" href={BRAND.profile}>About {BRAND.author.split(' ')[0]}</a></li>
+        <li><a class="hover:underline" href="/privacy/">Privacy</a></li>
+        <li><a class="hover:underline" href={BRAND.support.url}>{BRAND.support.label}</a></li>
+      </ul>
+    </nav>
+  </div>
+  <p class="pb-8 text-center text-xs text-muted">© {year} {BRAND.org}. {BRAND.orgFull}.</p>
+</footer>

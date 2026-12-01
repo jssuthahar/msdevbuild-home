@@ -618,7 +618,14 @@ Proposed primary navigation:
 - Playground
 - AI Studio
 - Projects
+- System Design
 - My Journey
+
+Utility navigation (shared on every subdomain):
+
+- Azure Academy (azure.msdevbuild.com).
+- Blog (blog.msdevbuild.com).
+- Sign in / Profile.
 
 ### Secondary navigation
 
@@ -710,7 +717,253 @@ Avoid making the website look like a traditional documentation portal.
 
 ---
 
-# 8. User Roles and Permissions
+# 8. Home Platform and Shared Foundation (msdevbuild.com)
+
+The home site at [https://www.msdevbuild.com/](https://www.msdevbuild.com/) is the hub of the MSDEVBUILD family. It owns the shared foundation that every MSDEVBUILD property reuses. These properties are:
+
+| Property         | URL                                                          | Role                                                             |
+| ---------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Home             | [www.msdevbuild.com](https://www.msdevbuild.com/)            | Hub, login, user profile, System Design, Discover, Learn         |
+| Azure Academy    | [azure.msdevbuild.com](https://azure.msdevbuild.com/)        | Dedicated Microsoft and Azure learning                           |
+| Knowledge Hub    | [blog.msdevbuild.com](https://blog.msdevbuild.com/)          | Technical articles, shorts, engineering stories                  |
+
+**Rule:** build it once and reuse it everywhere. Styles, configuration, login and tooling are shared, and are not copied into each site. Each subdomain stays a separate application that deploys on its own. They share the foundation, not the codebase.
+
+## 8.1 Reuse Existing Config and Tools
+
+The blog already has working configuration and tooling. The home site must reuse it rather than rebuild it. Before any new code is written, inventory what the blog repository already provides and move the shared parts into common packages.
+
+Reuse candidates:
+
+- **Site and brand config.** Site name, author entity, social links, default SEO meta, and Open Graph defaults.
+- **SEO and AEO guards.** The existing `check-seo` and `check-aeo` guard scripts, run against home pages in CI.
+- **Content quality guards.** The humanizer and style checks used for blog articles, applied to System Design pages.
+- **Diagram pipeline.** The draw.io kit and PNG export, used for System Design diagrams.
+- **Banner and share-image pipeline.** The 1200x630 cover generation, used for home and System Design pages.
+- **Agents.** The blog, diagram, banner and SEO agents, extended to cover home content.
+
+Suggested shared structure (monorepo or published packages, decided after the blog repository is assessed):
+
+```
+msdevbuild/
+  packages/
+    config/        # site, brand, nav, footer, feature flags, env schema
+    ui/            # design tokens, base CSS, header, footer, shared components
+    auth/          # Firebase init, session helpers, auth guards, login UI
+    seo/           # meta, JSON-LD entity graph, sitemap helpers
+  tools/
+    guards/        # check-seo, check-aeo, humanizer (reused from blog)
+    diagrams/      # draw.io kit (reused from blog)
+    banners/       # share-image generation (reused from blog)
+  apps/
+    home/          # www.msdevbuild.com
+    blog/          # blog.msdevbuild.com (existing, migrated last)
+    azure/         # azure.msdevbuild.com (existing, migrated last)
+```
+
+Do not move the blog or Azure Academy into this structure until the home site works on the shared packages. Migrate the existing sites last, one at a time.
+
+## 8.2 Shared Styles and Design System
+
+Every subdomain must look like one product.
+
+- **Design tokens.** One source for color, typography, spacing, radius, shadow and motion, published as CSS custom properties (for example `--mdb-color-primary`).
+- **Themes.** Light and dark themes from the same tokens. The user's choice is remembered across all subdomains in a cookie scoped to `.msdevbuild.com`.
+- **Shared chrome.** The same header, footer and global navigation on every subdomain. A switcher links Home, Azure Academy and Blog.
+- **Shared components.** Buttons, cards, tags, callouts, code blocks, diagram frames, profile avatar, and login button.
+- **Versioning.** The UI package is versioned. A change to tokens or chrome is released once and picked up by each site deliberately.
+
+A change to the brand color must take one edit, not three.
+
+## 8.3 Login and Identity (Firebase)
+
+One MSDEVBUILD account works on every subdomain.
+
+**Provider:** Firebase Authentication.
+
+**Sign-in methods:**
+
+- Google.
+- GitHub (also used later for the Projects GitHub integration).
+- Microsoft account (fits the Azure Academy audience).
+- Email link (passwordless).
+
+**Single sign-on across subdomains.**
+
+The Firebase client SDK stores its sign-in state per origin, so a login on `www.msdevbuild.com` is not automatically visible on `blog.msdevbuild.com` or `azure.msdevbuild.com`. Shared login therefore needs a server-side session:
+
+1. The user signs in on the home site through the Firebase client SDK.
+2. The home backend exchanges the Firebase ID token for a **Firebase session cookie** (Admin SDK `createSessionCookie`).
+3. The cookie is set as `HttpOnly`, `Secure`, `SameSite=Lax`, with `Domain=.msdevbuild.com`.
+4. Each subdomain verifies the cookie on its server (`verifySessionCookie`) to know who the user is.
+5. If a subdomain needs the client SDK (for example, to read Firestore directly), its backend mints a custom token and the page calls `signInWithCustomToken`.
+6. Sign-out clears the shared cookie and revokes refresh tokens, so it signs the user out everywhere.
+
+**Login entry point:** `www.msdevbuild.com/login?returnTo=<url>`. Subdomains link there and do not build their own login screens. Validate `returnTo` against an allow-list of MSDEVBUILD domains to prevent open redirects.
+
+**Configuration:**
+
+- Add `www`, `blog` and `azure` subdomains (and local dev hosts) to Firebase **Authorized domains**.
+- Firebase web config lives in `packages/config`. Service-account credentials stay in server-side secrets only, never in the repository.
+- Separate Firebase projects for development and production.
+
+## 8.4 Linking Azure Academy and the Blog
+
+The subdomains stay separate apps. The home site connects them.
+
+**Azure Academy (`azure.msdevbuild.com`)**
+
+- Shared header, footer, theme and login.
+- Home navigation and Learn pages link to Azure Academy for all Azure content. Do not duplicate it on the home site.
+- Azure Academy progress is written under the same user ID so it appears on the user profile.
+- System Design topics link to the matching Azure reference architecture lessons.
+
+**Blog (`blog.msdevbuild.com`)**
+
+- The blog keeps its own URLs and canonical tags. SEO value stays on the blog.
+- The home page shows the latest articles and shorts, read from the blog's RSS or JSON feed at build time.
+- Signed-in readers can bookmark articles. Bookmarks appear on their profile.
+- Blog articles link to related System Design topics, and System Design topics link back to related articles.
+- The shared JSON-LD entity graph (Person: Suthahar Jegatheesan, Organization: MSDEVBUILD) is identical on all subdomains.
+
+## 8.5 User Profile Page
+
+The profile is the user's home across MSDEVBUILD.
+
+**Routes:**
+
+| Route                 | Access         | Purpose                                   |
+| --------------------- | -------------- | ----------------------------------------- |
+| `/profile`            | Signed-in user | Edit own profile, settings, privacy       |
+| `/u/{username}`       | Public         | Public profile, only fields the user made public |
+
+**Profile content:**
+
+- Display name, username, photo, headline, bio, location.
+- Links: GitHub, LinkedIn, personal site.
+- Skills and interests (used for recommendations).
+- System Design progress (topics completed, quizzes passed).
+- Azure Academy progress.
+- Blog bookmarks and reading history.
+- Projects and achievements (once those modules exist).
+- Theme and email preferences.
+
+**Privacy:**
+
+- Public profile is **off by default**. The user opts in per section.
+- The user can export their data and delete their account.
+- Account deletion removes the Firebase user and all of their profile data.
+
+**Data model (Firestore):**
+
+```
+users/{uid}                      # private: email, settings, preferences
+users/{uid}/progress/{topicId}   # System Design and Azure Academy progress
+users/{uid}/bookmarks/{postId}   # blog bookmarks
+profiles/{username}              # public projection, written only by the backend
+```
+
+**Security rules (minimum):**
+
+```
+match /users/{uid}/{document=**} {
+  allow read, write: if request.auth != null && request.auth.uid == uid;
+}
+match /profiles/{username} {
+  allow read: if true;
+  allow write: if false;   // backend only, after privacy filtering
+}
+```
+
+Role checks (Mentor, Content Author, Administrator) use Firebase custom claims and are enforced on the backend, never only in the UI.
+
+## 8.6 System Design Hub
+
+`www.msdevbuild.com/system-design` is a structured, visual hub for system design, organised by topic.
+
+**Topic groups:**
+
+1. **Fundamentals.** Scalability, latency vs throughput, availability, CAP and PACELC, consistency models, back-of-the-envelope estimation.
+2. **Building blocks.** DNS, load balancers, CDN, caching, API gateway, rate limiting, SQL vs NoSQL, replication, sharding, consistent hashing, message queues and streams, object storage, search.
+3. **Architecture patterns.** Monolith vs microservices, event-driven architecture, CQRS, event sourcing, saga, circuit breaker, retries and idempotency, strangler fig.
+4. **Reliability and operations.** Observability, SLOs, disaster recovery, multi-region, deployment strategies, chaos testing.
+5. **Security design.** Authentication and authorization, OAuth and OIDC, secrets management, zero trust, multi-tenancy isolation.
+6. **Case studies.** URL shortener, chat system, news feed, notification service, payment system, video streaming, ride-hailing, file storage, rate limiter, search autocomplete.
+7. **AI system design.** RAG pipelines, LLM gateways, agent architectures, evaluation, cost and latency control, guardrails.
+8. **Mobile and client design.** Offline-first sync, push notifications, MAUI and Flutter app architecture, API design for mobile.
+9. **Azure mapping.** Each pattern mapped to Azure services, linking to Azure Academy.
+
+**Standard topic page template:**
+
+1. Problem statement.
+2. Functional and non-functional requirements.
+3. Capacity estimates.
+4. High-level design (diagram).
+5. Deep dives into components.
+6. Trade-offs and alternatives.
+7. Azure implementation.
+8. Common interview questions.
+9. Quick quiz (progress saved to the profile).
+10. Related blog articles and next topics.
+
+**Content rules:**
+
+- Every diagram is produced through the shared draw.io pipeline and checked by looking at the rendered image.
+- Every page passes the shared SEO, AEO and humanizer guards.
+- Every page has a share image from the shared banner pipeline.
+- Topics are tagged by group and level (Beginner, Intermediate, Advanced) so the hub can be filtered.
+- Reading is public. Signing in adds progress tracking, quizzes and bookmarks.
+
+## 8.7 Home Site Routes
+
+```
+/                       Home
+/login                  Shared login (returnTo supported)
+/profile                Own profile and settings
+/u/{username}           Public profile
+/system-design          System Design hub
+/system-design/{group}  Topic group
+/system-design/{group}/{topic}  Topic page
+/discover, /learn, ...  Existing modules (Section 4)
+→ azure.msdevbuild.com  Azure Academy
+→ blog.msdevbuild.com   Blog and Knowledge Hub
+```
+
+## 8.8 Acceptance Criteria
+
+- One brand-token change updates home, blog and Azure Academy after each site upgrades the UI package.
+- A user signs in once on `www.msdevbuild.com` and is signed in on `blog` and `azure` without a second login.
+- Signing out on any subdomain signs the user out on all of them.
+- `/login?returnTo=` rejects URLs outside `*.msdevbuild.com`.
+- A user can create, edit, publish and unpublish their profile, export their data, and delete their account.
+- Public profiles show only the sections the user made public.
+- Firestore rules deny reading or writing another user's `users/{uid}` data (verified with the Firebase emulator in CI).
+- The System Design hub lists topics by group and level. Each topic page follows the template and passes the shared guards.
+- The home page shows the latest blog posts from the blog feed, linking to canonical blog URLs.
+
+## 8.9 Implementation Status (1 Dec 2026)
+
+The home site is an Astro site in this repository, built on `@msdevbuild/config`, the shared package the blog and Azure Academy already use. Tokens, glass header, sign-in, one sign-in across sites (`sso.ts`), the bell, live activity and the profile editor are all reused from it, not copied.
+
+| Route | Status |
+| --- | --- |
+| `/` | Built: hero, the three MSDEVBUILD places, System Design preview, latest blog posts (blog RSS at build time), one-account section |
+| `/profile/` | Built: the shared `profiles/{uid}` document, edited with the shared `ProfileDialog`; noindex, rendered in the browser only |
+| `/system-design/` | Built: 9 groups, 52 topics from `src/data/system-design.ts`; topic pages still to write |
+| `/privacy/` | Forwards to the blog's privacy policy |
+
+Before `www.msdevbuild.com` goes live (other repos and consoles):
+
+1. `msdevbuild-admin` `api/src/sso.js`: add `https://www.msdevbuild.com` to `SITE_ORIGINS`.
+2. `msdevbuild-admin` `api/src/sites.js`: add a `home` site so the portal can publish `siteConfig/home` (bell, promotions).
+3. Firebase → Authentication → Authorized domains: add `www.msdevbuild.com`.
+4. Google Cloud → OAuth web client: add redirect URI `https://www.msdevbuild.com/__/auth/handler`, then run `npm run auth-helper` here and commit `public/__/auth/`.
+5. `msdevbuild.com` is served by Blogger today. Map every old Blogger URL to its blog article before moving DNS, or existing links and search traffic break.
+6. Add the `FIREBASE_API_KEY` secret and a GitHub Pages deploy workflow (as on the blog), plus `public/CNAME`.
+
+---
+
+# 9. User Roles and Permissions
 
 Support the following roles.
 
@@ -729,7 +982,7 @@ Never rely only on frontend role checks. Enforce authorization on the backend.
 
 ---
 
-# 9. User Dashboard
+# 10. User Dashboard
 
 Every registered user should have a personalized dashboard.
 
@@ -749,7 +1002,7 @@ The dashboard should focus on helping users take their next meaningful action.
 
 ---
 
-# 10. Content Strategy and Community Growth
+# 11. Content Strategy and Community Growth
 
 MSDEVBUILD must grow through valuable educational content.
 
@@ -800,7 +1053,7 @@ Do not make essential learning access dependent on donations.
 
 ---
 
-# 11. Technical Architecture
+# 12. Technical Architecture
 
 The implementation should be modular, scalable, secure, and provider-independent.
 
@@ -847,7 +1100,7 @@ The final stack should be confirmed after assessing the existing MSDEVBUILD webs
 | UI             | TypeScript and reusable design system      |
 | Backend        | ASP.NET Core Web API                       |
 | Database       | PostgreSQL or existing supported database  |
-| Authentication | Secure OAuth / OpenID Connect              |
+| Authentication | Firebase Authentication (shared SSO, see 8.3) |
 | AI             | Provider-independent orchestration         |
 | Code execution | Isolated container infrastructure          |
 | File storage   | Azure Blob Storage or compatible storage   |
@@ -875,7 +1128,7 @@ Do not migrate or replace existing infrastructure without first assessing the cu
 
 ---
 
-# 12. Security Requirements
+# 13. Security Requirements
 
 Security is mandatory.
 
@@ -916,7 +1169,7 @@ Never expose execution infrastructure directly to arbitrary users.
 
 ---
 
-# 13. Monetization Strategy
+# 14. Monetization Strategy
 
 The core educational mission should remain accessible.
 
@@ -938,7 +1191,7 @@ Do not compromise the free educational foundation.
 
 ---
 
-# 14. Development Roadmap
+# 15. Development Roadmap
 
 ## Phase 1 – Foundation
 
@@ -946,7 +1199,11 @@ Priority: Build the core experience.
 
 - Finalize brand identity.
 - Implement homepage.
-- Implement user authentication.
+- Extract shared config, styles and tools into common packages.
+- Implement Firebase authentication with single sign-on across subdomains.
+- Build the user profile page.
+- Launch the System Design hub with the Fundamentals and Building Blocks topics.
+- Link Azure Academy and the blog through shared navigation.
 - Create Discover.
 - Create Learn.
 - Build structured learning paths.
@@ -997,7 +1254,7 @@ Priority: Build the core experience.
 
 ---
 
-# 15. Success Metrics
+# 16. Success Metrics
 
 Measure product value through actual learner outcomes.
 
@@ -1029,7 +1286,7 @@ Most important KPI:
 
 ---
 
-# 16. Development Rules for AI Coding Agents
+# 17. Development Rules for AI Coding Agents
 
 Any AI agent or developer working on this repository must follow these rules.
 
@@ -1083,7 +1340,7 @@ After implementation:
 
 ---
 
-# 17. Long-Term Vision
+# 18. Long-Term Vision
 
 MSDEVBUILD should become a platform where a person can move from having no programming knowledge to becoming capable of building professional software solutions.
 

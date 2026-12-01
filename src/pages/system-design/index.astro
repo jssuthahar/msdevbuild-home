@@ -1,0 +1,75 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { BRAND } from '@msdevbuild/config';
+import { SYSTEM_DESIGN, topicCount, type Level } from '../../data/system-design';
+
+const LEVEL_CLASS: Record<Level, string> = { Beginner: 'lv-b', Intermediate: 'lv-i', Advanced: 'lv-a' };
+const schema = [{
+  '@type': 'CollectionPage',
+  name: 'System Design',
+  url: 'https://www.msdevbuild.com/system-design/',
+  hasPart: SYSTEM_DESIGN.map((g) => ({ '@type': 'CreativeWorkSeries', name: g.title, description: g.summary })),
+}];
+---
+<BaseLayout
+  title="System Design"
+  description={`Learn system design by topic: fundamentals, building blocks, patterns, reliability, security, case studies, AI and mobile design, each mapped to Azure. ${topicCount} topics.`}
+  schema={schema}
+>
+  <section class="mx-auto max-w-6xl px-4 pt-14 pb-6 sm:px-6">
+    <p class="eyebrow text-accent">System Design</p>
+    <h1 class="display mt-3 max-w-3xl text-4xl tracking-tight sm:text-5xl">Design systems the way architects do</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">
+      {SYSTEM_DESIGN.length} topic groups, {topicCount} topics. Every topic walks the same path: requirements, estimates,
+      a diagram, deep dives, trade-offs, and how to build it on Azure.
+    </p>
+    <nav class="mt-6 flex flex-wrap gap-2" aria-label="Topic groups">
+      {SYSTEM_DESIGN.map((g) => <a href={`#${g.id}`} class="chip hover:border-[var(--accent)]">{g.icon} {g.title}</a>)}
+    </nav>
+  </section>
+
+  <div class="mx-auto max-w-6xl space-y-10 px-4 py-6 sm:px-6">
+    {SYSTEM_DESIGN.map((g) => (
+      <section id={g.id} class="scroll-mt-28" aria-labelledby={`${g.id}-h`}>
+        <div class="section-head border-default">
+          <div class="flex items-start gap-3">
+            <span class="tile-ico shrink-0" aria-hidden="true">{g.icon}</span>
+            <div>
+              <h2 id={`${g.id}-h`} class="text-2xl font-bold">{g.title}</h2>
+              <p class="text-sm text-muted">{g.summary}</p>
+            </div>
+          </div>
+          {g.id === 'azure' && <a href={BRAND.azure} class="text-sm font-semibold text-accent hover:underline">Azure Academy →</a>}
+        </div>
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {g.topics.map((t) => (
+            <li>
+              {t.href ? (
+                <a href={t.href} class="topic topic-live">
+                  <span class="font-semibold">{t.title}</span>
+                  <span class={`chip ${LEVEL_CLASS[t.level]}`}>{t.level}</span>
+                </a>
+              ) : (
+                <div class="topic" aria-disabled="true">
+                  <span class="font-semibold">{t.title}</span>
+                  <span class="flex gap-1.5"><span class={`chip ${LEVEL_CLASS[t.level]}`}>{t.level}</span><span class="chip">Coming soon</span></span>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</BaseLayout>
+
+<style>
+  .topic { display: flex; height: 100%; flex-direction: column; gap: .5rem; padding: 1rem; border-radius: .9rem; border: 1px solid var(--border); background: var(--glass); }
+  .topic:not(.topic-live) { opacity: .8; }
+  .topic-live:hover { border-color: var(--accent); }
+  .lv-b { color: #107c10; border-color: rgb(16 124 16 / .35); }
+  .lv-i { color: var(--accent-deep); border-color: var(--accent-soft); }
+  .lv-a { color: #8a3ffc; border-color: rgb(138 63 252 / .35); }
+  :global([data-theme='dark']) .lv-b { color: #6ccb5f; }
+  :global([data-theme='dark']) .lv-a { color: #be95ff; }
+</style>
