@@ -275,7 +275,7 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
     $('[data-share-tools]').hidden = !live;
     if (live) {
       $<HTMLAnchorElement>('[data-view]').href = url;
-      $<HTMLAnchorElement>('[data-li]').href = linkedInShareUrl(`https://www.msdevbuild.com/u/${published!.username}/`);
+      $<HTMLAnchorElement>('[data-li]').href = linkedInShareUrl(`https://msdevbuild.com/u/${published!.username}/`);
     }
   }
 
@@ -538,8 +538,8 @@ const courses = Object.fromEntries(azure.courses.map((c) => [c.slug, { code: c.c
   });
 
   const say = (b: Element, t: string) => { const o = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1600); };
-  $('[data-copy]').addEventListener('click', (e) => { if (published) void navigator.clipboard.writeText(`https://www.msdevbuild.com/u/${published.username}/`).then(() => say(e.currentTarget as Element, 'Link copied')); });
-  $('[data-post]').addEventListener('click', (e) => { if (published) void navigator.clipboard.writeText(linkedInPost(published, `https://www.msdevbuild.com/u/${published.username}/`)).then(() => say(e.currentTarget as Element, 'Post copied: paste it on LinkedIn')); });
+  $('[data-copy]').addEventListener('click', (e) => { if (published) void navigator.clipboard.writeText(`https://msdevbuild.com/u/${published.username}/`).then(() => say(e.currentTarget as Element, 'Link copied')); });
+  $('[data-post]').addEventListener('click', (e) => { if (published) void navigator.clipboard.writeText(linkedInPost(published, `https://msdevbuild.com/u/${published.username}/`)).then(() => say(e.currentTarget as Element, 'Post copied: paste it on LinkedIn')); });
 
   window.addEventListener('msdb-auth', () => void load());
   void load();

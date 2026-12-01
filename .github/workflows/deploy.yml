@@ -1,0 +1,64 @@
+name: Deploy to GitHub Pages
+
+# Repo Settings → Pages → Build and deployment → Source must be "GitHub Actions".
+# ("Deploy from a branch" runs Jekyll on the Astro sources and fails.)
+on:
+  push:
+    branches: [main]
+  # Daily rebuild: new public profiles get their static page and share image,
+  # and the course catalog / blog feed / series refresh. 00:30 UTC = 08:30 MYT.
+  schedule:
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+# package.json depends on "@msdevbuild/config": "file:../msdevbuild-config", so both
+# repos are checked out side by side, exactly like the local layout (as Azure does):
+#   $GITHUB_WORKSPACE/home                ← this repo
+#   $GITHUB_WORKSPACE/msdevbuild-config   ← shared package (public repo)
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: home
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: home
+      - uses: actions/checkout@v4
+        with:
+          repository: jssuthahar/msdevbuild-config
+          path: msdevbuild-config
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: home/package-lock.json
+      - run: npm ci
+      - run: npx astro check
+      - name: Build
+        env:
+          # Firebase web key (public, referrer-restricted). Without it sign-in is hidden; the site still works.
+          PUBLIC_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: home/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

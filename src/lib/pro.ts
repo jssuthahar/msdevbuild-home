@@ -1,5 +1,5 @@
 /**
- * Professional profiles (LinkedIn-style) at www.msdevbuild.com/u/{username}.
+ * Professional profiles (LinkedIn-style) at msdevbuild.com/u/{username}.
  *
  * - Parsing the stored fields (skills, experience, education, achievements).
  * - profileHtml(): THE renderer, used for the static page at build time, the
@@ -15,7 +15,7 @@ import type { PublicProfile } from './public-profile';
 import { PRO_LIMITS } from './public-profile';
 
 export const AZURE = 'https://azure.msdevbuild.com';
-export const SITE_URL = 'https://www.msdevbuild.com';
+export const SITE_URL = 'https://msdevbuild.com';
 
 /* ------------------------------------------------------------ escaping */
 

@@ -98,7 +98,7 @@ const graph = {
       startAccount({
         firebase: { ...FIREBASE, apiKey: FIREBASE_API_KEY },
         load: () => Promise.all([import('firebase/app'), import('firebase/auth')]),
-        // Google then says "continue to www.msdevbuild.com" (public/__/auth via npm run auth-helper).
+        // Google then says "continue to msdevbuild.com" (public/__/auth via npm run auth-helper).
         authHost: SITE.host,
       });
     </script>

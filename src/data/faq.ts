@@ -31,14 +31,14 @@ export const FAQ: Faq[] = [
   {
     id: 'account',
     q: 'Do I need an account, and does one account work everywhere?',
-    a: 'No account is needed to learn. If you sign in with Google, the same account works on www.msdevbuild.com, the blog and Azure Academy: sign in on one and you are signed in on all of them.',
+    a: 'No account is needed to learn. If you sign in with Google, the same account works on msdevbuild.com, the blog and Azure Academy: sign in on one and you are signed in on all of them.',
     keys: ['account', 'sign in', 'signin', 'login', 'log in', 'register', 'sign up', 'signup', 'google'],
     link: { label: 'Open my profile', href: '/profile/' },
   },
   {
     id: 'public-profile',
     q: 'How do I get my own public profile?',
-    a: 'Sign in, open My profile, pick a username and choose what to show, then press Publish. Your page goes live at www.msdevbuild.com/u/your-username. Nothing is public until you publish, and you can take it down at any time.',
+    a: 'Sign in, open My profile, pick a username and choose what to show, then press Publish. Your page goes live at msdevbuild.com/u/your-username. Nothing is public until you publish, and you can take it down at any time.',
     keys: ['public profile', 'username', 'my page', 'share profile', 'portfolio', 'profile link', '/u/'],
     link: { label: 'Set up my public profile', href: '/profile/#public' },
   },

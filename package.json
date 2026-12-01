@@ -3,16 +3,16 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
-  "description": "www.msdevbuild.com: the MSDEVBUILD home, user profile and System Design hub. Built on @msdevbuild/config.",
+  "description": "msdevbuild.com: the MSDEVBUILD home, user profile and System Design hub. Built on @msdevbuild/config.",
   "scripts": {
     "dev": "astro dev",
-    "prebuild": "node --env-file-if-exists=.env node_modules/@msdevbuild/config/scripts/auth-helper.mjs --host www.msdevbuild.com --init-only",
+    "prebuild": "node --env-file-if-exists=.env node_modules/@msdevbuild/config/scripts/auth-helper.mjs --host msdevbuild.com --init-only",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
     "verify": "astro check && astro build",
     "sync:catalog": "node scripts/sync-catalog.mjs",
-    "auth-helper": "node node_modules/@msdevbuild/config/scripts/auth-helper.mjs --host www.msdevbuild.com"
+    "auth-helper": "node node_modules/@msdevbuild/config/scripts/auth-helper.mjs --host msdevbuild.com"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.0",

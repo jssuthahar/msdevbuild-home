@@ -8,6 +8,16 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 <BaseLayout title="Page not found" noindex>
+  <!-- Old Blogger links (labels, archives, ?m=1, feeds, anything not in the static redirect list):
+       send them to the same path on articles.msdevbuild.com before anything paints. -->
+  <script is:inline>
+    (function () {
+      var p = location.pathname;
+      if (/^\/(\d{4}\/\d{2}\/|p\/|search(\/|$)|feeds\/|atom\.xml|rss\.xml|\d{4}\/?$)/.test(p) || /\.html$/.test(p)) {
+        location.replace('https://articles.msdevbuild.com' + p + location.search + location.hash);
+      }
+    })();
+  </script>
   <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6" data-u hidden>
     <div data-profile><p class="py-16 text-center text-muted">Loading profile…</p></div>
     <p class="mt-6 text-center"><a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a></p>

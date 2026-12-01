@@ -1,13 +1,13 @@
 /**
- * www.msdevbuild.com: site-only config. Brand, social links and Firebase ids
+ * msdevbuild.com: site-only config. Brand, social links and Firebase ids
  * come from @msdevbuild/config so every MSDEVBUILD site says the same thing.
  */
 import { BRAND, ADSENSE, ANALYTICS } from '@msdevbuild/config';
 
 export const SITE = {
   id: 'home',
-  url: 'https://www.msdevbuild.com',
-  host: 'www.msdevbuild.com',
+  url: 'https://msdevbuild.com',
+  host: 'msdevbuild.com',
   title: 'MSDEVBUILD',
   tagline: 'Learn. Think. Build.',
   description:
@@ -24,6 +24,9 @@ export const NAV = [
   { label: 'Blog', href: BRAND.blog, external: true },
   { label: 'My profile', href: '/profile/' },
 ] as const;
+
+/** Where the old Blogger posts live since the move (1 Dec 2026). Same paths as on www before. */
+export const ARTICLES_HOST = 'https://articles.msdevbuild.com';
 
 /** Where the blog's feed lives; the home page lists its newest posts at build time. */
 export const BLOG_FEED = `${BRAND.blog}/rss.xml`;
@@ -51,13 +54,13 @@ export const FIREBASE_API_KEY = (import.meta.env.PUBLIC_FIREBASE_API_KEY ?? '') 
  *
  * AdSense console, by hand: Sites → confirm msdevbuild.com is "Ready"; Auto ads for
  * the site with anchor ads on and vignettes off; URL exclusions for adFreePaths;
- * Privacy & messaging → the GDPR message must include www.msdevbuild.com.
+ * Privacy & messaging → the GDPR message must include msdevbuild.com.
  */
 export const ADS = {
   enabled: true,
   /** Publisher account, shared by every MSDEVBUILD site (@msdevbuild/config ADSENSE). */
   client: ADSENSE.client,
-  liveHost: 'www.msdevbuild.com',
+  liveHost: 'msdevbuild.com',
   slots: {
     display: '6724417913',
     multiplex: '4098254574',

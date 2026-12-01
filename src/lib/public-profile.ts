@@ -1,5 +1,5 @@
 /**
- * Opt-in public profiles at www.msdevbuild.com/u/{username}.
+ * Opt-in public profiles at msdevbuild.com/u/{username}.
  *
  *   publicProfiles/{uid}   what the owner chose to show (anyone may read)
  *   usernames/{name}       { uid }, makes the username unique

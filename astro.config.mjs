@@ -4,7 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://www.msdevbuild.com',
+  site: 'https://msdevbuild.com',
   trailingSlash: 'ignore',
   build: { format: 'directory' },
   // The profile page is personal: keep it out of the sitemap.
