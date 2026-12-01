@@ -18,6 +18,7 @@ import { BRAND } from '@msdevbuild/config';
 import { COVERS } from '../lib/pro';
 import { loadSources } from '../lib/catalog';
 import { livePyCourses } from '../data/python/courses';
+import '../styles/profile-setup.css';
 const countries = Object.entries(COUNTRY_NAMES).sort((a, b) => a[1].localeCompare(b[1]));
 const { azure } = await loadSources();
 const courses = Object.fromEntries([
@@ -156,6 +157,10 @@ const courses = Object.fromEntries([
 
         <!-- Side panel -->
         <aside class="ed-side" aria-label="Profile tools">
+          <section class="ps-launch">
+            <p><b>✨ Guided setup</b><span data-setup-sub>A few quick questions. We fill in what we already know.</span></p>
+            <button type="button" data-setup>Start</button>
+          </section>
           <section class="ed-card">
             <h2 class="ed-h">Profile strength</h2>
             <p class="text-sm"><b data-strength-level>Beginner</b> · <span data-strength-score>0%</span></p>
@@ -204,6 +209,7 @@ const courses = Object.fromEntries([
     type Role, type School, type Achievement, type CourseInfo,
   } from '../lib/pro';
   import { pythonAchievements, mergeAchievements, hiddenKeys, setHidden } from '../lib/python/achievements';
+  import { openSetup, loadSaved, type SetupResult } from '../lib/profile-setup';
 
   const COURSES: Record<string, CourseInfo> = JSON.parse(document.getElementById('courses')!.textContent || '{}');
   const BASE = ['name', 'headline', 'bio', 'country', 'linkedin', 'github', 'website'] as const;
@@ -441,6 +447,44 @@ const courses = Object.fromEntries([
     btn.disabled = false;
   });
 
+  /* ---------------- guided setup ---------------- */
+  function paintSetupLaunch() {
+    if (!me) return;
+    const done = !!loadSaved(me.uid).done;
+    $('[data-setup-sub]').textContent = done ? 'Polish your story, or answer the questions you skipped.' : 'A few quick questions. We fill in what we already know.';
+    $('[data-setup]').textContent = done ? 'Open' : 'Start';
+  }
+  async function setupUsername(name: string) {
+    const problem = usernameProblem(name);
+    if (problem) return problem;
+    if (published?.username === name) return '';
+    try { const owner = await usernameOwner(name); return owner && owner !== me?.uid ? 'Taken. Try another.' : ''; }
+    catch { return ''; } // offline: Publish checks again
+  }
+  function startSetup() {
+    if (!me || document.querySelector('dialog.ps')) return;
+    openSetup({
+      uid: me.uid, email: me.email, photo: me.photo, googleName: me.name,
+      current: draft(), showPhoto: el('showPhoto').checked, published: !!published,
+      achievements: found.filter((a) => shown.has(achKey(a))),
+      countries: [...(el('country') as unknown as HTMLSelectElement).options].filter((o) => o.value).map((o) => [o.value, o.text]),
+      checkUsername: setupUsername,
+    }, (r) => { if (r) applySetup(r); paintSetupLaunch(); });
+  }
+  function applySetup(r: SetupResult) {
+    for (const [k, v] of Object.entries(r.fields)) {
+      if (k === 'cover') radio('cover').value = v ?? 'azure'; else el(k).value = v ?? '';
+    }
+    el('showPhoto').checked = r.showPhoto;
+    roles = r.roles; schools = r.schools; skills = parseSkills(r.skills.join(','));
+    paintRows('role'); paintRows('school'); paintSkills();
+    touch();
+    if (r.publish) $<HTMLButtonElement>('[data-publish]').click();
+    else form.requestSubmit();
+    document.getElementById(r.publish ? 'visibility' : 'intro')?.scrollIntoView({ behavior: 'smooth' });
+  }
+  $('[data-setup]').addEventListener('click', startSetup);
+
   /* ---------------- load ---------------- */
   function applyPro(p: Partial<PublicProfile>) {
     if (p.city !== undefined) el('city').value = p.city;
@@ -476,7 +520,11 @@ const courses = Object.fromEntries([
       paintRows('role'); paintRows('school'); paintSkills(); paintCerts(); paintPublicState(); paintStrength();
       status('save', ''); dirty = false;
       void checkUsername();
-      void syncAchievements(false);
+      void syncAchievements(false).finally(() => {
+        // First visit with a thin profile: offer the guided setup straight away.
+        if (me && !loadSaved(me.uid).seen && strength(draft()).score < 60 && !location.hash) startSetup();
+      });
+      paintSetupLaunch();
       if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
     } catch {
       loadedFor = '';
