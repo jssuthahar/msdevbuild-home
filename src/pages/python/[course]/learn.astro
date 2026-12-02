@@ -12,6 +12,7 @@ import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import CertPromo from '../../../components/python/CertPromo.astro';
 import { PY_COURSES, courseLessons, questionPool, type PyCourse } from '../../../data/python';
 import { pyLearnCourse, pyLearnChrome } from '../../../lib/python/learn-course';
+import { EXAMS } from '../../../data/python/exam';
 import { breadcrumbSchema, abs } from '../../../lib/python/schema';
 
 export function getStaticPaths() {
@@ -21,16 +22,23 @@ const { course: c } = Astro.props as { course: PyCourse };
 const x = `/python/${c.slug}`;
 const course = pyLearnCourse(c);
 const lessons = courseLessons(c);
-const tools: [string, string, string, string][] = [
+const hasExam = !!EXAMS[c.slug];
+const hasRobot = c.labs.some((l) => l.href?.includes('robot-maze'));
+const tools = ([
   ['▶', 'Python playground', '/python/playground/', 'Full editor: files, numpy, charts'],
-  ['🎬', 'Code comes alive', `${lessons[3].href}#sim-watch`, 'Watch variables, loops and output animate'],
-  ['🎮', 'Robot Maze', '/python/labs/robot-maze/', 'Game lab: steer a robot with Python'],
-  ['⏱️', 'Final exam', `/python/exam/${c.slug}/`, `${c.exam?.questions} timed questions, explained`],
-  ['🏆', 'Certificate', '/python/certificate/', 'Pass the final exam, download your certificate'],
-];
+  ['🎬', 'Code comes alive', `${lessons[Math.min(3, lessons.length - 1)].href}#sim-watch`, 'Watch variables, loops and output animate'],
+  hasRobot && ['🎮', 'Robot Maze', '/python/labs/robot-maze/', 'Game lab: steer a robot with Python'],
+  hasExam && ['⏱️', 'Final exam', `/python/exam/${c.slug}/`, `${c.exam?.questions} timed questions, explained`],
+  hasExam && ['🏆', 'Certificate', '/python/certificate/', 'Pass the final exam, download your certificate'],
+] as ([string, string, string, string] | false)[]).filter((t): t is [string, string, string, string] => !!t);
+const stats = ([
+  ['challenges', 'Challenges solved', '0'],
+  hasRobot && ['robot', 'Robot Maze levels', '0 / 5'],
+  hasExam && ['exam', 'Best exam score', 'Not yet'],
+] as ([string, string, string] | false)[]).filter((t): t is [string, string, string] => !!t);
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `${x}/` }, { name: 'Learn', href: `${x}/learn/` }];
 const title = `${c.code} Python Learning Dashboard`;
-const description = `Your ${c.code} ${c.name} learning space: all ${lessons.length} lessons in order, your progress, XP and streak, plus the game lab and practice exam.`;
+const description = `Your ${c.code} ${c.name} learning space: all ${lessons.length} lessons in order, your progress, XP and streak, ${hasExam ? ', plus the practice exam' : ''}.`;
 const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, description, url: abs(`${x}/learn/`), isPartOf: { '@id': `${abs(`${x}/`)}#course` } }];
 ---
 <BaseLayout title={title} description={description} schema={schema} learn={pyLearnChrome(c)}>
@@ -41,10 +49,10 @@ const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, des
     <p class="mt-2 text-muted">Pick up where you left off, or open any lesson below. Everything stays on this device.</p>
 
     <div class="mt-6">
-      <LearnerCard course={course} finalTitle="Time for the practice exam" stats={[['challenges', 'Challenges solved', '0'], ['robot', 'Robot Maze levels', '0 / 5'], ['exam', 'Best exam score', 'Not yet']]} />
+      <LearnerCard course={course} finalTitle={hasExam ? 'Time for the practice exam' : 'Course complete'} stats={stats} />
     </div>
 
-    <div class="mt-8"><CertPromo course={c} variant="slim" tracker heading="Your road to the certificate" /></div>
+    {hasExam && <div class="mt-8"><CertPromo course={c} variant="slim" tracker heading="Your road to the certificate" /></div>}
 
     <section class="mt-10" aria-labelledby="tools-h">
       <h2 id="tools-h" class="text-xl font-bold">Learning tools</h2>

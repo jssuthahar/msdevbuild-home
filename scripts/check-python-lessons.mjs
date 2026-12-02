@@ -11,8 +11,8 @@
  */
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -100,12 +100,31 @@ def run(j):
         for n, t in files.items():
             open(os.path.join(d, n), "w").write(t)
             sys.modules.pop(n[:-3], None)
+    if "matplotlib.pyplot" in sys.modules:  # like the browser worker: every run starts with no open charts
+        sys.modules["matplotlib.pyplot"].close("all")
     return __msdb_run(j["code"], j["stdin"], j["test"], j.get("prelude", ""))
 print(json.dumps([run(j) for j in jobs]))
 `;
 writeFileSync(join(tmp, 'driver.py'), driver);
+// Data-science lessons (PY-401 …) import numpy and pandas. The browser gets them from Pyodide;
+// here they come from a cached venv outside the repo, built once with the versions Pyodide 0.29 ships.
+const PYTHON = (() => {
+  if (process.env.PY_CHECK_PYTHON) return process.env.PY_CHECK_PYTHON;
+  if (!jobs.some((j) => /^\s*(import|from)\s+(numpy|pandas|matplotlib)\b/m.test(j.code + '\n' + j.test))) return 'python3';
+  const venv = join(homedir(), '.cache/msdevbuild/pycheck-venv');
+  const bin = join(venv, 'bin/python');
+  if (!existsSync(bin)) {
+    console.log(`Creating ${venv} with numpy and pandas (once)…`);
+    const base = spawnSync('python3.13', ['-V']).status === 0 ? 'python3.13' : 'python3';
+    for (const args of [[base, '-m', 'venv', venv], [bin, '-m', 'pip', 'install', '-q', 'numpy>=2.2,<2.3', 'pandas>=2.3,<2.4', 'matplotlib']]) {
+      const r = spawnSync(args[0], args.slice(1), { stdio: 'inherit' });
+      if (r.status !== 0) { console.error(`✗ could not set up ${venv}. Set PY_CHECK_PYTHON to a python that has numpy and pandas.`); process.exit(1); }
+    }
+  }
+  return bin;
+})();
 // cwd = a temp folder: lessons that write files (open, csv, json) must never write into the repo.
-const p = spawnSync('python3', ['-I', '-B', join(tmp, 'driver.py')], { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 50e6, cwd: tmp });
+const p = spawnSync(PYTHON, ['-I', '-B', join(tmp, 'driver.py')], { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 50e6, cwd: tmp, env: { ...process.env, MPLBACKEND: 'Agg' } });
 rmSync(tmp, { recursive: true, force: true });
 if (p.status !== 0) { console.error(p.stderr); process.exit(1); }
 const results = JSON.parse(p.stdout);
@@ -129,4 +148,4 @@ if (problems.length) {
   console.error(`✗ Python lessons: ${problems.length} problem(s)\n\n${problems.join('\n\n')}`);
   process.exit(1);
 }
-console.log(`✓ Python lessons: ${n} lessons, ${data.allLessonRefs().reduce((n, r) => n + (r.lesson.steps?.length ?? 0), 0)} learn steps, ${data.PLAYGROUND_EXAMPLES.length} playground examples + ${data.ROBOT_LEVELS.length} robot levels, ${data.CAREERS.length} career paths: examples match, solutions pass, starters fail (CPython ${spawnSync('python3', ['-V'], { encoding: 'utf8' }).stdout.trim()})`);
+console.log(`✓ Python lessons: ${n} lessons, ${data.allLessonRefs().reduce((n, r) => n + (r.lesson.steps?.length ?? 0), 0)} learn steps, ${data.PLAYGROUND_EXAMPLES.length} playground examples + ${data.ROBOT_LEVELS.length} robot levels, ${data.CAREERS.length} career paths: examples match, solutions pass, starters fail (CPython ${spawnSync(PYTHON, ['-V'], { encoding: 'utf8' }).stdout.trim()})`);

@@ -41,10 +41,13 @@ self.onmessage = async (e) => {
     return;
   }
   const t0 = performance.now();
-  const all = files ? Object.values(files).join('\n') + '\n' + code : code;
+  // The challenge test counts too: it may import a package the learner's code does not.
+  const all = (files ? Object.values(files).join('\n') + '\n' + code : code) + '\n' + test;
   try {
     // numpy, pandas and friends download on first import (pure-stdlib code skips this).
     await py.loadPackagesFromImports(all, { messageCallback: (m) => postMessage({ type: 'status', text: m }) });
+    // pandas .plot() / .hist() import matplotlib internally, which import scanning cannot see.
+    if (/\bpandas\b/.test(all) && /\.(plot|hist)\b/.test(all)) await py.loadPackage('matplotlib', { messageCallback: () => {} });
   } catch { /* an unknown import is reported by Python itself as ModuleNotFoundError */ }
   if (files) {
     // Playground: the learner's other files sit next to main.py, so `import helpers` works.
@@ -52,7 +55,8 @@ self.onmessage = async (e) => {
     py.globals.set('__msdb_mods', Object.keys(files).filter((n) => n.endsWith('.py')).map((n) => n.slice(0, -3)));
     py.runPython('import sys, os, importlib\nif os.getcwd() not in sys.path: sys.path.insert(0, os.getcwd())\nfor _m in __msdb_mods.to_py(): sys.modules.pop(_m, None)\nimportlib.invalidate_caches()');
   }
-  if (/matplotlib/.test(all)) py.runPython("import os; os.environ['MPLBACKEND'] = 'AGG'");
+  const charts = /matplotlib|\.(plot|hist)\b/.test(all);
+  if (charts) py.runPython("import os; os.environ['MPLBACKEND'] = 'AGG'");
   current = id;
   postMessage({ id, type: 'started' });
   let res;
@@ -61,7 +65,7 @@ self.onmessage = async (e) => {
     const r = fn(code, stdin, test, prelude, self.__msdb_emit);
     res = r.toJs({ dict_converter: Object.fromEntries });
     r.destroy(); fn.destroy();
-    if (/matplotlib/.test(all)) {
+    if (charts) {
       // Charts: every open matplotlib figure comes back as a PNG.
       const figs = py.runPython(`
 import sys, io, base64

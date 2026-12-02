@@ -41,8 +41,11 @@ export const GET: APIRoute = async () => {
     `- [Python certificate](${SITE.url}/python/certificate/): pass the PY-101 final exam (70%+) to get a free certificate with a verifiable ID, PDF download and LinkedIn link`,
     ...PY_COURSES.filter((c) => c.status === 'live').map((c) => `- [${c.code} ${c.name}](${SITE.url}/python/${c.slug}/): ${c.blurb}`),
     '',
-    '### Python lessons (30-second answers)',
-    ...allLessonRefs().map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
+    ...PY_COURSES.filter((c) => c.status === 'live').flatMap((c) => [
+      '',
+      `### ${c.code} ${c.name} lessons (30-second answers)`,
+      ...allLessonRefs().filter((r) => r.course.slug === c.slug).map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
+    ]),
     '',
     '### Python career paths',
     ...CAREERS.map((c) => `- [${c.title}](${SITE.url}/python/careers/${c.slug}/): ${c.tagline}`),

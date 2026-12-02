@@ -54,6 +54,7 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
   <div class="pye-out" data-out-wrap>
     <div class="pye-out-head"><span>Output</span><button type="button" class="pye-link" data-clear>Clear</button></div>
     <pre data-out role="log" aria-live="polite" aria-label="Program output"><span class="pye-hint">Press Run to see the output. Python runs in your browser.</span></pre>
+    <div class="pye-imgs" data-imgs></div>
   </div>
   <p class="pye-result" data-result role="status" hidden></p>
 </section>
@@ -68,6 +69,7 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
     const hl = el.querySelector<HTMLElement>('[data-hl]')!;
     const stdin = el.querySelector<HTMLTextAreaElement>('[data-stdin]');
     const out = el.querySelector<HTMLElement>('[data-out]')!;
+    const imgs = el.querySelector<HTMLElement>('[data-imgs]')!;
     const status = el.querySelector<HTMLElement>('[data-status]')!;
     const result = el.querySelector<HTMLElement>('[data-result]')!;
     const runBtn = el.querySelector<HTMLButtonElement>('[data-run]')!;
@@ -105,6 +107,7 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
       runBtn.dataset.busy = '1';
       label.textContent = 'Stop';
       out.textContent = '';
+      imgs.textContent = '';
       result.hidden = true;
       const detail = { prelude: '' };
       el.dispatchEvent(new CustomEvent('pye:beforerun', { detail }));
@@ -121,7 +124,13 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
       label.textContent = mode === 'challenge' ? 'Check answer' : 'Run';
       if (!out.textContent && r.stdout) write(r.stdout);
       if (r.error) write((out.textContent && !out.textContent.endsWith('\n') ? '\n' : '') + r.error, 'pye-err');
-      if (!out.textContent) write('(no output)', 'pye-hint');
+      // Charts: matplotlib figures come back from the worker as PNGs (public/python/py-worker.js).
+      for (const png of r.images ?? []) {
+        const img = document.createElement('img');
+        img.src = `data:image/png;base64,${png}`; img.alt = 'Chart drawn by the program';
+        imgs.append(img);
+      }
+      if (!out.textContent && !(r.images ?? []).length) write('(no output)', 'pye-hint');
       status.textContent = r.error ? (r.timedOut ? 'Stopped: time limit' : 'Finished with an error') : `Finished in ${r.ms} ms`;
       status.dataset.state = r.error ? 'error' : 'ok';
 
@@ -144,7 +153,7 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
 
     runBtn.addEventListener('click', () => go(mode === 'challenge'));
     runOnly?.addEventListener('click', () => go(false));
-    el.querySelector('[data-clear]')!.addEventListener('click', () => { out.textContent = ''; result.hidden = true; });
+    el.querySelector('[data-clear]')!.addEventListener('click', () => { out.textContent = ''; imgs.textContent = ''; result.hidden = true; });
     el.querySelector('[data-reset]')!.addEventListener('click', () => {
       src.value = initialCode;
       if (stdin) stdin.value = initialStdin;
@@ -190,6 +199,8 @@ const hasInput = showInput || !!stdin || /\binput\(/.test(code);
   .pye-stdin summary { cursor: pointer; padding: .45rem .8rem; font-size: .78rem; font-weight: 700; color: #b8c6db; }
   .pye-stdin summary span { font-weight: 400; color: #8ea2bd; }
   .pye-stdin textarea { display: block; width: 100%; padding: .5rem .9rem; border: 0; border-top: 1px dashed var(--pye-line); background: #08101d; color: var(--pye-fg); font: .85rem/1.5 var(--font-mono, ui-monospace, monospace); resize: vertical; }
+  .pye-imgs:not(:empty) { display: grid; gap: .5rem; padding: 0 .9rem .9rem; }
+  .pye-imgs img { width: 100%; max-width: 640px; border-radius: 8px; background: #fff; }
   .pye-out { border-top: 1px solid var(--pye-line); background: #070e1a; }
   .pye-out-head { display: flex; justify-content: space-between; padding: .4rem .8rem; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #8ea2bd; }
   .pye-link { border: 0; background: none; color: #8ea2bd; font-size: .72rem; cursor: pointer; text-transform: none; letter-spacing: 0; }

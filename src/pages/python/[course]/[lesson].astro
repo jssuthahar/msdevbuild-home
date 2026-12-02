@@ -21,7 +21,7 @@ import LessonTools from '@msdevbuild/config/components/learn/LessonTools.astro';
 import PyQuest from '../../../components/python/PyQuest.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import AdSlot from '../../../components/AdSlot.astro';
-import { allLessonRefs, courseLessons, rich, plain, lessonMinutes, PY_UPDATED, type LessonRef } from '../../../data/python';
+import { allLessonRefs, courseLessons, rich, plain, lessonMinutes, courseUpdated, type LessonRef } from '../../../data/python';
 import { highlight } from '../../../lib/python/highlight';
 import { pyLearnCourse, pyLearnChrome } from '../../../lib/python/learn-course';
 import { breadcrumbSchema, faqSchema, lessonSchema, quizSchema } from '../../../lib/python/schema';
@@ -53,8 +53,9 @@ const crumbs = [
   { name: course.code, href: `/python/${course.slug}/` },
   { name: l.title, href: ref.href },
 ];
-const updated = new Date(PY_UPDATED).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const schema = [breadcrumbSchema(crumbs), lessonSchema(ref), quizSchema(`${l.title}: knowledge check`, l.title, l.quiz), faqSchema(l.faq)];
+const lastReviewed = courseUpdated(ref.course.slug);
+const updated = new Date(lastReviewed).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const schema = [breadcrumbSchema(crumbs), lessonSchema(ref), quizSchema(`${l.title}: knowledge check`, l.title, l.quiz, ref.course.difficulty), faqSchema(l.faq)];
 const toc = [
   { slug: 'simulations', text: 'Try it' },
   { slug: 'start-with-a-question', text: 'Start with a question' },
@@ -93,7 +94,7 @@ const tabs = [
             <span>⏱ {lessonMinutes(l)} min</span>
             <span>🐍 Real Python 3</span>
             <span>🎬 Animated</span>
-            <span><time datetime={PY_UPDATED}>Updated {updated}</time></span>
+            <span><time datetime={lastReviewed}>Updated {updated}</time></span>
             <span class="lh-done" data-done-chip hidden>✓ Completed</span>
           </p>
         </div>
@@ -106,7 +107,7 @@ const tabs = [
 
       <div class="answer-box" data-speakable data-slide-group="intro">
         <p class="answer-label">⚡ The 30-second answer</p>
-        <p class="answer-text">{l.answer}</p>
+        <p class="answer-text" set:html={rich(l.answer)} />
         <ul class="pyl-learn">{l.learn.map((x) => <li set:html={rich(x)} />)}</ul>
       </div>
 

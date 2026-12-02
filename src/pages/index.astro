@@ -13,6 +13,7 @@ import MemberCard from '../components/MemberCard.astro';
 import { loadCatalog } from '../lib/catalog';
 import CourseCard from '../components/CourseCard.astro';
 import AdSlot from '../components/AdSlot.astro';
+import ContinueCard from '../components/python/ContinueCard.astro';
 import SupportCoffee from '@msdevbuild/config/components/SupportCoffee.astro';
 
 const [posts, articles, members, catalog] = await Promise.all([latestPosts(6), articleCount(), listPublicProfiles(), loadCatalog()]);
@@ -103,6 +104,9 @@ const faqSchema = [{
       </div>
     </div>
   </section>
+
+  <!-- Where the learner left off (hidden until there is Python progress in this browser) -->
+  <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6"><ContinueCard /></div>
 
   <!-- Stats -->
   <section class="mx-auto max-w-6xl px-4 sm:px-6" aria-label="MSDEVBUILD in numbers">

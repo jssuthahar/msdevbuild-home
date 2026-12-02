@@ -4,7 +4,7 @@
  * answer engines attach every lesson to the same MSDEVBUILD / Suthahar entity.
  */
 import { SITE } from '../../config';
-import { PY_UPDATED, DISCLAIMER, type PyCourse } from '../../data/python/courses';
+import { courseUpdated, DISCLAIMER, type PyCourse } from '../../data/python/courses';
 import { courseLessons, plain, lessonMinutes, type LessonRef, type McqQuestion } from '../../data/python';
 
 export const abs = (path: string) => new URL(path, SITE.url).href;
@@ -42,7 +42,7 @@ export function courseSchema(c: PyCourse) {
     coursePrerequisites: c.prerequisites,
     educationalCredentialAwarded: `${c.credential} (MSDEVBUILD course credential, not an official vendor certification)`,
     timeRequired: `PT${c.hours}H`,
-    dateModified: PY_UPDATED,
+    dateModified: courseUpdated(c.slug),
     offers: { '@type': 'Offer', category: 'Free', price: 0, priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
     hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: `PT${c.hours}H`, inLanguage: 'en' },
     syllabusSections: c.modules.map((m) => ({ '@type': 'Syllabus', name: m.title, description: (m.lessons ? lessons.filter((l) => l.module.id === m.id).map((l) => l.lesson.title) : m.outline ?? []).join(', ') })),
@@ -60,30 +60,30 @@ export function lessonSchema(ref: LessonRef) {
     headline: l.seoTitle,
     name: l.title,
     description: l.description,
-    abstract: l.answer,
+    abstract: plain(l.answer),
     url,
     author: PERSON,
     publisher: ORG,
     inLanguage: 'en',
     isAccessibleForFree: true,
-    dateModified: PY_UPDATED,
+    dateModified: courseUpdated(c.slug),
     learningResourceType: 'Lesson',
     educationalLevel: c.difficulty,
     timeRequired: `PT${lessonMinutes(l)}M`,
     teaches: l.learn,
-    proficiencyLevel: 'Beginner',
+    proficiencyLevel: c.difficulty === 'Advanced' ? 'Expert' : 'Beginner',
     programmingLanguage: 'Python',
     isPartOf: { '@id': `${abs(`/python/${c.slug}/`)}#course` },
     speakable: { '@type': 'SpeakableSpecification', cssSelector: ['[data-speakable]'] },
   };
 }
 
-export function quizSchema(name: string, about: string, qs: McqQuestion[]) {
+export function quizSchema(name: string, about: string, qs: McqQuestion[], level = 'Beginner') {
   return {
     '@type': 'Quiz',
     name,
     about: { '@type': 'Thing', name: about },
-    educationalLevel: 'Beginner',
+    educationalLevel: level,
     hasPart: qs.map((q) => ({
       '@type': 'Question',
       eduQuestionType: 'Multiple choice',

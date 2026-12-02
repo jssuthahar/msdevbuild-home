@@ -12,8 +12,9 @@ import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import PyEditor from '../../../components/python/PyEditor.astro';
 import CertPromo from '../../../components/python/CertPromo.astro';
-import { PY_COURSES, DISCLAIMER, PY_UPDATED, courseLessons, questionPool, lessonMinutes, ROBOT_LEVELS, type PyCourse } from '../../../data/python';
+import { PY_COURSES, DISCLAIMER, courseUpdated, courseLessons, questionPool, lessonMinutes, ROBOT_LEVELS, type PyCourse } from '../../../data/python';
 import { pyLearnCourse } from '../../../lib/python/learn-course';
+import { EXAMS } from '../../../data/python/exam';
 import { breadcrumbSchema, courseSchema, faqSchema } from '../../../lib/python/schema';
 
 export function getStaticPaths() {
@@ -24,7 +25,9 @@ const x = `/python/${c.slug}`;
 const lessons = courseLessons(c);
 const pool = questionPool(c).length;
 const minutes = lessons.reduce((s, r) => s + lessonMinutes(r.lesson), 0);
-const updatedText = new Date(PY_UPDATED).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const hasExam = !!EXAMS[c.slug];
+const hasRobot = c.labs.some((l) => l.href?.includes('robot-maze'));
+const updatedText = new Date(courseUpdated(c.slug)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
 const includes: [string, string][] = [
   ['📘', `${lessons.length} step-by-step lessons`],
@@ -32,20 +35,20 @@ const includes: [string, string][] = [
   ['🎬', 'Animated scenes of your code running'],
   ['🎯', `${lessons.length} coding challenges checked by tests`],
   ['✅', `${pool} original quiz questions`],
-  ['🎮', `Robot Maze game lab, ${ROBOT_LEVELS.length} levels`],
-  ['⏱️', `Timed ${c.exam?.questions}-question practice exam`],
+  ...(hasRobot ? [['🎮', `Robot Maze game lab, ${ROBOT_LEVELS.length} levels`] as [string, string]] : []),
+  ...(hasExam ? [['⏱️', `Timed ${c.exam?.questions}-question practice exam`] as [string, string]] : []),
   ['🏅', 'XP, levels and a learning streak'],
-  ['🏆', 'Verifiable certificate (PDF) when you pass'],
+  ...(hasExam ? [['🏆', 'Verifiable certificate (PDF) when you pass'] as [string, string]] : []),
 ];
 const ways: [string, string, string][] = [
   ['▶', 'Live code', 'Every example is real Python 3 you can edit and run. No install, nothing leaves your browser.'],
   ['🎬', 'Code comes alive', 'Every example plays as an animation: variables are jars, loops spin, functions are machines.'],
   ['🎯', 'Challenges', 'A small task at the end of every lesson. Hidden tests tell you if you got it right.'],
-  ['🎮', 'Game lab', 'Steer a robot through mazes with Python. Each level needs one new idea.'],
+  ...(hasRobot ? [['🎮', 'Game lab', 'Steer a robot through mazes with Python. Each level needs one new idea.'] as [string, string, string]] : []),
   ['✅', 'Quizzes', 'Five questions after each lesson, with the reason behind every answer.'],
-  ['⏱️', 'Practice exam', `${c.exam?.questions} random questions, ${c.exam?.minutes} minutes, explained afterwards.`],
+  ...(hasExam ? [['⏱️', 'Practice exam', `${c.exam?.questions} random questions, ${c.exam?.minutes} minutes, explained afterwards.`] as [string, string, string]] : []),
 ];
-const audience = [
+const audience = c.page?.audience ?? [
   { icon: '🌱', title: 'Complete beginners', text: 'Never written a line of code? Lesson 1 starts at zero.' },
   { icon: '🤖', title: 'AI tool users', text: 'You use ChatGPT or Copilot to write Python and want to understand what it gives you.' },
   { icon: '🎓', title: 'Students', text: 'School, college or university: build the base for data, AI and software jobs.' },
@@ -57,17 +60,17 @@ const sequence: [string, string, string][] = [
   ['🎬', 'Watch it', 'See the code come alive, line by line.'],
   ['🎯', 'Prove it', 'Solve the challenge. The tests check your code.'],
   ['✅', 'Pass the quiz', '4 of 5 right and the lesson is complete.'],
-  ['⏱️', 'Sit the exam', `Aim for ${c.exam?.pass}% or more.`],
-  ['🏆', 'Get your certificate', 'Download it as PDF and add it to LinkedIn.'],
+  ...(hasExam ? [['⏱️', 'Sit the exam', `Aim for ${c.exam?.pass}% or more.`], ['🏆', 'Get your certificate', 'Download it as PDF and add it to LinkedIn.']] as [string, string, string][] : []),
 ];
+const extras = [hasRobot && 'the game lab', hasExam && 'the practice exam'].filter(Boolean).join(' and ');
 const faq = [
-  { q: `Is ${c.code} ${c.name} free?`, a: `Yes. All ${lessons.length} lessons, the live editor, the visualiser, the challenges, the game lab and the practice exam are free. No account is needed.` },
-  { q: `How long does ${c.code} take?`, a: `About ${Math.round(minutes / 60)} to ${c.hours} hours: ${lessons.length} lessons of roughly ${Math.round(minutes / lessons.length)} minutes, plus the game lab and the practice exam. Twenty minutes a day finishes it in two to three weeks.` },
+  { q: `Is ${c.code} ${c.name} free?`, a: `Yes. All ${lessons.length} lessons, the live editor, the visualiser and the challenges${extras ? `, ${extras}` : ''} are free. No account is needed.` },
+  { q: `How long does ${c.code} take?`, a: `About ${Math.round(minutes / 60)} to ${c.hours} hours: ${lessons.length} lessons of roughly ${Math.round(minutes / lessons.length)} minutes${extras ? `, plus ${extras}` : ''}. Twenty minutes a day finishes it in two to three weeks.` },
   { q: `Do I need to install Python for ${c.code}?`, a: 'No. Every lesson runs real Python 3 in your browser using Pyodide (CPython compiled to WebAssembly). Install Python from python.org later, when you build programs on your own computer.' },
   { q: `Is the ${c.credential} an official certification?`, a: `No. ${DISCLAIMER} It shows you finished the path and passed its practice exam.` },
-  { q: 'What comes after Python Core?', a: 'Pick a roadmap: AI (data analytics, machine learning, AI agents), Developer (APIs, full-stack), Data, or Automation & Cloud. Every roadmap starts from Python Core.' },
+  c.page ? { q: `What comes after ${c.name}?`, a: c.page.after } : { q: 'What comes after Python Core?', a: 'Pick a roadmap: AI (data analytics, machine learning, AI agents), Developer (APIs, full-stack), Data, or Automation & Cloud. Every roadmap starts from Python Core.' },
 ];
-const title = `${c.code} ${c.name}: Free Course`;
+const title = c.page?.title ?? `${c.code} ${c.name}: Free Course`;
 const description = `Free ${c.code} ${c.name} course: ${lessons.length} lessons with a live Python editor, step-by-step visualiser, coding challenges and a practice exam.`;
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `${x}/` }];
 const schema = [breadcrumbSchema(crumbs), courseSchema(c), faqSchema(faq)];
@@ -76,7 +79,7 @@ const course = pyLearnCourse(c);
 <BaseLayout title={title} description={description} schema={schema}>
   <CourseDetails
     eyebrow={`${c.tier} · ${c.code} · Python Academy`}
-    heading={`${c.name}: learn Python by running it`}
+    heading={`${c.name}: ${c.page?.heading ?? 'learn Python by running it'}`}
     subtitle={c.blurb}
     breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}
   >
@@ -87,21 +90,21 @@ const course = pyLearnCourse(c);
         <li class="cd-badge">{lessons.length} lessons</li>
         <li class="cd-badge">{pool} questions</li>
         <li class="cd-badge">No install needed</li>
-        <li class="cd-badge cd-badge-free">🏆 Certificate</li>
+        {hasExam && <li class="cd-badge cd-badge-free">🏆 Certificate</li>}
       </ul>
       <p class="cd-by">Updated {updatedText} · Python 3 · English · by Suthahar Jegatheesan</p>
     </Fragment>
 
     <Fragment slot="card">
       <div class="cd-banner">
-        <span class="py-icon" aria-hidden="true">🐍</span>
+        <span class="py-icon" aria-hidden="true">{c.icon}</span>
         <span class="cd-banner-code">{c.code}</span>
         <span class="cd-banner-name">{c.name}</span>
       </div>
       <div class="cd-card-in">
-        <p class="cd-price">Free <span>· every lesson, lab and exam</span></p>
+        <p class="cd-price">Free <span>· {hasExam ? 'every lesson, lab and exam' : 'every lesson and challenge'}</span></p>
         <a href={`${x}/learn/`} class="btn btn-accent cd-card-btn" data-start-learning>Start learning</a>
-        <a href={`/python/exam/${c.slug}/`} class="btn btn-outline cd-card-btn mt-2">Take the practice exam</a>
+        {hasExam && <a href={`/python/exam/${c.slug}/`} class="btn btn-outline cd-card-btn mt-2">Take the practice exam</a>}
         <div class="cd-progress" data-cd-progress hidden>
           <div class="flex justify-between text-sm"><span>Your progress</span><strong data-cd-pct>0%</strong></div>
           <div class="bar mt-1.5"><span data-cd-bar style="width:0%"></span></div>
@@ -112,8 +115,8 @@ const course = pyLearnCourse(c);
         <dl class="cd-facts">
           <div><dt>Level</dt><dd>{c.tier}</dd></div>
           <div><dt>Time</dt><dd>≈ {c.hours} hours</dd></div>
-          <div><dt>Pass mark</dt><dd>{c.exam?.pass}%</dd></div>
-          <div><dt>Prerequisites</dt><dd>None</dd></div>
+          {hasExam && <div><dt>Pass mark</dt><dd>{c.exam?.pass}%</dd></div>}
+          <div><dt>Prerequisites</dt><dd>{c.prerequisites[0].split('.')[0]}</dd></div>
         </dl>
         <p class="cd-note">{DISCLAIMER}</p>
       </div>
@@ -131,7 +134,7 @@ const course = pyLearnCourse(c);
       <h2 id="try-h" class="cd-h2">Try it right now</h2>
       <p class="cd-p">This is the editor you get in every lesson. Press <strong>Run</strong>.</p>
       <div class="mt-4">
-        <PyEditor id="hero-editor" code={'name = "Python"\nyear = 1991\nprint(f"Hello, {name}!")\nprint("You are", 2026 - year, "years old.")'} minLines={4} label="Try Python" />
+        <PyEditor id="hero-editor" code={c.page?.heroCode ?? 'name = "Python"\nyear = 1991\nprint(f"Hello, {name}!")\nprint("You are", 2026 - year, "years old.")'} minLines={4} label="Try Python" />
       </div>
     </section>
 
@@ -150,13 +153,13 @@ const course = pyLearnCourse(c);
 
     <section id="features" class="cd-sec scroll-mt-28" aria-labelledby="feat-h">
       <h2 id="feat-h" class="cd-h2">How you'll learn</h2>
-      <p class="cd-p">Six ways to learn and check yourself, all free and all in your browser.</p>
+      <p class="cd-p">{['Three', 'Four', 'Five', 'Six'][ways.length - 3]} ways to learn and check yourself, all free and all in your browser.</p>
       <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {ways.map(([ic, t, d]) => <div class="card p-5"><span class="text-3xl" aria-hidden="true">{ic}</span><h3 class="mt-2 text-lg font-semibold">{t}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{d}</p></div>)}
       </div>
     </section>
 
-    <section class="cd-sec" aria-labelledby="game-h">
+    {hasRobot && <section class="cd-sec" aria-labelledby="game-h">
       <a href="/python/labs/robot-maze/" class="py-game card card-link">
         <span class="text-5xl" aria-hidden="true">🤖</span>
         <span>
@@ -165,7 +168,7 @@ const course = pyLearnCourse(c);
           <span class="mt-2 inline-block font-semibold text-accent">Play now →</span>
         </span>
       </a>
-    </section>
+    </section>}
 
     <section class="cd-sec" aria-labelledby="road-h">
       <h2 id="road-h" class="cd-h2">Recommended learning sequence</h2>
@@ -174,7 +177,7 @@ const course = pyLearnCourse(c);
       </ol>
     </section>
 
-    <div class="cd-sec"><CertPromo course={c} /></div>
+    {hasExam && <div class="cd-sec"><CertPromo course={c} /></div>}
 
     <section class="cd-sec" aria-labelledby="faq-h">
       <h2 id="faq-h" class="cd-h2">Frequently asked questions</h2>
@@ -185,7 +188,7 @@ const course = pyLearnCourse(c);
 
     <section class="cd-sec" aria-labelledby="ready-h">
       <div class="cd-ready">
-        <span class="text-5xl" aria-hidden="true">🐍</span>
+        <span class="text-5xl" aria-hidden="true">{c.icon}</span>
         <div class="min-w-0 flex-1">
           <h2 id="ready-h" class="text-2xl font-bold">Ready when you are</h2>
           <p class="mt-1 text-muted">Lesson 1 takes about ten minutes. Your progress is saved in this browser as you go.</p>

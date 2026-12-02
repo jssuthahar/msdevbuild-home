@@ -16,12 +16,11 @@
  */
 import NimbusBot from '@msdevbuild/config/components/NimbusBot.astro';
 import { FAQ } from '../data/faq';
-import { courseLessons } from '../data/python';
-import { pyCourse } from '../data/python/courses';
+import { journeyMap } from '../lib/python/journey-map';
 const faq = FAQ.map(({ id, q, a, keys, link }) => ({ id, q, a, keys, link }));
-// Python Core lessons in order, for the home card's ring and "next lesson" (keys match lib/python/progress.ts).
-const core = pyCourse('py-101');
-const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.lesson.slug}`, t: r.lesson.title, u: r.href })) : [];
+// Every live Python course → modules → lessons, for the home card, module help and the "Continue learning" cards
+// (keys match lib/python/progress.ts; ContinueCard.astro reads the same #nim-py).
+const pyMap = journeyMap();
 ---
 <div id="nimbus" class="nim" data-msdb-feature="askNimbus">
   <div id="nim-bubble" class="nim-bubble" role="status" hidden>
@@ -54,7 +53,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
     <p class="nim-note">Answers come from MSDEVBUILD pages and stay on your device. No AI service.</p>
   </section>
   <script type="application/json" id="nim-faq" set:html={JSON.stringify(faq)} />
-  <script type="application/json" id="nim-py" set:html={JSON.stringify(pyLessons)} />
+  <script type="application/json" id="nim-py" set:html={JSON.stringify(pyMap)} />
 </div>
 
 <script>
@@ -66,6 +65,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
   import { load as loadPy, levelFor, streak } from '../lib/python/progress';
   import { loadCert, certUrl } from '../lib/python/certificate';
   import { sfx } from '../lib/python/sfx';
+  import { journeyState, moduleFor, downloadReminder, shareMessage, shareText, type JCourse } from '../lib/python/journey';
 
   const root = document.getElementById('nimbus')!;
   const fab = document.getElementById('nim-fab') as HTMLButtonElement;
@@ -74,7 +74,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
   const form = document.getElementById('nim-form') as HTMLFormElement;
   const input = document.getElementById('nim-q') as HTMLInputElement;
   const FAQ: Faq[] = JSON.parse(document.getElementById('nim-faq')!.textContent || '[]');
-  const PY: { k: string; t: string; u: string }[] = JSON.parse(document.getElementById('nim-py')?.textContent || '[]');
+  const MAP: JCourse[] = JSON.parse(document.getElementById('nim-py')?.textContent || '[]');
   const ava = panel.querySelector<SVGElement>('.nim-ava svg');
   const status = document.getElementById('nim-status')!;
   const lessonEl = document.getElementById('nim-lesson');
@@ -143,7 +143,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
     log.scrollTop = log.scrollHeight;
   }
 
-  const TUTOR = ['🧒 Explain it simply', '📖 Tell me a story', '🏢 Real example', '💻 Show the code', '⚠️ Common mistake', '❓ Quiz me', '📌 Key points', '▶ Run it'];
+  const TUTOR = ['🧒 Explain it simply', '📖 Tell me a story', '🏢 Real example', '💻 Show the code', '⚠️ Common mistake', '❓ Quiz me', '📌 Key points', '▶ Run it', '📚 This module', '⏰ Remind me daily'];
   const firstName = () => (user()?.name || '').trim().split(/\s+/)[0] || '';
   /** "Good evening, Priya" signed in, "Good evening" signed out; late at night, a gentle "Studying late?". */
   const greeting = () => {
@@ -154,14 +154,63 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
     return n ? `${part}, ${n} 👋` : `${part} 👋`;
   };
 
-  /** Python Core progress: % done, streak, level, and the lesson to do next (where they left off first). */
+  /** Progress in the current course (this page's, else the last one opened): % done, module, streak, level, next lesson. */
   function pyState() {
     const p = loadPy();
-    const isDone = (k: string) => !!p.lessons[k]?.done;
-    const done = PY.filter((l) => isDone(l.k)).length;
-    const last = p.last && PY.find((l) => l.u === p.last!.href && !isDone(l.k));
-    const next = last || PY.find((l) => !isDone(l.k)) || null;
-    return { p, done, total: PY.length, pct: PY.length ? Math.round((done * 100) / PY.length) : 0, next, days: streak(p), lv: levelFor(p.xp), started: done > 0 || p.xp > 0 };
+    const j = journeyState(MAP, p);
+    return {
+      p, j, done: j?.done ?? 0, total: j?.total ?? 0, pct: j?.pct ?? 0, next: j?.next ?? null,
+      code: j?.course.code ?? 'PY-101', name: j?.course.name ?? 'Python Core',
+      days: streak(p), lv: levelFor(p.xp), started: !!j?.started || p.xp > 0,
+    };
+  }
+  const toastSay = (r: 'shared' | 'copied' | 'failed') => {
+    if (r === 'copied') say('bot', '📋 Copied! Paste it in WhatsApp, LinkedIn or anywhere you like.', undefined, 'cheer');
+    else if (r === 'shared') say('bot', 'Thanks for sharing! Learning with a friend makes it stick. 🤝', undefined, 'cheer');
+  };
+  function remindOffer() {
+    const s = pyState();
+    if (!s.j) return;
+    say('bot', `When should I remind you? I will make a daily 20-minute event for your calendar (Google, Apple or Outlook) that links straight to ${s.next ? `"${s.next.t}"` : 'your course'}.`, (b) => {
+      const row = el('div', 'nim-opts');
+      for (const [h, label] of [[7, '7:00 am'], [13, '1:00 pm'], [19, '7:00 pm'], [21, '9:00 pm']] as const) {
+        const btn = el('button', 'nim-opt', label) as HTMLButtonElement;
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+          downloadReminder(h, pyState().j!);
+          row.querySelectorAll('button').forEach((x) => ((x as HTMLButtonElement).disabled = true));
+          btn.dataset.state = 'right';
+          say('bot', `⏰ Done! Open the downloaded file and your calendar adds a reminder every day at ${label}. Nothing is stored on our side.`, undefined, 'cheer');
+        });
+        row.append(btn);
+      }
+      b.append(row);
+    });
+  }
+  async function shareNow() {
+    const s = pyState();
+    if (!s.j) return;
+    toastSay(await shareText(shareMessage(s.j)));
+  }
+  /** The module of this lesson page (or of the next lesson): each lesson with a tick, and what to do next in it. */
+  function moduleHelp() {
+    const s = pyState();
+    const here = moduleFor(MAP, location.pathname);
+    const course = here?.course ?? s.j?.course;
+    const mod = here?.module ?? s.j?.module;
+    if (!course || !mod) return false;
+    const p = s.p;
+    const done = mod.lessons.filter((l) => p.lessons[l.k]?.done).length;
+    const nextIn = mod.lessons.find((l) => !p.lessons[l.k]?.done && l.u !== location.pathname);
+    say('bot', `📚 ${course.code} module ${mod.n}: ${mod.title}. You have done ${done} of ${mod.lessons.length} lessons.`, (b) => {
+      const ul = el('ul', 'nim-list');
+      mod.lessons.forEach((l) => ul.append(el('li', '', `${p.lessons[l.k]?.done ? '✅' : l.u === location.pathname ? '👉' : '⬜'} ${l.t}`)));
+      b.append(ul);
+      if (nextIn) link(b, `Next in this module: ${nextIn.t}`, nextIn.u);
+      link(b, 'Module on the dashboard', `/python/${course.slug}/learn/#${mod.id}`);
+    }, done === mod.lessons.length ? 'cheer' : 'talk');
+    chips(lesson ? ['❓ Quiz me', '📌 Key points', '📤 Share my progress'] : ['⏰ Remind me daily', '📤 Share my progress', '📈 What is my progress?']);
+    return true;
   }
 
   const RING = (pct: number) => `<svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true" focusable="false"><circle cx="31" cy="31" r="26" fill="none" stroke="var(--border)" stroke-width="7"/><circle cx="31" cy="31" r="26" fill="none" stroke="url(#nim-ring-g)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(163.4 * pct) / 100} 163.4" transform="rotate(-90 31 31)"/><defs><linearGradient id="nim-ring-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0078d4"/><stop offset="1" stop-color="#62e6ff"/></linearGradient></defs></svg>`;
@@ -184,7 +233,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
       ring.innerHTML = RING(s.pct);
       ring.append(el('span', '', `${s.pct}%`));
       ring.setAttribute('role', 'img');
-      ring.setAttribute('aria-label', `${s.pct}% of Python Core done`);
+      ring.setAttribute('aria-label', `${s.pct}% of ${s.code} done`);
       top.append(ring);
     }
     const w = el('div', 'nim-home-w');
@@ -198,6 +247,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
       const n = el('p', 'nim-next');
       n.append(el('span', 'nim-next-l', s.started ? 'Next' : 'Start'), s.next.t);
       card.append(n);
+      if (s.j && s.started) card.append(el('p', 'nim-home-sub', `${s.code} · Module ${s.j.module.n}: ${s.j.module.title} · ${s.j.moduleDone}/${s.j.module.lessons.length} done`));
       const go = el('a', 'nim-cta', s.started ? 'Continue lesson' : 'Start lesson 1') as HTMLAnchorElement;
       go.href = s.next.u;
       const prog = el('button', 'nim-cta nim-cta-2', '📈 My progress') as HTMLButtonElement;
@@ -207,12 +257,18 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
       r.append(go, prog);
       card.append(r);
     } else if (s.started && !s.next) {
-      card.append(el('p', 'nim-next', `🎉 Every Python Core lesson done. Time for the final exam.`));
+      card.append(el('p', 'nim-next', `🎉 Every ${s.code} lesson done. ${s.code === 'PY-101' ? 'Time for the final exam.' : 'Pick your next course on the roadmap.'}`));
     }
     const tiles = el('div', 'nim-tiles');
-    tiles.append(
+    if (s.started) tiles.append(
+      tile('📚', 'This module', s.j ? `Module ${s.j.module.n} · ${s.j.moduleDone}/${s.j.module.lessons.length}` : 'Lessons and ticks', () => ask('📚 This module')),
+      tile('⏰', 'Remind me', 'Daily, in your calendar', () => ask('⏰ Remind me daily')),
+      tile('📤', 'Share', 'Learn with a friend', () => ask('📤 Share my progress')),
+      tile('▶', 'Playground', 'Run Python now', '/python/playground/'),
+    );
+    else tiles.append(
       tile('💬', 'Ask a question', 'Articles, lessons, topics', () => input.focus()),
-      inPython || s.started ? tile('▶', 'Playground', 'Run Python now', '/python/playground/') : tile('🐍', 'Learn Python', 'Free, from zero', '/python/'),
+      inPython ? tile('▶', 'Playground', 'Run Python now', '/python/playground/') : tile('🐍', 'Learn Python', 'Free, from zero', '/python/'),
       tile('🧩', 'System Design', 'Nine topic groups', '/system-design/'),
       u ? tile('👤', 'My profile', 'Edit, go public', '/profile/') : tile('🔑', 'Sign in', 'One account, every site', () => {}, (t) => (t.dataset.accountSignin = '')),
     );
@@ -294,6 +350,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
       return true;
     }
     if (/watch it/.test(c)) { document.querySelector<HTMLElement>('#lsim-t-watch')?.click(); document.getElementById('simulations')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); say('bot', 'Watch the jars change as each line runs. Press ▶ in the scene.'); return true; }
+    if (/this module|module/.test(c)) return moduleHelp();
     if (/next lesson/.test(c) && lesson.next) { say('bot', `Next up: ${lesson.next.title}.`, (b) => link(b, lesson.next!.title, lesson.next!.href)); return true; }
     return false;
   }
@@ -301,16 +358,28 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
   /* ---------------- Python Academy guide */
   function python(q: string): boolean {
     const c = q.replace(/^[^\w]+/u, '').toLowerCase();
-    if (/learn python|^python$/.test(c)) { say('bot', 'Python Academy teaches Python from zero to job-ready, free. Every lesson runs real Python in your browser and animates what the code does.', (b) => { link(b, 'Start Python Core', '/python/py-101/learn/', `${PY.length} lessons`); link(b, 'Python home', '/python/'); }); return true; }
+    if (/learn python|^python$/.test(c)) { say('bot', 'Python Academy teaches Python from zero to job-ready, free. Every lesson runs real Python in your browser and animates what the code does.', (b) => { link(b, 'Start Python Core', '/python/py-101/learn/', `${MAP[0]?.modules.reduce((n, m) => n + m.lessons.length, 0) ?? ''} lessons`); link(b, 'Python home', '/python/'); }); return true; }
     if (/where do i start|start learning|begin/.test(c)) { say('bot', 'Start with PY-101 Python Core. Lesson 1 takes about ten minutes.', (b) => { link(b, 'Lesson 1: What is Python?', '/python/py-101/what-is-python/'); link(b, 'Course dashboard', '/python/py-101/learn/'); }); return true; }
+    if (/remind|reminder|schedule|study time/.test(c)) { remindOffer(); return true; }
+    if (/share/.test(c)) { void shareNow(); return true; }
+    if (/this module|^module|my module/.test(c)) return moduleHelp();
     if (/my progress|how am i doing|progress/.test(c)) {
-      const p = loadPy();
-      const done = Object.entries(p.lessons).filter(([k, v]) => k.startsWith('py-101/') && v.done).length;
-      const lv = levelFor(p.xp);
-      say('bot', `${lv.icon} Level ${lv.level}, ${lv.name}: ${p.xp} XP. You have completed ${done} of ${PY.length} Python Core lessons.`, (b) => {
-        if (p.last) link(b, `Continue: ${p.last.title}`, p.last.href);
-        link(b, 'Open my dashboard', '/python/py-101/learn/');
-      }, done ? 'cheer' : 'talk');
+      const s = pyState();
+      const p = s.p;
+      // One line per course the learner has touched, so PY-101 and PY-401 progress both show.
+      const touched = MAP.filter((co) => co.modules.some((m) => m.lessons.some((l) => p.lessons[l.k])));
+      say('bot', `${s.lv.icon} Level ${s.lv.level}, ${s.lv.name}: ${p.xp} XP${s.days > 1 ? `, 🔥 ${s.days} days in a row` : ''}.`, (b) => {
+        const ul = el('ul', 'nim-list');
+        for (const co of touched.length ? touched : MAP.slice(0, 1)) {
+          const all = co.modules.flatMap((m) => m.lessons);
+          const d = all.filter((l) => p.lessons[l.k]?.done).length;
+          ul.append(el('li', '', `${co.icon} ${co.code} ${co.name}: ${d} of ${all.length} lessons (${Math.round((d * 100) / all.length)}%)`));
+        }
+        b.append(ul);
+        if (s.next) link(b, `Continue: ${s.next.t}`, s.next.u);
+        if (s.j) link(b, 'Open my dashboard', `/python/${s.j.course.slug}/learn/`);
+      }, s.done ? 'cheer' : 'talk');
+      chips(['📚 This module', '⏰ Remind me daily', '📤 Share my progress']);
       return true;
     }
     if (/certificate/.test(c)) {
@@ -497,7 +566,7 @@ const pyLessons = core ? courseLessons(core).map((r) => ({ k: `${core.slug}/${r.
       document.getElementById('nim-bubble-t')!.textContent = `Welcome back${n ? `, ${n}` : ''} 👋`;
       document.getElementById('nim-bubble-s')!.textContent = s.started && s.next && !onNext
         ? `${s.days > 1 ? `🔥 ${s.days} days in a row. ` : ''}Next up: ${s.next.t}`
-        : s.started ? `Python Core: ${s.pct}% done. Keep going!` : 'Ask me anything, or pick up where you left off.';
+        : s.started ? `${s.code}: ${s.pct}% done. Keep going!` : 'Ask me anything, or pick up where you left off.';
       const btns = document.getElementById('nim-bubble-btns')!;
       btns.replaceChildren();
       if (s.started && s.next && !onNext) {

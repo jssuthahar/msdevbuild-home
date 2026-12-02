@@ -40,13 +40,25 @@ export interface PyCourse {
   modules: PyModule[];
   labs: { id: string; title: string; text: string; href?: string }[];
   exam?: { questions: number; minutes: number; pass: number };
+  /** Course page copy that differs per course. Python Core's text is the default. */
+  page?: {
+    /** <title> before " | MSDEVBUILD", when the default "CODE Name: Free Course" is too wide. */
+    title?: string;
+    heading: string;
+    heroCode: string;
+    audience: { icon: string; title: string; text: string }[];
+    after: string;
+  };
 }
 
 export const DISCLAIMER =
   'PY-101, AI-601, GD-301 and the other codes here are MSDEVBUILD course codes. They are not official Microsoft or Python Software Foundation certifications.';
 
-/** Date the content was last reviewed. Shown on pages and used for sitemap/llms freshness. */
-export const PY_UPDATED = '2026-12-01';
+import UPDATED from './updated.json';
+
+/** Date the content was last reviewed (updated.json: a default plus per-course dates). Shown on pages, in schema and as sitemap lastmod. */
+export const PY_UPDATED: string = UPDATED.default;
+export const courseUpdated = (slug: string): string => (UPDATED as Record<string, string>)[slug] ?? UPDATED.default;
 
 export const PY_COURSES: PyCourse[] = [
   {
@@ -89,19 +101,40 @@ export const PY_COURSES: PyCourse[] = [
     exam: { questions: 50, minutes: 60, pass: 70 },
   },
   {
-    code: 'PY-401', slug: 'py-401', name: 'Python Data Science & Analytics', tier: 'Professional', difficulty: 'Intermediate', status: 'planned',
+    code: 'PY-401', slug: 'py-401', name: 'Python Data Science & Analytics', tier: 'Professional', difficulty: 'Intermediate', status: 'live',
     credential: 'Python Data Analytics Professional', icon: '📊', track: 'python', hours: 18,
-    blurb: 'NumPy, pandas, cleaning messy data, grouping, joining and charts that answer business questions.',
+    blurb: 'NumPy, pandas, cleaning messy data, grouping, joining and charts that answer business questions. Every example runs real NumPy and pandas in your browser.',
     audience: 'Analysts, testers and DBAs moving into data work.',
     prerequisites: ['PY-101 Python Core'],
-    objectives: ['Load, clean and reshape data with pandas', 'Summarise data with groupby', 'Plot results clearly'],
+    objectives: [
+      'Hold and calculate on thousands of numbers at once with NumPy arrays',
+      'Load, clean and reshape data with pandas',
+      'Summarise data with groupby, pivot tables and joins',
+      'Plot results clearly and pick the right chart',
+      'Answer a real business question from a raw file, end to end',
+    ],
     modules: [
-      { id: 'numpy', title: 'NumPy', outline: ['Arrays', 'Vectorised maths'] },
-      { id: 'pandas', title: 'pandas', outline: ['DataFrames', 'Cleaning', 'groupby and merge'] },
-      { id: 'viz', title: 'Visualisation', outline: ['matplotlib basics', 'Choosing a chart'] },
+      { id: 'numpy', title: 'NumPy foundations', lessons: ['numpy-arrays', 'array-indexing-and-slicing', 'vectorised-maths', 'boolean-masks', 'aggregations-and-axes'] },
+      { id: 'pandas', title: 'pandas basics', lessons: ['pandas-series', 'pandas-dataframes', 'reading-csv-and-excel', 'selecting-rows-and-columns', 'filtering-rows'] },
+      { id: 'cleaning', title: 'Cleaning messy data', lessons: ['missing-values', 'fixing-types-and-dates', 'duplicates', 'cleaning-text-columns'] },
+      { id: 'summarise', title: 'Summarising and joining', lessons: ['groupby', 'pivot-tables', 'merge-and-join', 'apply-and-map'] },
+      { id: 'viz', title: 'Visualisation', lessons: ['matplotlib-basics', 'charts-from-pandas', 'choosing-the-right-chart'] },
+      { id: 'analysis', title: 'Analysis end to end', lessons: ['exploratory-analysis-checklist', 'sales-analysis-lab'] },
     ],
     labs: [{ id: 'sales', title: 'Lab: Sales analysis', text: 'Find the best month, region and product from a real-looking sales file.' }],
-    exam: { questions: 25, minutes: 30, pass: 70 },
+    page: {
+      title: 'PY-401 Python Data Science: Free Course',
+      heading: 'turn raw numbers into answers',
+      heroCode: 'import numpy as np\n\nsales = np.array([120, 340, 95, 410, 280])\nprint("Total:", sales.sum())\nprint("Best day:", sales.argmax() + 1)\nprint("Days over 200:", sales[sales > 200])',
+      audience: [
+        { icon: '📈', title: 'Excel and report users', text: 'You build the same spreadsheet every week and want Python to do it for you.' },
+        { icon: '🧪', title: 'Testers and DBAs', text: 'You already work with data and want pandas next to your SQL.' },
+        { icon: '🤖', title: 'Future AI engineers', text: 'Machine learning starts with arrays and clean tables. This is that start.' },
+        { icon: '🎓', title: 'Python Core graduates', text: 'You know lists, loops and functions and want a first job-ready skill.' },
+      ],
+      after: 'Data Analytics & Dashboards (PY-410) adds SQL and dashboards, AI Data Analytics (AI-410) adds AI tools to your analysis, and Python AI & Machine Learning (AI-501) builds models on the same arrays and tables.',
+    },
+    // exam: added with its question bank (src/data/python/exam/) once all six modules are live.
   },
   {
     code: 'GD-301', slug: 'gd-301', name: 'Python Game Development', tier: 'Professional', difficulty: 'Intermediate', status: 'planned',

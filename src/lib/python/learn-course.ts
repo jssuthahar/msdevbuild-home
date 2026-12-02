@@ -16,7 +16,7 @@ export function pyLearnCourse(c: PyCourse): LearnCourse {
     learner: { icon: '🥚', name: 'Python Hatchling' },
     toolsTitle: 'Practice & exam',
     toolsMeta: 'Game lab, practice exam',
-    final: { href: `/python/exam/${c.slug}/`, label: 'Practice exam' },
+    final: { href: c.exam ? `/python/exam/${c.slug}/` : `${x}/learn/`, label: c.exam ? 'Practice exam' : 'Dashboard' },
     tools: [
       { icon: '📊', label: 'Learning dashboard', href: `${x}/learn/` },
       { icon: '▶', label: 'Python playground', href: '/python/playground/' },
@@ -60,7 +60,7 @@ export function pyLearnChrome(c: PyCourse) {
       ] },
       { icon: '🎯', label: 'Practice', items: [
         { icon: '▶', label: 'Python playground', href: '/python/playground/', desc: 'Full editor: several files, numpy, pandas, charts' },
-        { icon: '🎮', label: 'Lesson quest', href: `${x}variables/#quest`, desc: 'Watch, drag, predict and code (Variables)' },
+        ...(courseLessons(c).some((r) => r.lesson.slug === 'variables') ? [{ icon: '🎮', label: 'Lesson quest', href: `${x}variables/#quest`, desc: 'Watch, drag, predict and code (Variables)' }] : []),
         ...c.labs.filter((l) => l.href && !l.href.includes('#')).map((l) => ({ icon: '🎮', label: l.title.replace(/^Game lab: /, ''), href: l.href!, desc: l.text })),
       ] },
       ...(c.exam ? [{ icon: '⏱', label: 'Final exam', href: `/python/exam/${c.slug}/` }] : []),

@@ -1,0 +1,109 @@
+---
+/**
+ * "Continue learning": where the learner left off, on the site home and the Python hub.
+ * Hidden until this browser has Python progress, so first-time visitors never see an empty card.
+ * Reads the course map that Ask Nimbus puts on every page (#nim-py, see AskNimbus.astro).
+ */
+interface Props { class?: string }
+const { class: cls = '' } = Astro.props;
+---
+<section class:list={['cc', cls]} data-continue hidden aria-labelledby="cc-h">
+  <div class="cc-in">
+    <span class="cc-ic" data-cc-icon aria-hidden="true">🐍</span>
+    <div class="cc-main">
+      <p class="cc-eyebrow">Continue learning · <span data-cc-course></span></p>
+      <h2 id="cc-h" class="cc-title" data-cc-title></h2>
+      <p class="cc-meta" data-cc-meta></p>
+      <div class="cc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-cc-bar><span></span></div>
+    </div>
+    <div class="cc-acts">
+      <a class="btn btn-accent cc-go" data-cc-go href="/python/">Continue</a>
+      <div class="cc-row">
+        <button type="button" class="cc-btn" data-cc-remind aria-expanded="false">⏰ Remind me</button>
+        <button type="button" class="cc-btn" data-cc-share>📤 Share</button>
+      </div>
+    </div>
+  </div>
+  <div class="cc-pop" data-cc-pop hidden>
+    <p class="cc-pop-t">Add a daily reminder to your calendar</p>
+    <div class="cc-times">
+      {[7, 13, 19, 21].map((h) => <button type="button" class="cc-btn" data-cc-hour={h}>{h < 12 ? `${h}:00 am` : `${h === 12 ? 12 : h - 12}:00 pm`}</button>)}
+    </div>
+    <p class="cc-pop-s">Opens in Google, Apple or Outlook Calendar as a 20-minute daily event with a link back here. Nothing is stored on our side.</p>
+  </div>
+  <p class="cc-toast" data-cc-toast role="status" hidden></p>
+</section>
+
+<script>
+  import { load } from '../../lib/python/progress';
+  import { journeyState, downloadReminder, shareMessage, shareText, type JCourse } from '../../lib/python/journey';
+
+  const map: JCourse[] = JSON.parse(document.getElementById('nim-py')?.textContent || '[]');
+  for (const card of document.querySelectorAll<HTMLElement>('[data-continue]')) {
+    const $ = <T extends HTMLElement>(s: string) => card.querySelector<T>(s)!;
+    const toast = (t: string) => { const el = $('[data-cc-toast]'); el.textContent = t; el.hidden = false; setTimeout(() => (el.hidden = true), 3500); };
+    const paint = () => {
+      const s = journeyState(map, load(), '/');
+      if (!s || !s.started) { card.hidden = true; return; }
+      card.hidden = false;
+      $('[data-cc-icon]').textContent = s.course.icon;
+      $('[data-cc-course]').textContent = `${s.course.code} ${s.course.name}`;
+      $('[data-cc-title]').textContent = s.next ? s.next.t : `🎉 You finished ${s.course.code}`;
+      $('[data-cc-meta]').textContent = s.next
+        ? `Module ${s.module.n}: ${s.module.title} · ${s.moduleDone} of ${s.module.lessons.length} done · ${s.pct}% of the course`
+        : 'Every lesson done. Pick your next course on the roadmap.';
+      const bar = $('[data-cc-bar]');
+      bar.setAttribute('aria-valuenow', String(s.pct));
+      bar.setAttribute('aria-label', `${s.pct}% of ${s.course.code} done`);
+      (bar.firstElementChild as HTMLElement).style.width = `${s.pct}%`;
+      const go = $<HTMLAnchorElement>('[data-cc-go]');
+      go.href = s.next?.u ?? '/python/roadmaps/';
+      go.textContent = s.next ? 'Continue' : 'See roadmaps';
+      return s;
+    };
+    paint();
+    window.addEventListener('pyprogress', paint);
+    window.addEventListener('storage', paint);
+
+    const pop = $('[data-cc-pop]');
+    const remind = $('[data-cc-remind]');
+    remind.addEventListener('click', () => { pop.hidden = !pop.hidden; remind.setAttribute('aria-expanded', String(!pop.hidden)); });
+    card.querySelectorAll<HTMLButtonElement>('[data-cc-hour]').forEach((b) => b.addEventListener('click', () => {
+      const s = journeyState(map, load(), '/');
+      if (!s) return;
+      downloadReminder(Number(b.dataset.ccHour), s);
+      pop.hidden = true;
+      remind.setAttribute('aria-expanded', 'false');
+      toast(`Reminder downloaded. Open it to add it to your calendar.`);
+    }));
+    $('[data-cc-share]').addEventListener('click', async () => {
+      const s = journeyState(map, load(), '/');
+      if (!s) return;
+      const r = await shareText(shareMessage(s));
+      if (r === 'copied') toast('Link copied. Paste it to a friend.');
+    });
+  }
+</script>
+
+<style>
+  .cc { position: relative; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--card-line, var(--border))); background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%), var(--card, var(--bg)); padding: 1.1rem 1.25rem; box-shadow: 0 18px 40px -28px rgb(0 40 90 / .45); }
+  .cc[hidden] { display: none; }
+  .cc-in { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
+  .cc-ic { display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; border-radius: 16px; background: var(--pastel-blue, var(--bg-subtle)); font-size: 1.7rem; }
+  .cc-main { flex: 1 1 16rem; min-width: 0; }
+  .cc-eyebrow { margin: 0; font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-deep, var(--accent)); }
+  .cc-title { margin: .2rem 0 0; font-size: 1.25rem; font-weight: 800; line-height: 1.25; }
+  .cc-meta { margin: .25rem 0 0; font-size: .85rem; color: var(--text-muted); }
+  .cc-bar { margin-top: .6rem; height: .45rem; border-radius: 999px; background: var(--border); overflow: hidden; }
+  .cc-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0078d4, #62e6ff); transition: width .4s; }
+  .cc-acts { display: grid; gap: .5rem; flex: 0 0 auto; }
+  .cc-go { min-width: 11rem; justify-content: center; }
+  .cc-row, .cc-times { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .cc-btn { min-height: 36px; padding: .35rem .75rem; border-radius: 999px; border: 1px solid var(--card-line, var(--border)); background: var(--bg); font-size: .82rem; font-weight: 700; cursor: pointer; }
+  .cc-btn:hover, .cc-btn:focus-visible { border-color: var(--accent); }
+  .cc-pop { margin-top: .9rem; padding: .8rem .9rem; border-radius: 14px; background: var(--bg-subtle, var(--bg)); border: 1px solid var(--card-line, var(--border)); }
+  .cc-pop-t { margin: 0 0 .5rem; font-weight: 700; font-size: .9rem; }
+  .cc-pop-s { margin: .5rem 0 0; font-size: .78rem; color: var(--text-muted); }
+  .cc-toast { margin: .7rem 0 0; font-size: .85rem; font-weight: 700; color: var(--ok, #15803d); }
+  @media (max-width: 560px) { .cc-acts, .cc-go { width: 100%; } }
+</style>

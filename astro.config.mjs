@@ -4,8 +4,10 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { readFileSync } from 'node:fs';
 
-// Python Academy pages carry the content review date (PY_UPDATED in src/data/python/courses.ts) as lastmod.
-const PY_UPDATED = readFileSync(new URL('./src/data/python/courses.ts', import.meta.url), 'utf8').match(/PY_UPDATED = '([\d-]+)'/)?.[1];
+// Python Academy pages carry their course's content review date (src/data/python/updated.json) as lastmod.
+const PY_DATES = JSON.parse(readFileSync(new URL('./src/data/python/updated.json', import.meta.url), 'utf8'));
+/** @param {string} url */
+const pyLastmod = (url) => PY_DATES[url.match(/\/python\/([a-z]{2}-\d{3})\//)?.[1] ?? 'default'] ?? PY_DATES.default;
 
 export default defineConfig({
   
@@ -17,7 +19,7 @@ export default defineConfig({
   // that lists only the ones whose owner allows search engines.
   integrations: [sitemap({
     filter: (page) => !page.includes('/profile') && !page.includes('/offline/') && !/\/u\/[^/]+\/$/.test(page),
-    serialize: (item) => (PY_UPDATED && item.url.includes('/python/') ? { ...item, lastmod: PY_UPDATED } : item),
+    serialize: (item) => (item.url.includes('/python/') ? { ...item, lastmod: pyLastmod(item.url) } : item),
   })],
   // Cast: @tailwindcss/vite and astro can resolve different vite versions, whose Plugin types differ.
   vite: { plugins: [/** @type {any} */ (tailwindcss())] },
