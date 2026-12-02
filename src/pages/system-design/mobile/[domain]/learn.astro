@@ -1,0 +1,73 @@
+---
+/**
+ * Learning dashboard for a Mobile System Design domain, same as Azure's /<exam>/learn/ and
+ * Python's /python/<course>/learn/: learner card, learning tools and the curriculum.
+ */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import LearnerCard from '@msdevbuild/config/components/learn/LearnerCard.astro';
+import LearnShell from '@msdevbuild/config/components/learn/LearnShell.astro';
+import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
+import Breadcrumbs from '../../../../components/python/Breadcrumbs.astro';
+import PyLearnProgress from '../../../../components/python/PyLearnProgress.astro';
+import { MOBILE_DOMAINS, domainHref, domainLessons, domainName, isLive, type SdDomain } from '../../../../data/system-design/mobile';
+import { sdLearnCourse, sdLearnChrome } from '../../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema, abs } from '../../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return MOBILE_DOMAINS.filter(isLive).map((d) => ({ params: { domain: d.slug }, props: { d } }));
+}
+const { d } = Astro.props as { d: SdDomain };
+const x = domainHref(d);
+const course = sdLearnCourse(d);
+const lessons = domainLessons(d);
+const at = (slug: string, tab: string) => { const r = lessons.find((l) => l.lesson.slug === slug); return r ? `${r.href}#sim-${tab}` : x; };
+const tools: [string, string, string, string][] = [
+  ['☁', 'Simulate on Azure', at('architecture', 'azure'), 'Build it in a mock portal, run it, break it'],
+  ['🎮', 'City playground', `${x}playground/`, 'Run the design, break it, fix it'],
+  ['🎬', 'Architecture flow', at('architecture', 'flow'), 'One booking, 16 steps on Azure'],
+  ['🧱', 'Build it', at('architecture', 'build'), 'Place the Azure services yourself'],
+  ['💥', 'Failure simulator', at('what-breaks', 'breaks'), 'Network, tokens, killed apps, regions'],
+  ['🌏', 'Country switcher', at('many-countries', 'countries'), 'One app, six markets'],
+  ['🧪', 'Design lab', at('design-lab', 'lab'), 'Six new problems to solve'],
+  ...(d.exam ? [['⏱️', 'Final exam', `${x}exam/`, `${d.exam.questions} timed questions, ${d.exam.pass}% to pass`], ['🏆', 'Certificate', `${x}certificate/`, 'Pass the exam, download your certificate']] as [string, string, string, string][] : []),
+];
+const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: 'Mobile', href: '/system-design/mobile/' }, { name: d.code, href: x }, { name: 'Learn', href: `${x}learn/` }];
+const title = `${d.code} ${domainName(d)} Learning Dashboard`;
+const description = `Your ${d.code} ${d.title.toLowerCase()} system design learning space: all ${lessons.length} lessons in order, your progress, XP and streak, plus the playground and simulations.`;
+const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, description, url: abs(`${x}learn/`), isPartOf: { '@id': `${abs(x)}#course` } }];
+---
+<BaseLayout title={title} description={description} schema={schema} learn={sdLearnChrome(d)}>
+  <LearnShell course={course}>
+  <div class="mx-auto max-w-[1000px]">
+    <Breadcrumbs items={crumbs} />
+    <h1 class="mt-3 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">{d.code} learning dashboard</h1>
+    <p class="mt-2 text-muted">Pick up where you left off, or open any lesson below. Everything stays on this device.</p>
+
+    <div class="mt-6"><LearnerCard course={course} finalTitle={d.exam ? 'Time for the final exam' : 'Course complete'} stats={d.exam ? [['exam', 'Best exam score', 'Not yet']] : []} /></div>
+
+    <section class="mt-10" aria-labelledby="tools-h">
+      <h2 id="tools-h" class="text-xl font-bold">Learning tools</h2>
+      <ul class="ld-tools mt-4">
+        {tools.map(([ic, t, href, dsc]) => (
+          <li><a href={href} class="ld-tool"><span class="ld-ic" aria-hidden="true">{ic}</span><span class="min-w-0"><span class="block font-semibold">{t}</span><span class="block text-xs text-muted">{dsc}</span></span></a></li>
+        ))}
+      </ul>
+    </section>
+
+    <section id="curriculum" class="mt-10 scroll-mt-40" aria-labelledby="cur-h">
+      <h2 id="cur-h" class="text-xl font-bold">All lessons</h2>
+      <p class="mt-1 text-sm text-muted">In course order. A green tick means the lesson is complete.</p>
+      <div class="mt-4"><Curriculum course={course} summary={`${d.modules.length} modules · ${lessons.length} lessons · ${questions} practice questions`} unit="modules" /></div>
+    </section>
+  </div>
+  </LearnShell>
+  <PyLearnProgress />
+</BaseLayout>
+
+<style>
+  .ld-tools { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); }
+  .ld-tool { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 56px; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); padding: .75rem .9rem; transition: border-color .2s; }
+  .ld-tool:hover, .ld-tool:focus-visible { border-color: var(--accent); }
+  .ld-ic { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 12px; background: var(--pastel-blue); font-size: 1.25rem; }
+</style>

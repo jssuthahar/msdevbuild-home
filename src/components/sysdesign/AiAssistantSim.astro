@@ -1,0 +1,85 @@
+---
+/**
+ * AI booking assistant, simulated (no live model): the rider's sentence → the model's tool call
+ * (JSON) → a confirm card → what the backend does. Unsafe requests show why the design blocks them.
+ * Teaches: the model proposes, the rider confirms, the normal idempotent API acts.
+ */
+import type { AssistantExample } from '../../data/system-design/mobile/types';
+interface Props { examples: AssistantExample[] }
+const { examples } = Astro.props;
+const STAGES = ['🗣️ Rider says', '🧠 Model returns a tool call', '✋ Rider confirms', '⚙️ Backend acts'];
+---
+<div class="ai" data-ai data-ex={JSON.stringify(examples)}>
+  <p class="ai-pick">Pick what the rider says:</p>
+  <div class="ai-chips">{examples.map((e, i) => <button type="button" class:list={['ai-chip', { 'ai-chip-risk': !e.safe }]} data-ex-i={i}>{e.safe ? '💬' : '⚠️'} {e.say}</button>)}</div>
+  <ol class="ai-flow">
+    {STAGES.map((s, i) => (
+      <li class="ai-stage" data-stage={i}>
+        <p class="ai-h">{s}</p>
+        <div class="ai-body" data-body={i}></div>
+      </li>
+    ))}
+  </ol>
+</div>
+
+<script>
+  type Ex = { say: string; tool: string; args: Record<string, unknown>; confirm: string; outcome: string; safe: boolean };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  for (const root of document.querySelectorAll<HTMLElement>('[data-ai]')) {
+    const ex: Ex[] = JSON.parse(root.dataset.ex!);
+    const stages = [...root.querySelectorAll<HTMLElement>('[data-stage]')];
+    const body = (i: number) => root.querySelector<HTMLElement>(`[data-body="${i}"]`)!;
+    let run = 0;
+    const type = async (el: HTMLElement, text: string, me: number) => {
+      el.textContent = '';
+      for (const ch of text) { if (me !== run) return; el.textContent += ch; if (!reduce) await wait(14); }
+    };
+    const play = async (i: number) => {
+      const me = ++run, e = ex[i];
+      root.querySelectorAll('[data-ex-i]').forEach((b, k) => b.toggleAttribute('data-on', k === i));
+      stages.forEach((s) => { s.removeAttribute('data-on'); s.removeAttribute('data-bad'); });
+      stages.forEach((_, k) => (body(k).innerHTML = ''));
+      stages[0].setAttribute('data-on', '');
+      const bubble = document.createElement('p'); bubble.className = 'ai-bubble'; body(0).append(bubble);
+      await type(bubble, `“${e.say}”`, me); await wait(400); if (me !== run) return;
+      stages[1].setAttribute('data-on', '');
+      const pre = document.createElement('pre'); pre.className = 'ai-json'; body(1).append(pre);
+      await type(pre, JSON.stringify({ tool: e.tool, arguments: e.args }, null, 2), me); await wait(400); if (me !== run) return;
+      stages[2].setAttribute('data-on', '');
+      body(2).innerHTML = `<div class="ai-card"><p>${esc(e.confirm)}</p>${e.safe ? '<span class="ai-ok">Confirm</span><span class="ai-no">Change</span>' : '<span class="ai-warn">Needs a human or not allowed</span>'}</div>`;
+      await wait(900); if (me !== run) return;
+      stages[3].setAttribute('data-on', ''); if (!e.safe) stages[3].setAttribute('data-bad', '');
+      body(3).innerHTML = `<p class="ai-out">${e.safe ? '✅' : '🛡️'} ${esc(e.outcome)}</p>`;
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-ex-i]').forEach((b) => b.addEventListener('click', () => play(Number(b.dataset.exI))));
+    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); play(0); } }, { threshold: .4 }).observe(root);
+  }
+</script>
+
+<style>
+  .ai { margin-top: 1rem; padding: 1rem; border-radius: 20px; border: 1px solid var(--card-line); background: var(--card); }
+  .ai-pick { margin: 0 0 .4rem; font-size: .88rem; color: var(--text-muted); }
+  .ai-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .ai-chip { padding: .45rem .8rem; border-radius: 14px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .82rem; font-weight: 700; text-align: left; }
+  .ai-chip[data-on] { border-color: #0078d4; background: var(--pastel-blue); }
+  .ai-chip-risk[data-on] { border-color: #e5484d; background: #fde7e9; }
+  :global([data-theme='dark']) .ai-chip-risk[data-on] { background: #3a1418; }
+  .ai-flow { display: grid; gap: .6rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  @media (min-width: 900px) { .ai-flow { grid-template-columns: repeat(4, 1fr); } }
+  .ai-stage { position: relative; display: flex; flex-direction: column; gap: .4rem; min-height: 9rem; padding: .7rem; border-radius: 14px; border: 1.5px dashed var(--card-line); opacity: .45; transition: opacity .3s, border-color .3s; }
+  .ai-stage[data-on] { opacity: 1; border-style: solid; border-color: #0078d4; }
+  .ai-stage[data-bad] { border-color: #e5484d; }
+  @media (min-width: 900px) { .ai-stage:not(:last-child)::after { content: '➜'; position: absolute; right: -.75rem; top: 45%; z-index: 1; color: #0078d4; font-weight: 900; } }
+  .ai-h { margin: 0; font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .ai-body :global(.ai-bubble) { margin: 0; padding: .55rem .75rem; border-radius: 14px 14px 14px 4px; background: var(--pastel-lilac); font-size: .86rem; font-weight: 600; }
+  .ai-body :global(.ai-json) { margin: 0; padding: .55rem; border-radius: 10px; background: #0b1424; color: #9fe0a8; font-size: .7rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+  .ai-body :global(.ai-card) { padding: .6rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--pastel-grey); font-size: .84rem; }
+  .ai-body :global(.ai-card p) { margin: 0 0 .5rem; font-weight: 700; }
+  .ai-body :global(.ai-ok), .ai-body :global(.ai-no), .ai-body :global(.ai-warn) { display: inline-block; margin-right: .3rem; padding: .25rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 800; }
+  .ai-body :global(.ai-ok) { background: #0078d4; color: #fff; } .ai-body :global(.ai-no) { border: 1px solid var(--card-line); }
+  .ai-body :global(.ai-warn) { background: #e5484d; color: #fff; }
+  .ai-body :global(.ai-out) { margin: 0; font-size: .84rem; line-height: 1.45; }
+  [hidden] { display: none !important; }
+</style>

@@ -1,0 +1,86 @@
+---
+/**
+ * A looping phone mock of a booking: map with cars → finding a driver (radar) → matched →
+ * car drives to the pin → arrived. Pure CSS + a small timer; decorative (aria-hidden), with a
+ * text status for screen readers.
+ */
+interface Props { app: string }
+const { app } = Astro.props;
+---
+<div class="hp" data-hp>
+  <div class="hp-phone" aria-hidden="true">
+    <div class="hp-notch"></div>
+    <div class="hp-top"><b>{app}</b><span>9:41</span></div>
+    <div class="hp-map">
+      <i class="hp-road h" style="top:30%"></i><i class="hp-road h" style="top:68%"></i>
+      <i class="hp-road v" style="left:28%"></i><i class="hp-road v" style="left:72%"></i>
+      <i class="hp-river"></i>
+      <span class="hp-car c1">🚕</span><span class="hp-car c2">🚕</span><span class="hp-car c3">🚕</span>
+      <span class="hp-car hp-mine" data-hp-car>🚕</span>
+      <span class="hp-pin">📍<i class="hp-radar"></i></span>
+    </div>
+    <div class="hp-sheet">
+      <p class="hp-st" data-hp-st>Where to?</p>
+      <p class="hp-sub" data-hp-sub>Airport → City centre · est. 28 min</p>
+      <div class="hp-bar"><span data-hp-bar></span></div>
+      <span class="hp-cta" data-hp-cta>Book</span>
+    </div>
+  </div>
+  <p class="sr-only" role="status" data-hp-sr>Booking animation</p>
+</div>
+
+<script>
+  const STEPS = [
+    { st: 'Where to?', sub: 'Airport → City centre · est. 28 min', cta: 'Book', bar: 0, cls: '' },
+    { st: 'Finding your driver…', sub: 'Checking 14 cars within 3 km', cta: 'Cancel', bar: 35, cls: 'is-search' },
+    { st: 'Driver matched ✓', sub: 'Ali · Blue sedan · ABC 1234', cta: 'Call', bar: 60, cls: 'is-match' },
+    { st: 'Arriving in 2 min', sub: 'Live location every 4 s', cta: 'Share trip', bar: 85, cls: 'is-match is-drive' },
+    { st: 'Your driver is here 🎉', sub: 'Meet at Door 3', cta: 'I’m coming', bar: 100, cls: 'is-match is-drive is-here' },
+  ];
+  for (const root of document.querySelectorAll<HTMLElement>('[data-hp]')) {
+    const phone = root.querySelector<HTMLElement>('.hp-phone')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(`[data-hp-${s}]`)!;
+    let i = 0;
+    const show = () => {
+      const s = STEPS[i];
+      phone.className = `hp-phone ${s.cls}`;
+      $('st').textContent = s.st; $('sub').textContent = s.sub; $('cta').textContent = s.cta;
+      $('bar').style.width = `${s.bar}%`; $('sr').textContent = s.st;
+      i = (i + 1) % STEPS.length;
+    };
+    show();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(show, 2400);
+  }
+</script>
+
+<style>
+  .hp { display: grid; place-items: center; }
+  .hp-phone { position: relative; width: 15.5rem; height: 30rem; border-radius: 2.4rem; padding: .7rem; background: #111; box-shadow: 0 30px 60px -25px rgb(0 40 90 / .6), inset 0 0 0 2px #333; animation: hp-float 5s ease-in-out infinite; }
+  @keyframes hp-float { 50% { transform: translateY(-8px) rotate(-1deg); } }
+  .hp-notch { position: absolute; left: 50%; top: .7rem; z-index: 3; width: 5rem; height: 1.1rem; transform: translateX(-50%); border-radius: 0 0 .8rem .8rem; background: #111; }
+  .hp-top { position: absolute; left: .7rem; right: .7rem; top: .7rem; z-index: 2; display: flex; justify-content: space-between; padding: .35rem 1.1rem; border-radius: 1.8rem 1.8rem 0 0; font-size: .7rem; color: #323130; background: rgb(255 255 255 / .85); }
+  .hp-map { position: absolute; inset: .7rem; border-radius: 1.8rem; overflow: hidden; background: #e8efe4; }
+  .hp-road { position: absolute; background: #fff; box-shadow: 0 0 0 1px #d6ddd2; }
+  .hp-road.h { left: 0; right: 0; height: 10px; } .hp-road.v { top: 0; bottom: 0; width: 10px; }
+  .hp-river { position: absolute; left: -10%; right: -10%; top: 47%; height: 18px; background: #a9d3f2; transform: rotate(-12deg); }
+  .hp-car { position: absolute; font-size: 1.05rem; transition: left 2.2s ease-in-out, top 2.2s ease-in-out, opacity .4s; }
+  .c1 { left: 20%; top: 26%; animation: hp-c1 6s linear infinite; } .c2 { left: 66%; top: 12%; animation: hp-c2 7s linear infinite; } .c3 { left: 70%; top: 62%; animation: hp-c1 8s linear infinite reverse; }
+  @keyframes hp-c1 { 50% { transform: translateX(30px); } } @keyframes hp-c2 { 50% { transform: translateY(40px); } }
+  .hp-mine { left: 22%; top: 64%; opacity: 0; }
+  .hp-pin { position: absolute; left: 62%; top: 22%; font-size: 1.5rem; transform: translate(-50%, -100%); }
+  .hp-radar { position: absolute; left: 50%; top: 100%; width: 10px; height: 10px; border-radius: 999px; transform: translate(-50%, -50%); }
+  .is-search .hp-radar { animation: hp-radar 1.2s ease-out infinite; border: 2px solid #0078d4; }
+  @keyframes hp-radar { to { width: 140px; height: 140px; opacity: 0; } }
+  .is-match .hp-mine { opacity: 1; filter: drop-shadow(0 0 6px #0078d4); }
+  .is-match .c1, .is-match .c2, .is-match .c3 { opacity: .35; }
+  .is-drive .hp-mine { left: 44%; top: 28%; }
+  .is-here .hp-mine { left: 57%; top: 21%; }
+  .hp-sheet { position: absolute; left: .7rem; right: .7rem; bottom: .7rem; z-index: 2; padding: .8rem 1rem 1rem; border-radius: 1.2rem 1.2rem 1.8rem 1.8rem; background: #fff; color: #201f1e; box-shadow: 0 -10px 24px -16px rgb(0 0 0 / .4); }
+  .hp-st { margin: 0; font-size: .95rem; font-weight: 800; }
+  .hp-sub { margin: .1rem 0 .5rem; font-size: .7rem; color: #605e5c; }
+  .hp-bar { height: 4px; border-radius: 9px; background: #edebe9; overflow: hidden; }
+  .hp-bar span { display: block; height: 100%; background: #0078d4; transition: width .8s ease; }
+  .hp-cta { display: block; margin-top: .6rem; padding: .5rem; border-radius: 999px; background: #0078d4; color: #fff; text-align: center; font-size: .8rem; font-weight: 800; }
+  .is-here .hp-cta { background: #107c10; }
+  @media (prefers-reduced-motion: reduce) { .hp-phone, .hp-car, .hp-radar { animation: none !important; } }
+</style>

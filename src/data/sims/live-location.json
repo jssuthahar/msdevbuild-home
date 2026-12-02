@@ -1,0 +1,138 @@
+{
+  "id": "live-location",
+  "title": "Live driver location at scale",
+  "currency": "RM",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "At 6 pm, 1 million drivers are online. Each phone sends its position every few seconds. Riders want the car to move smoothly, drivers want their battery to last a 10-hour shift, and nothing may be lost in a tunnel.",
+    "functional": [
+      "Driver phones stream GPS while online",
+      "The latest position of every driver is searchable in milliseconds",
+      "Riders on a trip see their car move live",
+      "Raw points are kept for fares, disputes and analytics"
+    ],
+    "nonFunctional": [
+      { "label": "Ingest", "target": "250k events/s" },
+      { "label": "Car on map", "target": "≤ 5 s old" },
+      { "label": "Battery", "target": "< 10% per hour" },
+      { "label": "Data loss", "target": "0 points on a trip" }
+    ]
+  },
+  "services": [
+    { "id": "driver", "name": "Driver app", "icon": "🚕", "service": "iOS / Android", "role": "Sends GPS with the screen off.", "why": "Its settings decide battery life and how much traffic the backend takes.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "pubsub", "name": "Live connections", "icon": "🔌", "service": "Azure Web PubSub", "role": "Holds one WebSocket per driver and rider.", "why": "One connection per phone instead of a new HTTPS call every few seconds.", "x": 290, "y": 300 },
+    { "id": "eh", "name": "Location stream", "icon": "🌊", "service": "Azure Event Hubs", "role": "Takes the GPS firehose, partitioned by city.", "why": "Absorbs peaks so consumers can read at their own pace.", "x": 490, "y": 300 },
+    { "id": "loc", "name": "Location service", "icon": "📍", "service": "Azure Container Apps", "role": "Reads the stream and keeps the latest point per driver.", "why": "Scales on stream lag so it never falls behind.", "x": 690, "y": 170 },
+    { "id": "redis", "name": "Live driver index", "icon": "⚡", "service": "Azure Managed Redis", "role": "Geo index of the latest positions with an expiry.", "why": "Matching asks it 'who is near' in milliseconds.", "x": 890, "y": 170 },
+    { "id": "lake", "name": "Raw GPS archive", "icon": "🗃️", "service": "Azure Data Lake Storage", "role": "Every point, saved by Event Hubs Capture.", "why": "Fares, disputes and analytics need the full route, not just the latest point.", "x": 690, "y": 450 },
+    { "id": "rider", "name": "Rider app", "icon": "🙋", "service": "iOS / Android", "role": "Shows the car moving.", "why": "Animates smoothly between points so 4 s updates look live.", "x": 290, "y": 520, "kind": "user" },
+    { "id": "appi", "name": "Monitoring", "icon": "📈", "service": "Application Insights", "role": "Tracks stream lag and dropped points.", "why": "Lag is the first sign that the pipeline is too small.", "x": 490, "y": 80 }
+  ],
+  "links": [
+    { "from": "driver", "to": "pubsub" },
+    { "from": "pubsub", "to": "eh" },
+    { "from": "eh", "to": "loc" },
+    { "from": "loc", "to": "redis" },
+    { "from": "eh", "to": "lake" },
+    { "from": "loc", "to": "pubsub" },
+    { "from": "pubsub", "to": "rider" },
+    { "from": "loc", "to": "appi" }
+  ],
+  "build": [
+    {
+      "service": "driver", "blade": "Remote config: driver app location settings", "deploySecs": 2,
+      "fields": [
+        { "key": "interval", "label": "GPS interval on a trip", "type": "select", "default": "4 s", "options": ["1 s", "4 s", "15 s"], "why": "1 s quadruples traffic and battery use; 15 s makes the car jump." },
+        { "key": "idle", "label": "GPS interval while waiting", "type": "select", "default": "20 s", "options": ["4 s", "20 s"], "why": "Waiting drivers do not need high accuracy; save the battery." },
+        { "key": "buffer", "label": "Buffer points when offline", "type": "toggle", "default": true, "why": "Tunnels and car parks must not leave gaps in the route." }
+      ]
+    },
+    {
+      "service": "pubsub", "blade": "Create Web PubSub service", "deploySecs": 3,
+      "fields": [
+        { "key": "units", "label": "Units", "type": "number", "default": 1000, "why": "One unit holds 1,000 concurrent connections; 1M drivers need many units (or several resources)." },
+        { "key": "listener", "label": "Event listener to Event Hubs", "type": "toggle", "default": true, "why": "Sends client events straight into Event Hubs, with no web tier in the middle." }
+      ]
+    },
+    {
+      "service": "eh", "blade": "Create Event Hubs namespace", "deploySecs": 4,
+      "fields": [
+        { "key": "tier", "label": "Pricing tier", "type": "select", "default": "Premium", "options": ["Standard", "Premium"], "why": "Standard tops out at 40 throughput units (about 40k events/s). 250k events/s needs Premium or Dedicated." },
+        { "key": "partitions", "label": "Partitions", "type": "number", "default": 64, "why": "Partition by city so readers can work in parallel." },
+        { "key": "capture", "label": "Capture to Data Lake", "type": "toggle", "default": true, "why": "Keeps every raw point for fares and disputes, with no extra code." }
+      ]
+    },
+    {
+      "service": "loc", "blade": "Create Container App: location-service", "deploySecs": 3,
+      "fields": [
+        { "key": "scale", "label": "Scale on Event Hubs lag (KEDA)", "type": "toggle", "default": true, "why": "Adds replicas when unread events pile up." },
+        { "key": "max", "label": "Max replicas", "type": "number", "default": 64, "why": "No more than one reader per partition is useful." }
+      ]
+    },
+    {
+      "service": "redis", "blade": "Create Azure Managed Redis", "deploySecs": 3,
+      "fields": [
+        { "key": "ttl", "label": "Position expiry", "type": "select", "default": "30 seconds", "options": ["30 seconds", "Never"], "why": "Drivers who go silent disappear on their own." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "events", "label": "GPS events", "unit": "per point" },
+    { "id": "bytes", "label": "Payload", "unit": "bytes on the radio" }
+  ],
+  "run": {
+    "request": "One GPS point from a driver on a trip",
+    "hops": [
+      { "from": "driver", "to": "pubsub", "label": "GPS point", "ms": 45, "cost": 0.01, "values": { "events": 1, "bytes": 120 }, "note": "A 120-byte point over the open WebSocket." },
+      { "from": "pubsub", "to": "eh", "label": "Event listener", "ms": 8, "cost": 0.01, "note": "Web PubSub forwards the event into Event Hubs." },
+      { "from": "eh", "to": "loc", "label": "Read city partition", "ms": 20, "cost": 0.01, "note": "The location service reads the city's partition." },
+      { "from": "loc", "to": "redis", "label": "GEOADD + expiry", "ms": 2, "cost": 0.01, "note": "The driver's latest point replaces the old one and resets the 30 s timer." },
+      { "from": "loc", "to": "pubsub", "label": "Publish to trip group", "ms": 5, "cost": 0.01, "note": "The new position is published to this trip's group." },
+      { "from": "pubsub", "to": "rider", "label": "Car moves", "ms": 50, "cost": 0.01, "note": "The rider's map animates the car to the new point." },
+      { "from": "eh", "to": "lake", "label": "Capture", "ms": 5, "cost": 0.01, "note": "Event Hubs Capture writes the raw point to the Data Lake in batches." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "tunnel", "label": "Driver in a tunnel for 2 minutes", "icon": "🚇", "kind": "failure",
+      "effect": { "type": "slow", "at": 0, "addMs": 120000, "tone": "red", "sound": "error", "message": "No signal and no buffer: 30 points are lost. The route has a 2 km gap and the fare is wrong." },
+      "guard": { "field": "driver.buffer", "equals": true, "effect": { "type": "slow", "at": 0, "addMs": 120000, "tone": "green", "sound": "coin", "message": "Points were buffered and sent oldest first when the signal came back. The route is complete." } }
+    },
+    {
+      "id": "peak", "label": "1M drivers online at 6 pm", "icon": "🌆", "kind": "failure",
+      "effect": { "type": "block", "at": 1, "status": 503, "tone": "red", "sound": "error", "message": "Event Hubs Standard is throttled (ServerBusy). Points are dropped and cars freeze." },
+      "guard": { "field": "eh.tier", "equals": "Premium", "effect": { "type": "slow", "at": 1, "addMs": 3, "tone": "green", "sound": "whoosh", "message": "Premium capacity takes the 250k events/s peak." } }
+    },
+    {
+      "id": "lag", "label": "Readers fall behind at rush hour", "icon": "🐢", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 9000, "tone": "amber", "sound": "error", "message": "Fixed readers are 9 s behind. Cars jump on the map and matching uses old positions." },
+      "guard": { "field": "loc.scale", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 300, "tone": "green", "sound": "whoosh", "message": "KEDA saw the lag and added replicas. Lag is back under a second." } }
+    },
+    {
+      "id": "battery", "label": "Drivers complain about battery", "icon": "🔋", "kind": "failure",
+      "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "amber", "sound": "error", "message": "1 s GPS wakes the radio 3,600 times an hour. Phones die by lunch." },
+      "guard": { "field": "driver.interval", "equals": "4 s", "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "green", "sound": "coin", "message": "4 s on a trip and 20 s while waiting: a full shift on one charge." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "tunnel", "userSees": "A straight line through the city and a wrong fare", "why": "Points sent while offline were thrown away", "fix": "Buffer up to 5 minutes and send oldest first" },
+    { "toggle": "peak", "userSees": "Frozen cars at rush hour", "why": "The stream had a fixed, small capacity", "fix": "Event Hubs Premium or Dedicated, partitioned by city" },
+    { "toggle": "lag", "userSees": "Cars jumping, matches to drivers who already left", "why": "Readers could not keep up", "fix": "Scale readers on stream lag (KEDA)" },
+    { "toggle": "battery", "userSees": "Drivers turn the app off", "why": "GPS every second", "fix": "Interval by trip state; smooth animation on the rider phone" }
+  ],
+  "deploy": {
+    "costWarning": "Event Hubs Premium and many Web PubSub units cost real money every hour. Test with Standard tiers and a few simulated drivers.",
+    "steps": [
+      "Create Web PubSub (Standard, 1 unit) and Event Hubs (Standard) in a test resource group.",
+      "Add a Web PubSub event listener that targets the event hub.",
+      "Run a small script that sends GPS points from 100 fake drivers.",
+      "Read them with a Container App and write the latest point to Redis with an expiry.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Web PubSub event listener", "href": "https://learn.microsoft.com/azure/azure-web-pubsub/howto-develop-event-listener" },
+      { "label": "Event Hubs Capture", "href": "https://learn.microsoft.com/azure/event-hubs/event-hubs-capture-overview" },
+      { "label": "Scale Container Apps", "href": "https://learn.microsoft.com/azure/container-apps/scale-app" }
+    ]
+  }
+}

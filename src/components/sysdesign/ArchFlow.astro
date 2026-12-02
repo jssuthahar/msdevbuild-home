@@ -1,0 +1,322 @@
+---
+/**
+ * Animated architecture diagram.
+ *  mode="play":  ▶ plays the numbered flow, a packet travels each arrow, lane chips filter
+ *                (stream / command / push), tapping a box shows its Azure service and role.
+ *  mode="build": the `slots` boxes are blank; the learner taps a service chip, then a box, then Check.
+ * Listens for `af:highlight` ({ ids }) to glow boxes (used by the pattern cards).
+ * Layout: node x/y are box centres in a 1000 × 640 viewBox; boxes are HTML on top of an SVG of arrows.
+ */
+import type { ArchNode, ArchStep } from '../../data/system-design/mobile/types';
+interface Props { nodes: ArchNode[]; steps: ArchStep[]; mode?: 'play' | 'build'; slots?: string[]; label: string }
+const { nodes, steps, mode = 'play', slots = [], label } = Astro.props;
+const W = 1000, H = 640, BW = 150, BH = 58;
+const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+// Step badges sit at the middle of their arrow, slid along it when they would cover another badge.
+const placed: { x: number; y: number }[] = [];
+const lines = steps.map((s, i) => {
+  const a = byId[s.from], b = byId[s.to];
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const k = Math.min((BW / 2 + 8) / Math.abs(dx || 1e-9), (BH / 2 + 8) / Math.abs(dy || 1e-9));
+  const x1 = a.x + dx * k, y1 = a.y + dy * k, x2 = b.x - dx * k, y2 = b.y - dy * k;
+  const at = (f: number) => ({ x: x1 + (x2 - x1) * f, y: y1 + (y2 - y1) * f });
+  const spot = [0.5, 0.3, 0.7, 0.2, 0.8].map(at).find((p) => placed.every((q) => Math.hypot(p.x - q.x, p.y - q.y) > 30)) ?? at(0.5);
+  placed.push(spot);
+  return { ...s, n: i + 1, x1, y1, x2, y2, mx: spot.x, my: spot.y };
+});
+const LANES = [
+  { id: 'all', label: 'Everything' },
+  { id: 'stream', label: '🌊 Live stream' },
+  { id: 'command', label: '🧾 Commands' },
+  { id: 'push', label: '🔔 Push & offers' },
+];
+// Build mode: chips in a fixed shuffled order (same on every build, no hydration mismatch).
+const chips = slots.map((id) => byId[id]).sort((a, b) => a.service.localeCompare(b.service)).reverse();
+const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+---
+<div class="af" data-af data-mode={mode} role="group" aria-label={label}>
+  {mode === 'play' ? (
+    <div class="af-bar">
+      <div class="af-ctl">
+        <button type="button" class="af-btn af-play" data-af-play>▶ Play the flow</button>
+        <button type="button" class="af-btn" data-af-prev aria-label="Previous step">⏮</button>
+        <button type="button" class="af-btn" data-af-next aria-label="Next step">⏭</button>
+        <button type="button" class="af-btn" data-af-reset aria-label="Reset">↺</button>
+      </div>
+      <div class="af-lanes" role="radiogroup" aria-label="Show one flow">
+        {LANES.map((l, i) => <button type="button" class:list={['af-lane', `ln-${l.id}`]} data-af-lane={l.id} aria-pressed={i === 0 ? 'true' : 'false'}>{l.label}</button>)}
+      </div>
+    </div>
+  ) : (
+    <div class="af-bar af-bar-build">
+      <p class="af-hint">① Tap a service ② tap the <b>?</b> box where it belongs ③ press <b>Check</b></p>
+      <div class="af-tray" data-af-tray>
+        {chips.map((c) => <button type="button" class="af-chip" data-chip={c.id}><span aria-hidden="true">{c.icon}</span> {c.service}</button>)}
+      </div>
+      <div class="af-ctl">
+        <button type="button" class="af-btn af-play" data-af-check>✓ Check</button>
+        <button type="button" class="af-btn" data-af-clear>↺ Start again</button>
+        <span class="af-score" data-af-score role="status" aria-live="polite"></span>
+      </div>
+    </div>
+  )}
+
+  <div class="af-scroll">
+    <div class="af-canvas" style={`aspect-ratio:${W}/${H}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" class="af-svg">
+        <defs>
+          {['stream', 'command', 'push', 'auth'].map((l) => (
+            <marker id={`af-arrow-${mode}-${l}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class={`mk-${l}`} /></marker>
+          ))}
+        </defs>
+        {lines.map((l) => (
+          <g class={`af-edge lane-${l.lane}`} data-edge={l.n - 1} data-lane={l.lane}>
+            <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} marker-end={`url(#af-arrow-${mode}-${l.lane})`} />
+            {mode === 'play' && <g class="af-badge"><circle cx={l.mx} cy={l.my} r="13" /><text x={l.mx} y={l.my + 4.5} text-anchor="middle">{l.n}</text></g>}
+          </g>
+        ))}
+      </svg>
+      {nodes.map((n) => {
+        const blank = mode === 'build' && slots.includes(n.id);
+        return (
+          <button
+            type="button"
+            class:list={['af-node', `k-${n.kind}`, { 'af-slot': blank }]}
+            style={`left:${pct(n.x, W)};top:${pct(n.y, H)};width:${pct(BW, W)};height:${pct(BH, H)}`}
+            data-node={n.id}
+            data-x={n.x}
+            data-y={n.y}
+            data-answer={blank ? n.id : undefined}
+            data-info={JSON.stringify({ label: n.label, service: n.service, role: n.role, icon: n.icon })}
+            aria-label={blank ? `Empty box: ${n.role}` : `${n.label}: ${n.service}`}
+          >
+            {blank ? (
+              <><span class="af-q" data-slot-face>?</span><span class="af-role">{n.role.split('.')[0]}</span></>
+            ) : (
+              <><span class="af-ic" aria-hidden="true">{n.icon}</span><span class="af-txt"><b>{n.label}</b><small>{n.service}</small></span></>
+            )}
+          </button>
+        );
+      })}
+      <span class="af-dot" data-af-dot hidden><i data-af-dot-label></i></span>
+    </div>
+  </div>
+
+  {mode === 'play' && (
+    <>
+      <div class="af-progress" aria-hidden="true">{lines.map((l) => <i class={`lane-${l.lane}`} data-tick={l.n - 1}></i>)}</div>
+      <p class="af-cap" data-af-cap aria-live="polite"><b>Press ▶ Play</b> to watch one booking travel through the system, or tap any box.</p>
+      <div class="af-info" data-af-info hidden></div>
+      <script type="application/json" data-af-steps set:html={JSON.stringify(steps).replace(/</g, '\\u003c')} />
+    </>
+  )}
+</div>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-af]')) {
+    const nodes = new Map([...root.querySelectorAll<HTMLElement>('[data-node]')].map((n) => [n.dataset.node!, n]));
+    const pos = (id: string) => { const n = nodes.get(id)!; return { x: Number(n.dataset.x) / 10, y: Number(n.dataset.y) / 6.4 }; };
+
+    // Glow boxes on request (pattern cards: "Show in the diagram").
+    addEventListener('af:highlight', ((e: CustomEvent<{ ids: string[] }>) => {
+      if (root.dataset.mode !== 'play') return;
+      nodes.forEach((n, id) => n.classList.toggle('is-glow', e.detail.ids.includes(id)));
+      root.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+      setTimeout(() => nodes.forEach((n) => n.classList.remove('is-glow')), 4500);
+    }) as EventListener);
+
+    if (root.dataset.mode === 'build') { build(root, nodes); continue; }
+
+    const steps: { from: string; to: string; label: string; text: string; lane: string }[] = JSON.parse(root.querySelector('[data-af-steps]')!.textContent!);
+    const edges = [...root.querySelectorAll<SVGGElement>('[data-edge]')];
+    const ticks = [...root.querySelectorAll<HTMLElement>('[data-tick]')];
+    const dot = root.querySelector<HTMLElement>('[data-af-dot]')!;
+    const dotLabel = root.querySelector<HTMLElement>('[data-af-dot-label]')!;
+    const cap = root.querySelector<HTMLElement>('[data-af-cap]')!;
+    const info = root.querySelector<HTMLElement>('[data-af-info]')!;
+    const playB = root.querySelector<HTMLButtonElement>('[data-af-play]')!;
+    let lane = 'all', cur = -1, playing = false, run = 0;
+
+    const visible = () => steps.map((_, i) => i).filter((i) => lane === 'all' || steps[i].lane === lane);
+    const paint = () => {
+      edges.forEach((g, i) => {
+        g.classList.toggle('is-dim', lane !== 'all' && steps[i].lane !== lane);
+        g.classList.toggle('is-on', i === cur);
+        g.classList.toggle('is-done', cur >= 0 && i < cur && (lane === 'all' || steps[i].lane === lane));
+      });
+      ticks.forEach((t, i) => { t.toggleAttribute('data-on', i === cur); t.toggleAttribute('data-done', i < cur); t.classList.toggle('is-dim', lane !== 'all' && steps[i].lane !== lane); });
+      nodes.forEach((n, id) => n.classList.toggle('is-active', cur >= 0 && (steps[cur].from === id || steps[cur].to === id)));
+      nodes.forEach((n, id) => n.classList.toggle('is-dim', lane !== 'all' && !steps.some((s) => s.lane === lane && (s.from === id || s.to === id))));
+    };
+    const show = async (i: number, animate = true) => {
+      cur = i; paint();
+      const s = steps[i];
+      cap.innerHTML = `<span class="af-n lane-${s.lane}">${i + 1}</span> ${s.text}`;
+      const a = pos(s.from), b = pos(s.to);
+      dot.className = `af-dot lane-${s.lane}`;
+      dot.hidden = false; dotLabel.textContent = s.label;
+      dot.style.transition = 'none'; dot.style.left = `${a.x}%`; dot.style.top = `${a.y}%`;
+      void dot.offsetWidth;
+      dot.style.transition = animate && !reduce ? 'left 1.1s cubic-bezier(.5,0,.3,1), top 1.1s cubic-bezier(.5,0,.3,1)' : 'none';
+      dot.style.left = `${b.x}%`; dot.style.top = `${b.y}%`;
+      setTimeout(() => nodes.get(s.to)?.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.08)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 380 }), reduce ? 0 : 1100);
+    };
+    const stop = () => { playing = false; run++; playB.textContent = '▶ Play the flow'; };
+    const play = async () => {
+      if (playing) return stop();
+      playing = true; const me = ++run; playB.textContent = '⏸ Pause';
+      const list = visible();
+      let k = list.indexOf(cur) + 1; if (k <= 0 || k >= list.length) k = 0;
+      for (; k < list.length; k++) {
+        if (me !== run) return;
+        await show(list[k]);
+        await wait(2300);
+      }
+      if (me === run) { stop(); cap.innerHTML += ' <b class="af-done">✓ Booking complete.</b>'; }
+    };
+    const step = (d: number) => { stop(); const list = visible(); let k = list.indexOf(cur) + d; k = Math.max(0, Math.min(k, list.length - 1)); show(list[k]); };
+
+    playB.addEventListener('click', play);
+    root.querySelector('[data-af-next]')!.addEventListener('click', () => step(1));
+    root.querySelector('[data-af-prev]')!.addEventListener('click', () => step(-1));
+    root.querySelector('[data-af-reset]')!.addEventListener('click', () => { stop(); cur = -1; dot.hidden = true; paint(); cap.innerHTML = '<b>Press ▶ Play</b> to watch one booking travel through the system, or tap any box.'; });
+    root.querySelectorAll<HTMLButtonElement>('[data-af-lane]').forEach((b) => b.addEventListener('click', () => {
+      stop(); lane = b.dataset.afLane!; cur = -1; dot.hidden = true;
+      root.querySelectorAll('[data-af-lane]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      paint();
+      const msg: Record<string, string> = {
+        all: 'All flows. Press ▶ to play them in order.',
+        stream: '<b>Live stream:</b> high volume, can lose a point, the next one replaces it.',
+        command: '<b>Commands:</b> low volume, must happen exactly once, safe to retry with an idempotency key.',
+        push: '<b>Push and offers:</b> wake the right phone; the app then re-reads the truth from the server.',
+      };
+      cap.innerHTML = msg[lane];
+    }));
+    nodes.forEach((n) => n.addEventListener('click', () => {
+      const d = JSON.parse(n.dataset.info!);
+      info.hidden = false;
+      info.innerHTML = `<span class="af-info-ic">${d.icon}</span><span><b>${d.label}</b> <em>${d.service}</em><br>${d.role}</span>`;
+      nodes.forEach((x) => x.classList.toggle('is-picked', x === n));
+    }));
+    // Auto-play once when the diagram first scrolls into view.
+    if (!reduce) new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); setTimeout(() => { if (cur < 0) play(); }, 600); } }, { threshold: 0.45 }).observe(root);
+  }
+
+  function build(root: HTMLElement, nodes: Map<string, HTMLElement>) {
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-chip]')];
+    const slots = [...nodes.values()].filter((n) => n.dataset.answer);
+    const score = root.querySelector<HTMLElement>('[data-af-score]')!;
+    let picked: HTMLButtonElement | null = null;
+    const place = new Map<HTMLElement, HTMLButtonElement>();
+    const face = (slot: HTMLElement, chip?: HTMLButtonElement) => {
+      const f = slot.querySelector<HTMLElement>('[data-slot-face]')!;
+      f.textContent = chip ? chip.textContent!.trim() : '?';
+      slot.classList.toggle('is-filled', !!chip);
+      slot.classList.remove('is-right', 'is-wrong');
+    };
+    chips.forEach((c) => c.addEventListener('click', () => {
+      picked = picked === c ? null : c;
+      chips.forEach((x) => x.classList.toggle('is-picked', x === picked));
+      slots.forEach((s) => s.classList.toggle('is-target', !!picked));
+    }));
+    slots.forEach((s) => s.addEventListener('click', () => {
+      if (!picked) {
+        const had = place.get(s); if (had) { had.hidden = false; place.delete(s); face(s); }
+        return;
+      }
+      const prev = place.get(s); if (prev) prev.hidden = false;
+      place.set(s, picked); face(s, picked); picked.hidden = true; picked.classList.remove('is-picked'); picked = null;
+      slots.forEach((x) => x.classList.remove('is-target'));
+      score.textContent = '';
+    }));
+    root.querySelector('[data-af-check]')!.addEventListener('click', () => {
+      let right = 0;
+      slots.forEach((s) => { const ok = place.get(s)?.dataset.chip === s.dataset.answer; if (ok) right++; s.classList.toggle('is-right', ok); s.classList.toggle('is-wrong', !ok && place.has(s)); });
+      score.textContent = right === slots.length ? `🎉 ${right} of ${slots.length}. You built it like an architect.` : `${right} of ${slots.length} right. Tap a red box to take its chip back, then try again.`;
+      score.dataset.win = String(right === slots.length);
+      if (right === slots.length) root.querySelector('.af-canvas')!.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.15)' }, { filter: 'brightness(1)' }], { duration: 700 });
+    });
+    root.querySelector('[data-af-clear]')!.addEventListener('click', () => { place.clear(); chips.forEach((c) => { c.hidden = false; c.classList.remove('is-picked'); }); slots.forEach((s) => face(s)); picked = null; score.textContent = ''; });
+  }
+</script>
+
+<style>
+  .af { --c-stream: #0f9fa8; --c-command: #0078d4; --c-push: #d68a00; --c-auth: #8a8886; margin-top: 1rem; border: 1px solid var(--card-line); border-radius: 20px; background: var(--card); overflow: hidden; }
+  .af-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .75rem .9rem; border-bottom: 1px solid var(--card-line); background: var(--pastel-grey); }
+  .af-bar-build { flex-direction: column; align-items: stretch; }
+  .af-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .af-btn { padding: .45rem .8rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); font-weight: 700; font-size: .88rem; }
+  .af-btn:hover { border-color: var(--accent); }
+  .af-play { background: #0078d4; border-color: #0078d4; color: #fff; }
+  .af-lanes { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .af-lane { padding: .3rem .7rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .8rem; font-weight: 700; }
+  .af-lane[aria-pressed='true'] { color: #fff; border-color: transparent; background: #323130; }
+  .af-lane.ln-stream[aria-pressed='true'] { background: var(--c-stream); }
+  .af-lane.ln-command[aria-pressed='true'] { background: var(--c-command); }
+  .af-lane.ln-push[aria-pressed='true'] { background: var(--c-push); }
+  .af-scroll { overflow-x: auto; }
+  .af-canvas { position: relative; min-width: 760px; margin: .4rem; background-image: radial-gradient(color-mix(in srgb, var(--text) 10%, transparent) 1px, transparent 1px); background-size: 22px 22px; border-radius: 14px; }
+  .af-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .af-edge line { stroke-width: 2.2; stroke-dasharray: 6 6; opacity: .55; transition: opacity .3s, stroke-width .3s; }
+  .lane-stream line { stroke: var(--c-stream); } .mk-stream { fill: var(--c-stream); }
+  .lane-command line { stroke: var(--c-command); } .mk-command { fill: var(--c-command); }
+  .lane-push line { stroke: var(--c-push); } .mk-push { fill: var(--c-push); }
+  .lane-auth line { stroke: var(--c-auth); } .mk-auth { fill: var(--c-auth); }
+  .af-edge.is-on line { opacity: 1; stroke-width: 4; stroke-dasharray: 10 6; animation: af-march .6s linear infinite; }
+  .af-edge.is-done line { opacity: .9; stroke-dasharray: none; }
+  .af-edge.is-dim { opacity: .12; }
+  @keyframes af-march { to { stroke-dashoffset: -16; } }
+  .af-badge circle { fill: var(--card); stroke-width: 2; }
+  .lane-stream .af-badge circle { stroke: var(--c-stream); } .lane-command .af-badge circle { stroke: var(--c-command); } .lane-push .af-badge circle { stroke: var(--c-push); } .lane-auth .af-badge circle { stroke: var(--c-auth); }
+  .af-badge text { font-size: 13px; font-weight: 800; fill: var(--text); }
+  .af-edge.is-on .af-badge circle { fill: #0078d4; stroke: #0078d4; } .af-edge.is-on .af-badge text { fill: #fff; }
+  .af-node { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: .45rem; padding: .3rem .5rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); text-align: left; box-shadow: 0 6px 16px -12px rgb(0 0 0 / .5); transition: opacity .3s, box-shadow .3s, border-color .3s; z-index: 1; }
+  .af-node:hover { border-color: #0078d4; }
+  .af-node.k-azure { border-color: color-mix(in srgb, #0078d4 45%, transparent); }
+  .af-node.k-mobile { background: color-mix(in srgb, #8a8886 12%, var(--card)); border-color: #8a8886; }
+  .af-node.k-external { border-style: dashed; border-color: #8a8886; }
+  .af-ic { font-size: 1.35rem; line-height: 1; }
+  .af-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .af-txt b { font-size: .78rem; } .af-txt small { font-size: .64rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .af-node.is-active { border-color: #0078d4; box-shadow: 0 0 0 4px color-mix(in srgb, #0078d4 25%, transparent); }
+  .af-node.is-dim { opacity: .3; }
+  .af-node.is-picked { border-color: var(--accent); }
+  .af-node.is-glow { animation: af-glow 1s ease-in-out 4; }
+  @keyframes af-glow { 50% { box-shadow: 0 0 0 7px rgb(255 185 0 / .55); border-color: #ffb900; } }
+  .af-dot { position: absolute; z-index: 2; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 999px; background: #0078d4; box-shadow: 0 0 0 6px color-mix(in srgb, #0078d4 25%, transparent); pointer-events: none; }
+  .af-dot.lane-stream { background: var(--c-stream); } .af-dot.lane-push { background: var(--c-push); } .af-dot.lane-auth { background: var(--c-auth); }
+  .af-dot i { position: absolute; left: 50%; bottom: 140%; transform: translateX(-50%); padding: .15rem .5rem; border-radius: 999px; background: #1b1a19; color: #fff; font-size: .7rem; font-style: normal; font-weight: 700; white-space: nowrap; }
+  .af-progress { display: flex; gap: 3px; padding: 0 .9rem; }
+  .af-progress i { flex: 1; height: 5px; border-radius: 9px; background: var(--card-line); transition: background .3s; }
+  .af-progress i[data-done] { background: #9cc9ee; } .af-progress i[data-on] { background: #0078d4; } .af-progress i.is-dim { opacity: .25; }
+  .af-cap { min-height: 3.4rem; margin: 0; padding: .7rem .9rem .9rem; font-size: .98rem; line-height: 1.5; }
+  .af-cap :global(.af-n) { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-right: .3rem; border-radius: 999px; background: #0078d4; color: #fff; font-size: .8rem; font-weight: 800; }
+  .af-cap :global(.af-n.lane-stream) { background: var(--c-stream); } .af-cap :global(.af-n.lane-push) { background: var(--c-push); } .af-cap :global(.af-n.lane-auth) { background: var(--c-auth); }
+  .af-cap :global(.af-done) { color: #107c10; }
+  .af-info { display: flex; gap: .7rem; align-items: flex-start; margin: 0 .9rem .9rem; padding: .7rem .9rem; border-radius: 12px; background: var(--pastel-blue); font-size: .92rem; line-height: 1.5; }
+  .af-info :global(.af-info-ic) { font-size: 1.6rem; } .af-info :global(em) { color: var(--accent-deep); font-style: normal; font-weight: 700; }
+  /* Build mode */
+  .af-hint { margin: 0; font-size: .9rem; }
+  .af-tray { display: flex; flex-wrap: wrap; gap: .4rem; min-height: 2.4rem; }
+  .af-chip { padding: .4rem .75rem; border-radius: 999px; border: 1.5px solid #0078d4; background: var(--card); font-size: .82rem; font-weight: 700; color: var(--accent-deep); cursor: grab; transition: transform .15s; }
+  .af-chip:hover { transform: translateY(-2px); }
+  .af-chip.is-picked { background: #0078d4; color: #fff; transform: translateY(-3px) scale(1.04); box-shadow: 0 8px 18px -8px #0078d4; }
+  .af-score { font-weight: 800; font-size: .92rem; } .af-score[data-win='true'] { color: #107c10; }
+  .af-slot { flex-direction: column; justify-content: center; gap: .1rem; border: 2px dashed #0078d4; background: color-mix(in srgb, #0078d4 6%, var(--card)); text-align: center; }
+  .af-q { font-size: .8rem; font-weight: 800; color: var(--accent-deep); line-height: 1.1; }
+  .af-role { font-size: .58rem; line-height: 1.15; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .af-slot.is-target { animation: af-pulse 1s ease-in-out infinite; }
+  @keyframes af-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, #0078d4 30%, transparent); } }
+  .af-slot.is-filled { border-style: solid; }
+  .af-slot.is-filled .af-role { display: none; }
+  .af-slot.is-right { border-color: #107c10; background: var(--pastel-green); }
+  .af-slot.is-right .af-q { color: #107c10; }
+  .af-slot.is-wrong { border-color: #e5484d; background: #fde7e9; animation: af-shake .4s; }
+  :global([data-theme='dark']) .af-slot.is-wrong { background: #3a1418; }
+  @keyframes af-shake { 25% { margin-left: -4px; } 75% { margin-left: 4px; } }
+  @media (prefers-reduced-motion: reduce) { .af-edge.is-on line, .af-slot.is-target, .af-node.is-glow { animation: none; } }
+  [hidden] { display: none !important; }
+</style>

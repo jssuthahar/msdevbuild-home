@@ -1,0 +1,121 @@
+{
+  "id": "matching",
+  "title": "Matching the nearest driver",
+  "currency": "RM",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Priya is at a hotel by the river. Three free drivers are close in a straight line, but one is across the water. Two other riders nearby are booking at the same second.",
+    "functional": [
+      "Find free drivers near the pickup",
+      "Rank them by real drive time",
+      "Offer the trip to one driver at a time",
+      "Never give one driver to two riders"
+    ],
+    "nonFunctional": [
+      { "label": "Match time", "target": "p95 < 10 s" },
+      { "label": "Search", "target": "< 5 ms" },
+      { "label": "Offer timeout", "target": "15 s" },
+      { "label": "Double assignment", "target": "0" }
+    ]
+  },
+  "services": [
+    { "id": "rider", "name": "Rider app", "icon": "🙋", "service": "iOS / Android", "role": "Books the ride.", "why": "Waits on an honest 'finding your driver' screen.", "x": 90, "y": 150, "kind": "user" },
+    { "id": "apim", "name": "API gateway", "icon": "🚪", "service": "Azure API Management", "role": "Checks the token and rate limit.", "why": "Protects matching from bursts.", "x": 270, "y": 150 },
+    { "id": "trip", "name": "Trip service", "icon": "🧾", "service": "Azure Container Apps", "role": "Creates the trip and asks for a match.", "why": "Owns the trip; matching only proposes a driver.", "x": 450, "y": 150 },
+    { "id": "match", "name": "Matching service", "icon": "🎯", "service": "Azure Container Apps", "role": "Finds, ranks and reserves a driver.", "why": "All matching rules live in one place.", "x": 630, "y": 300 },
+    { "id": "redis", "name": "Driver index + locks", "icon": "⚡", "service": "Azure Managed Redis", "role": "Geo index of free drivers and short reservation locks.", "why": "GEOSEARCH for 'near', SET NX for 'mine'.", "x": 880, "y": 170 },
+    { "id": "maps", "name": "Routes and ETA", "icon": "🗺️", "service": "Azure Maps", "role": "Drive-time matrix from drivers to the pickup.", "why": "Rivers, bridges and one-way streets.", "x": 880, "y": 400 },
+    { "id": "pubsub", "name": "Live connections", "icon": "🔌", "service": "Azure Web PubSub", "role": "Sends the offer to the driver's open socket.", "why": "Offers arrive in under a second.", "x": 450, "y": 470 },
+    { "id": "driver", "name": "Driver app", "icon": "🚕", "service": "iOS / Android", "role": "Accepts or declines within the timeout.", "why": "A human decision: the slowest step.", "x": 90, "y": 470, "kind": "user" }
+  ],
+  "links": [
+    { "from": "rider", "to": "apim" },
+    { "from": "apim", "to": "trip" },
+    { "from": "trip", "to": "match" },
+    { "from": "match", "to": "redis" },
+    { "from": "match", "to": "maps" },
+    { "from": "match", "to": "pubsub" },
+    { "from": "pubsub", "to": "driver" }
+  ],
+  "build": [
+    {
+      "service": "redis", "blade": "Create Azure Managed Redis", "deploySecs": 3,
+      "fields": [
+        { "key": "ttl", "label": "Driver position expiry", "type": "select", "default": "30 seconds", "options": ["30 seconds", "Never"], "why": "Silent drivers must leave the index on their own." }
+      ]
+    },
+    {
+      "service": "match", "blade": "Create Container App: matching-service", "deploySecs": 3,
+      "fields": [
+        { "key": "ranking", "label": "Rank candidates by", "type": "select", "default": "Drive time (Azure Maps)", "options": ["Straight-line distance", "Drive time (Azure Maps)"], "why": "The closest driver in a straight line can be 15 minutes away by road." },
+        { "key": "lock", "label": "Reserve driver atomically (SET NX, 15 s)", "type": "toggle", "default": true, "why": "Only one matcher can hold a driver at a time." },
+        { "key": "radius", "label": "Search radius", "type": "select", "default": "Expand 1 → 3 → 10 km", "options": ["Fixed 1 km", "Expand 1 → 3 → 10 km"], "why": "Cities need small radii; suburbs at 3 am need bigger ones." },
+        { "key": "timeout", "label": "Offer timeout", "type": "select", "default": "15 s", "options": ["15 s", "60 s"], "why": "Long timeouts make riders wait for drivers who are not looking." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "candidates", "label": "Candidates", "unit": "drivers found" },
+    { "id": "maps", "label": "Maps calls", "unit": "route matrix" }
+  ],
+  "run": {
+    "request": "Priya books from the riverside hotel",
+    "hops": [
+      { "from": "rider", "to": "apim", "label": "Book", "ms": 30, "cost": 0.05, "note": "The booking reaches the gateway." },
+      { "from": "apim", "to": "trip", "label": "Create trip", "ms": 15, "cost": 0.02, "note": "Trip saved as REQUESTED." },
+      { "from": "trip", "to": "match", "label": "Find driver", "ms": 3, "cost": 0.01, "note": "Matching starts." },
+      { "from": "match", "to": "redis", "label": "GEOSEARCH 3 km", "ms": 2, "cost": 0.01, "values": { "candidates": 10 }, "note": "10 free drivers within 3 km." },
+      { "from": "match", "to": "maps", "label": "Route matrix", "ms": 140, "cost": 2.1, "values": { "maps": 1 }, "note": "Drive times from 10 drivers to the pickup." },
+      { "from": "match", "to": "redis", "label": "Reserve (SET NX)", "ms": 1, "cost": 0.01, "note": "The best driver is reserved for 15 s." },
+      { "from": "match", "to": "pubsub", "label": "Offer", "ms": 35, "cost": 0.02, "note": "The offer goes to the driver's socket." },
+      { "from": "pubsub", "to": "driver", "label": "Accept", "ms": 1500, "cost": 0.01, "note": "The driver accepts (human time, about 1.5 s)." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "river", "label": "Closest driver is across the river", "icon": "🌉", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "Straight-line ranking picked the driver across the river: 14 minutes to arrive instead of 3." },
+      "guard": { "field": "match.ranking", "equals": "Drive time (Azure Maps)", "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "green", "sound": "coin", "message": "Drive-time ranking picked the driver on this side of the river: 3 minutes." } }
+    },
+    {
+      "id": "race", "label": "Two riders matched at the same moment", "icon": "⚔️", "kind": "failure",
+      "effect": { "type": "duplicate", "at": 5, "tone": "red", "sound": "error", "message": "Both matchers picked the same driver. After the driver accepts, one rider is left with no car." },
+      "guard": { "field": "match.lock", "equals": true, "effect": { "type": "slow", "at": 5, "addMs": 1, "tone": "green", "sound": "coin", "message": "SET NX reserved the driver for one matcher; the other picked the next driver." } }
+    },
+    {
+      "id": "decline", "label": "Driver ignores the offer", "icon": "🙈", "kind": "failure",
+      "effect": { "type": "slow", "at": 7, "addMs": 60000, "tone": "red", "sound": "error", "message": "The rider waited a full minute for a driver who was not looking at the phone." },
+      "guard": { "field": "match.timeout", "equals": "15 s", "effect": { "type": "slow", "at": 7, "addMs": 15000, "tone": "amber", "sound": "whoosh", "message": "After 15 s the offer moved to the next driver. The lock expired on its own." } }
+    },
+    {
+      "id": "suburb", "label": "Quiet suburb at 3 am", "icon": "🌙", "kind": "failure",
+      "effect": { "type": "block", "at": 3, "status": 404, "tone": "red", "sound": "error", "message": "No drivers within 1 km. The rider sees 'No cars available'." },
+      "guard": { "field": "match.radius", "equals": "Expand 1 → 3 → 10 km", "effect": { "type": "slow", "at": 3, "addMs": 4, "tone": "green", "sound": "coin", "message": "The search widened to 10 km and found 2 drivers." } }
+    },
+    {
+      "id": "dead", "label": "Driver apps killed by the OS", "icon": "💀", "kind": "failure",
+      "effect": { "type": "slow", "at": 6, "addMs": 15000, "tone": "amber", "sound": "error", "message": "The offer went to a phone that is off and timed out after 15 s." },
+      "guard": { "field": "redis.ttl", "equals": "30 seconds", "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Silent drivers had already expired from the index." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "river", "userSees": "A 14-minute wait for a 'nearby' car", "why": "Straight-line ranking", "fix": "Rank by drive time from Azure Maps" },
+    { "toggle": "race", "userSees": "Driver assigned, then taken away", "why": "Two matchers chose the same driver", "fix": "Atomic reservation (Redis SET NX with expiry)" },
+    { "toggle": "decline", "userSees": "Long waits", "why": "Long offer timeout", "fix": "15 s offers, then the next driver" },
+    { "toggle": "suburb", "userSees": "'No cars' when cars exist further away", "why": "Fixed small radius", "fix": "Expanding radius" },
+    { "toggle": "dead", "userSees": "Timeouts on dead phones", "why": "No expiry", "fix": "30 s expiry on positions" }
+  ],
+  "deploy": {
+    "costWarning": "Azure Maps route matrix calls are billed per transaction. Use small test matrices.",
+    "steps": [
+      "Load 1,000 fake drivers into Redis with GEOADD and a 30 s expiry.",
+      "Search with GEOSEARCH, then call the Azure Maps route matrix for the top 10.",
+      "Reserve the winner with SET key value NX EX 15.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Azure Maps route matrix", "href": "https://learn.microsoft.com/azure/azure-maps/how-to-use-best-practices-for-routing" },
+      { "label": "Azure Managed Redis", "href": "https://learn.microsoft.com/azure/redis/overview" }
+    ]
+  }
+}

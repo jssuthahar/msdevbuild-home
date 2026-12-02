@@ -10,6 +10,7 @@ import { SITE } from '../config';
 import { FAQ } from '../data/faq';
 import { SYSTEM_DESIGN } from '../data/system-design';
 import { PY_COURSES, courseLessons, plain, DISCLAIMER } from '../data/python';
+import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 
 export const GET: APIRoute = () => {
   const live = PY_COURSES.filter((c) => c.status === 'live');
@@ -47,6 +48,23 @@ export const GET: APIRoute = () => {
 
   out.push('## System Design', '', `URL: ${SITE.url}/system-design/`, '');
   for (const g of SYSTEM_DESIGN) out.push(`### ${g.title}`, '', g.summary, '', ...g.topics.map((t) => `- ${t.title} (${t.level})`), '');
+
+  out.push('## Mobile System Design', '', `URL: ${SITE.url}/system-design/mobile/`, '', 'Mobile system design taught through real app domains, each designed end to end on Azure. The apps in the lessons are invented; no real company is described.', '');
+  for (const d of MOBILE_DOMAINS.filter(isLive)) {
+    out.push(`### ${d.code} ${d.page?.heading ?? d.title}`, '', `URL: ${SITE.url}${domainHref(d)}`, '', d.page?.subtitle ?? d.line, '');
+    for (const { lesson: l, href } of domainLessons(d)) {
+      out.push(
+        `#### ${l.title}`, '',
+        `URL: ${SITE.url}${href}`, '',
+        plain(l.answer), '',
+        ...l.explain.map((e) => `- ${plain(e)}`), '',
+        ...(l.table ? [`| ${l.table.head.join(' | ')} |`, `| ${l.table.head.map(() => '---').join(' | ')} |`, ...l.table.rows.map((r) => `| ${r.join(' | ')} |`), ''] : []),
+        `Pro tip: ${plain(l.tip)}`, '',
+        `In the real world: ${plain(l.realWorld)}`, '',
+        ...l.faq.flatMap((f) => [`**Q: ${f.q}**`, `A: ${plain(f.a)}`, '']),
+      );
+    }
+  }
 
   out.push('## Frequently asked questions', '');
   for (const f of FAQ) out.push(`### ${f.q}`, '', f.a, '');

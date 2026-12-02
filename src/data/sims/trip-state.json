@@ -1,0 +1,117 @@
+{
+  "id": "trip-state",
+  "title": "The trip state machine",
+  "currency": "RM",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "The driver taps Start trip at the same second Priya taps Cancel. Her phone is in a lift, and the trip service restarts during a deployment. The trip must end in one clear state.",
+    "functional": [
+      "A trip moves REQUESTED → MATCHED → ARRIVED → ON_TRIP → COMPLETED → PAID, or CANCELLED",
+      "Only allowed moves are accepted",
+      "Every change reaches the rider and the driver",
+      "Apps always show the server's state"
+    ],
+    "nonFunctional": [
+      { "label": "Conflicting writes", "target": "0 lost" },
+      { "label": "Update reaches app", "target": "< 2 s" },
+      { "label": "Lost events", "target": "0" },
+      { "label": "Audit", "target": "Every change kept" }
+    ]
+  },
+  "services": [
+    { "id": "driver", "name": "Driver app", "icon": "🚕", "service": "iOS / Android", "role": "Sends commands like Start trip with the version it saw.", "why": "Its view can be out of date.", "x": 90, "y": 450, "kind": "user" },
+    { "id": "apim", "name": "API gateway", "icon": "🚪", "service": "Azure API Management", "role": "Routes trip commands.", "why": "One front door for both apps.", "x": 280, "y": 300 },
+    { "id": "trip", "name": "Trip service", "icon": "🧾", "service": "Azure Container Apps", "role": "Checks the move is allowed and writes it.", "why": "The only writer of trip state.", "x": 480, "y": 300 },
+    { "id": "cosmos", "name": "Trips (with ETag)", "icon": "🗄️", "service": "Azure Cosmos DB", "role": "Stores the trip and its version (ETag).", "why": "If-Match on the ETag stops two writers from both winning.", "x": 720, "y": 300 },
+    { "id": "feed", "name": "Change feed", "icon": "🔁", "service": "Azure Functions (Cosmos DB trigger)", "role": "Reads every saved change and publishes it.", "why": "Events go out even if the trip service crashes after saving.", "x": 720, "y": 110 },
+    { "id": "pubsub", "name": "Live connections", "icon": "🔌", "service": "Azure Web PubSub", "role": "Pushes the new state to both apps.", "why": "Both phones see the same state within a second.", "x": 480, "y": 480 },
+    { "id": "rider", "name": "Rider app", "icon": "🙋", "service": "iOS / Android", "role": "Shows the trip state.", "why": "Re-reads the trip after every reconnect.", "x": 90, "y": 150, "kind": "user" }
+  ],
+  "links": [
+    { "from": "driver", "to": "apim" },
+    { "from": "rider", "to": "apim" },
+    { "from": "apim", "to": "trip" },
+    { "from": "trip", "to": "cosmos" },
+    { "from": "cosmos", "to": "feed" },
+    { "from": "feed", "to": "pubsub" },
+    { "from": "pubsub", "to": "rider" },
+    { "from": "pubsub", "to": "driver" }
+  ],
+  "build": [
+    {
+      "service": "trip", "blade": "Create Container App: trip-service", "deploySecs": 3,
+      "fields": [
+        { "key": "validate", "label": "Reject invalid moves", "type": "toggle", "default": true, "why": "ON_TRIP is only allowed after ARRIVED; COMPLETED only after ON_TRIP." },
+        { "key": "etag", "label": "Optimistic concurrency (If-Match ETag)", "type": "toggle", "default": true, "why": "A write based on an old version fails with 412 and is retried on fresh data." }
+      ]
+    },
+    {
+      "service": "feed", "blade": "Create Function App: trip-events (Cosmos DB trigger)", "deploySecs": 3,
+      "fields": [
+        { "key": "cf", "label": "Publish events from the change feed", "type": "toggle", "default": true, "why": "If the service crashes after saving, the change feed still sees the change." }
+      ]
+    },
+    {
+      "service": "rider", "blade": "Remote config: rider app", "deploySecs": 2,
+      "fields": [
+        { "key": "resync", "label": "Re-read the trip after reconnect", "type": "toggle", "default": true, "why": "Messages missed while offline are never replayed by the socket." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "ru", "label": "Cosmos DB", "unit": "request units" }
+  ],
+  "run": {
+    "request": "Driver taps Start trip",
+    "hops": [
+      { "from": "driver", "to": "apim", "label": "Start trip (version 7)", "ms": 40, "cost": 0.05, "note": "The command carries the version the driver saw." },
+      { "from": "apim", "to": "trip", "label": "Command", "ms": 6, "cost": 0.01, "note": "The trip service receives it." },
+      { "from": "trip", "to": "cosmos", "label": "Read + ETag", "ms": 5, "cost": 0.01, "values": { "ru": 1 }, "note": "State ARRIVED, ETag \"7\"." },
+      { "from": "trip", "to": "cosmos", "label": "Replace If-Match \"7\"", "ms": 10, "cost": 0.05, "values": { "ru": 10 }, "note": "ARRIVED → ON_TRIP is allowed, and the ETag still matches." },
+      { "from": "cosmos", "to": "feed", "label": "Change feed", "ms": 300, "cost": 0.02, "note": "The Cosmos DB trigger picks up the change." },
+      { "from": "feed", "to": "pubsub", "label": "Publish event", "ms": 10, "cost": 0.01, "note": "trip-42: ON_TRIP goes to the trip group." },
+      { "from": "pubsub", "to": "rider", "label": "On trip", "ms": 60, "cost": 0.01, "note": "Priya's app shows 'On your trip'." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "race", "label": "Rider cancels as driver starts", "icon": "⚔️", "kind": "failure",
+      "effect": { "type": "duplicate", "at": 3, "tone": "red", "sound": "error", "message": "Both writes won: the trip is CANCELLED and ON_TRIP. The driver drives an empty car; the rider may be charged." },
+      "guard": { "field": "trip.etag", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 15, "tone": "green", "sound": "coin", "message": "The second write got 412 Precondition Failed, re-read, and saw CANCELLED. The driver is told at once." } }
+    },
+    {
+      "id": "order", "label": "Events arrive out of order", "icon": "🔀", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "COMPLETED was saved before ON_TRIP. The receipt has no pickup time and the fare is wrong." },
+      "guard": { "field": "trip.validate", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "The invalid move was rejected; the state stays ARRIVED → ON_TRIP → COMPLETED." } }
+    },
+    {
+      "id": "crash", "label": "Service restarts right after saving", "icon": "💥", "kind": "failure",
+      "effect": { "type": "block", "at": 4, "status": 500, "tone": "red", "sound": "error", "message": "The event was sent from request code, which crashed. Saved, but nobody was told." },
+      "guard": { "field": "feed.cf", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 2000, "tone": "green", "sound": "whoosh", "message": "The change feed picked up the saved change after the restart. Nothing lost." } }
+    },
+    {
+      "id": "offline", "label": "Rider app offline for a minute", "icon": "📵", "kind": "failure",
+      "effect": { "type": "slow", "at": 6, "addMs": 60000, "tone": "amber", "sound": "error", "message": "The app still says 'Driver arriving' while Priya is already in the car." },
+      "guard": { "field": "rider.resync", "equals": true, "effect": { "type": "slow", "at": 6, "addMs": 60000, "tone": "green", "sound": "coin", "message": "On reconnect the app re-read the trip and shows 'On your trip'." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "race", "userSees": "Empty car, or charged for a cancelled trip", "why": "Last write wins", "fix": "If-Match ETag, retry on 412" },
+    { "toggle": "order", "userSees": "Wrong receipt", "why": "Any state could follow any state", "fix": "Validate every transition" },
+    { "toggle": "crash", "userSees": "App stuck on the old status", "why": "Events sent from request code", "fix": "Publish from the Cosmos DB change feed" },
+    { "toggle": "offline", "userSees": "Stale status", "why": "Missed socket messages", "fix": "Re-read the trip after every reconnect" }
+  ],
+  "deploy": {
+    "costWarning": "Cosmos DB and Function Apps bill by use. Use serverless Cosmos DB for tests.",
+    "steps": [
+      "Create a Cosmos DB container for trips (serverless is fine for tests).",
+      "Write updates with If-Match on the document ETag; on 412 re-read and decide again.",
+      "Add an Azure Function with a Cosmos DB trigger that publishes each change to Web PubSub.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Cosmos DB optimistic concurrency", "href": "https://learn.microsoft.com/azure/cosmos-db/database-transactions-optimistic-concurrency" },
+      { "label": "Cosmos DB change feed", "href": "https://learn.microsoft.com/azure/cosmos-db/change-feed" }
+    ]
+  }
+}

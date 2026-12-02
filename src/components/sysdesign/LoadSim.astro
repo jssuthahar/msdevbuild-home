@@ -1,0 +1,88 @@
+---
+/**
+ * Hands-on estimate: drivers online × GPS interval → location events a second, bandwidth,
+ * Event Hubs throughput units, radio wake-ups and map freshness. Numbers update live; the
+ * ping animation speeds up or slows down with the interval.
+ * Event Hubs Standard: 1 throughput unit = 1 MB/s or 1,000 events/s ingress, max 40 per namespace.
+ */
+const DRIVER_STEPS = [10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
+---
+<div class="ls" data-ls data-steps={JSON.stringify(DRIVER_STEPS)}>
+  <div class="ls-ctl">
+    <label class="ls-row">
+      <span>🚕 Drivers online</span>
+      <input type="range" min="0" max={DRIVER_STEPS.length - 1} value="6" step="1" data-ls-drivers aria-describedby="ls-d" />
+      <output id="ls-d" data-ls-out="drivers">1,000,000</output>
+    </label>
+    <label class="ls-row">
+      <span>⏱ GPS every</span>
+      <input type="range" min="1" max="30" value="4" step="1" data-ls-interval aria-describedby="ls-i" />
+      <output id="ls-i" data-ls-out="interval">4 s</output>
+    </label>
+    <div class="ls-pings" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i style={`--i:${i}`}></i>)}</div>
+  </div>
+  <div class="ls-tiles" aria-live="polite">
+    <div class="ls-tile"><small>Location events</small><b data-ls-v="eps">250,000</b><span>per second</span></div>
+    <div class="ls-tile"><small>Ingress</small><b data-ls-v="mbps">48</b><span>MB per second</span></div>
+    <div class="ls-tile" data-ls-tu-tile><small>Event Hubs</small><b data-ls-v="tu">250</b><span data-ls-v="tunote">throughput units</span></div>
+    <div class="ls-tile"><small>Radio wake-ups</small><b data-ls-v="wake">900</b><span>per driver, per hour</span></div>
+    <div class="ls-tile" data-ls-fresh-tile><small>Car on the rider’s map</small><b data-ls-v="fresh">≤ 4 s</b><span data-ls-v="freshnote">old</span></div>
+  </div>
+  <p class="ls-take" data-ls-take></p>
+</div>
+
+<script>
+  const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+  for (const root of document.querySelectorAll<HTMLElement>('[data-ls]')) {
+    const steps: number[] = JSON.parse(root.dataset.steps!);
+    const d = root.querySelector<HTMLInputElement>('[data-ls-drivers]')!;
+    const iv = root.querySelector<HTMLInputElement>('[data-ls-interval]')!;
+    const v = (k: string) => root.querySelector<HTMLElement>(`[data-ls-v="${k}"]`)!;
+    const paint = () => {
+      const drivers = steps[Number(d.value)], secs = Number(iv.value);
+      const eps = drivers / secs;
+      const mbps = (eps * 200) / 1_000_000; // ~200 bytes per event with headers
+      const tu = Math.max(Math.ceil(eps / 1000), Math.ceil(mbps));
+      root.querySelector('[data-ls-out="drivers"]')!.textContent = fmt(drivers);
+      root.querySelector('[data-ls-out="interval"]')!.textContent = `${secs} s`;
+      v('eps').textContent = fmt(eps);
+      v('mbps').textContent = mbps < 10 ? mbps.toFixed(1) : fmt(mbps);
+      v('tu').textContent = fmt(tu);
+      const over = tu > 40;
+      v('tunote').textContent = over ? 'TUs: past the Standard limit of 40' : 'throughput units (Standard)';
+      root.querySelector<HTMLElement>('[data-ls-tu-tile]')!.dataset.warn = String(over);
+      v('wake').textContent = fmt(3600 / secs);
+      v('fresh').textContent = `≤ ${secs} s`;
+      const stale = secs > 5;
+      v('freshnote').textContent = stale ? 'old: the car will jump' : 'old: smooth';
+      root.querySelector<HTMLElement>('[data-ls-fresh-tile]')!.dataset.warn = String(stale);
+      root.style.setProperty('--ping', `${Math.max(.5, secs / 2)}s`);
+      root.querySelector('[data-ls-take]')!.innerHTML = over
+        ? `💡 <b>${fmt(eps)} events/s</b> is too much for one Standard namespace. Split by region (each region takes its own cities) or use Event Hubs Premium or Dedicated.`
+        : `💡 One Standard namespace can take this. Watch the battery: <b>${fmt(3600 / secs)}</b> radio wake-ups an hour per driver.`;
+      root.querySelectorAll<HTMLElement>('.ls-tile b').forEach((b) => b.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 250 }));
+    };
+    d.addEventListener('input', paint); iv.addEventListener('input', paint); paint();
+  }
+</script>
+
+<style>
+  .ls { margin-top: 1rem; padding: 1rem; border-radius: 20px; border: 1px solid var(--card-line); background: linear-gradient(160deg, var(--pastel-blue), var(--card)); }
+  .ls-ctl { display: grid; gap: .7rem; }
+  .ls-row { display: grid; grid-template-columns: 9rem 1fr 6.5rem; align-items: center; gap: .7rem; font-weight: 700; font-size: .92rem; }
+  @media (max-width: 560px) { .ls-row { grid-template-columns: 1fr auto; } .ls-row input { grid-column: 1 / -1; grid-row: 2; } }
+  .ls-row input { accent-color: #0078d4; width: 100%; }
+  .ls-row output { text-align: right; font-variant-numeric: tabular-nums; font-size: 1.05rem; color: var(--accent-deep); }
+  .ls-pings { position: relative; height: 1.6rem; overflow: hidden; border-radius: 999px; background: var(--card); border: 1px solid var(--card-line); }
+  .ls-pings i { position: absolute; top: 50%; left: -5%; width: 8px; height: 8px; border-radius: 999px; background: #0f9fa8; transform: translateY(-50%); animation: ls-fly var(--ping, 2s) linear infinite; animation-delay: calc(var(--i) * var(--ping, 2s) / -12); }
+  @keyframes ls-fly { to { left: 105%; } }
+  .ls-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem; margin-top: .9rem; }
+  .ls-tile { display: flex; flex-direction: column; padding: .7rem .8rem; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); }
+  .ls-tile small { font-size: .7rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+  .ls-tile b { font-size: 1.6rem; font-weight: 900; font-variant-numeric: tabular-nums; color: #0078d4; }
+  .ls-tile span { font-size: .75rem; color: var(--text-muted); }
+  .ls-tile[data-warn='true'] { border-color: #e5484d; background: #fde7e9; } .ls-tile[data-warn='true'] b { color: #c50f1f; }
+  :global([data-theme='dark']) .ls-tile[data-warn='true'] { background: #3a1418; }
+  .ls-take { margin: .8rem 0 0; font-size: .92rem; }
+  @media (prefers-reduced-motion: reduce) { .ls-pings i { animation: none; } }
+</style>

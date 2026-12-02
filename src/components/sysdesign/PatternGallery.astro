@@ -1,0 +1,115 @@
+---
+/**
+ * The patterns behind a design, one card each with a short animation (packets travel between boxes,
+ * frame by frame, with a caption). Cards auto-play once when they scroll into view; "Show in the
+ * diagram" glows the matching boxes in ArchFlow via the `af:highlight` event.
+ */
+import type { Pattern } from '../../data/system-design/mobile/types';
+interface Props { patterns: Pattern[] }
+const { patterns } = Astro.props;
+---
+<div class="pg">
+  {patterns.map((p, i) => (
+    <article class="pg-card" data-mf data-frames={JSON.stringify(p.frames)} style={`--d:${i * 80}ms`}>
+      <header class="pg-head">
+        <span class="pg-ic" aria-hidden="true">{p.icon}</span>
+        <div><h3 class="pg-name">{p.name}</h3><p class="pg-line">{p.line}</p></div>
+      </header>
+      <div class="pg-stage" data-mf-stage>
+        {p.boxes.map((b) => <div class="pg-box" data-box={b.id}><span aria-hidden="true">{b.icon}</span><small>{b.label}</small></div>)}
+        <span class="pg-pkt" data-mf-pkt hidden></span>
+      </div>
+      <p class="pg-say" data-mf-say aria-live="polite">{p.frames[0].say}</p>
+      <footer class="pg-foot">
+        <span class="pg-dots" aria-hidden="true">{p.frames.map(() => <i></i>)}</span>
+        <button type="button" class="pg-btn" data-mf-play>▶ Play</button>
+        <button type="button" class="pg-btn pg-btn-ghost" data-highlight={p.nodes.join(',')}>📍 Show in the diagram</button>
+      </footer>
+    </article>
+  ))}
+</div>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  type Frame = { say: string; moves: { from: string; to: string; label: string; tone?: string }[] };
+
+  for (const card of document.querySelectorAll<HTMLElement>('[data-mf]')) {
+    const frames: Frame[] = JSON.parse(card.dataset.frames!);
+    const stage = card.querySelector<HTMLElement>('[data-mf-stage]')!;
+    const pkt = card.querySelector<HTMLElement>('[data-mf-pkt]')!;
+    const say = card.querySelector<HTMLElement>('[data-mf-say]')!;
+    const dots = [...card.querySelectorAll<HTMLElement>('.pg-dots i')];
+    const btn = card.querySelector<HTMLButtonElement>('[data-mf-play]')!;
+    let run = 0;
+    const centre = (id: string) => {
+      const b = stage.querySelector<HTMLElement>(`[data-box="${id}"]`)!;
+      return { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + b.offsetHeight / 2, el: b };
+    };
+    const move = async (m: Frame['moves'][number], me: number) => {
+      const a = centre(m.from), b = centre(m.to);
+      pkt.hidden = false; pkt.textContent = m.label; pkt.dataset.tone = m.tone ?? 'ok';
+      pkt.style.transition = 'none'; pkt.style.left = `${a.x}px`; pkt.style.top = `${a.y - 30}px`; pkt.style.opacity = '1';
+      void pkt.offsetWidth;
+      // A lost packet ("bad") stops halfway and fades out.
+      const bad = m.tone === 'bad';
+      const tx = bad ? (a.x + b.x) / 2 : b.x;
+      pkt.style.transition = reduce ? 'none' : 'left .9s cubic-bezier(.5,0,.3,1), top .9s, opacity .4s .6s';
+      pkt.style.left = `${tx}px`; pkt.style.top = `${b.y - 30}px`;
+      if (bad) pkt.style.opacity = '.0';
+      await wait(950);
+      if (me !== run) return;
+      if (!bad) b.el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 320 });
+      b.el.dataset.tone = m.tone ?? 'ok';
+      await wait(250);
+    };
+    const play = async () => {
+      const me = ++run; btn.textContent = '↺ Replay';
+      stage.querySelectorAll<HTMLElement>('[data-box]').forEach((b) => delete b.dataset.tone);
+      for (let f = 0; f < frames.length; f++) {
+        if (me !== run) return;
+        dots.forEach((d, k) => { d.toggleAttribute('data-on', k === f); d.toggleAttribute('data-done', k < f); });
+        say.textContent = frames[f].say;
+        say.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+        for (const m of frames[f].moves) { if (me !== run) return; await move(m, me); }
+        await wait(1300);
+      }
+      dots.forEach((d) => { d.removeAttribute('data-on'); d.setAttribute('data-done', ''); });
+    };
+    btn.addEventListener('click', play);
+    card.querySelector<HTMLButtonElement>('[data-highlight]')!.addEventListener('click', (e) => {
+      dispatchEvent(new CustomEvent('af:highlight', { detail: { ids: (e.currentTarget as HTMLElement).dataset.highlight!.split(',') } }));
+    });
+    if (!reduce) new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); setTimeout(play, 300); } }, { threshold: 0.6 }).observe(card);
+  }
+</script>
+
+<style>
+  .pg { display: grid; gap: 1rem; margin-top: 1rem; }
+  @media (min-width: 820px) { .pg { grid-template-columns: 1fr 1fr; } }
+  .pg-card { display: flex; flex-direction: column; gap: .6rem; padding: 1rem; border-radius: 18px; border: 1px solid var(--card-line); background: var(--card); animation: pg-in .5s var(--d) both; }
+  @keyframes pg-in { from { opacity: 0; transform: translateY(14px); } }
+  .pg-head { display: flex; gap: .7rem; align-items: flex-start; }
+  .pg-ic { display: grid; place-items: center; flex: none; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--pastel-blue); font-size: 1.4rem; }
+  .pg-name { margin: 0 !important; font-size: 1.05rem !important; }
+  .pg-line { margin: .15rem 0 0; font-size: .86rem; color: var(--text-muted); line-height: 1.45; }
+  .pg-stage { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: .4rem; min-height: 7rem; padding: 2.4rem .4rem .6rem; border-radius: 14px; background: linear-gradient(180deg, var(--pastel-grey), transparent); }
+  .pg-stage::before { content: ''; position: absolute; left: 12%; right: 12%; bottom: 2.15rem; border-top: 2px dashed var(--card-line); }
+  .pg-box { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: .15rem; width: 5.2rem; padding: .45rem .2rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); text-align: center; transition: border-color .3s, background .3s; }
+  .pg-box span { font-size: 1.5rem; line-height: 1; }
+  .pg-box small { font-size: .66rem; font-weight: 700; line-height: 1.15; }
+  .pg-box[data-tone='ok'] { border-color: #0078d4; }
+  .pg-box[data-tone='fix'] { border-color: #107c10; background: var(--pastel-green); }
+  .pg-pkt { position: absolute; z-index: 2; transform: translate(-50%, -50%); padding: .2rem .55rem; border-radius: 999px; background: #0078d4; color: #fff; font-size: .72rem; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 14px -6px rgb(0 0 0 / .5); pointer-events: none; }
+  .pg-pkt[data-tone='bad'] { background: #e5484d; }
+  .pg-pkt[data-tone='fix'] { background: #107c10; }
+  .pg-say { min-height: 2.8rem; margin: 0; font-size: .92rem; font-weight: 600; line-height: 1.45; }
+  .pg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: auto; }
+  .pg-dots { display: flex; gap: .3rem; margin-right: auto; }
+  .pg-dots i { width: .55rem; height: .55rem; border-radius: 999px; background: var(--card-line); }
+  .pg-dots i[data-done] { background: #9cc9ee; } .pg-dots i[data-on] { background: #0078d4; width: 1.3rem; }
+  .pg-btn { padding: .35rem .75rem; border-radius: 10px; border: 1px solid #0078d4; background: #0078d4; color: #fff; font-size: .8rem; font-weight: 700; }
+  .pg-btn-ghost { background: transparent; color: var(--accent-deep); }
+  @media (prefers-reduced-motion: reduce) { .pg-card { animation: none; } }
+  [hidden] { display: none !important; }
+</style>

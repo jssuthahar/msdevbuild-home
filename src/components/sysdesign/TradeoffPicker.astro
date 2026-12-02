@@ -1,0 +1,77 @@
+---
+/** "Which would you choose?": pick a design card, get a verdict; the full comparison opens after a pick. */
+import type { DesignOption } from '../../data/system-design/mobile/types';
+import { rich } from '../../data/python';
+interface Props { question: string; options: DesignOption[]; recommended: string }
+const { question, options, recommended } = Astro.props;
+const ICON = ['🔄', '🔔', '⚡'];
+---
+<div class="tp" data-tp>
+  <p class="tp-q">🤔 {question}</p>
+  <div class="tp-cards">
+    {options.map((o, i) => (
+      <button type="button" class="tp-card" data-verdict={o.verdict} data-feedback={o.feedback} aria-pressed="false">
+        <span class="tp-ic" aria-hidden="true">{ICON[i] ?? '•'}</span>
+        <b>{o.name}</b>
+        <span class="tp-how" set:html={rich(o.how)} />
+        <span class="tp-stamp" aria-hidden="true"></span>
+      </button>
+    ))}
+  </div>
+  <div class="tp-fb" data-tp-fb hidden role="status"></div>
+  <details class="tp-more" data-tp-more>
+    <summary>Compare all three side by side</summary>
+    <div class="tp-table">
+      <table>
+        <thead><tr><th scope="col">Approach</th><th scope="col">Pros</th><th scope="col">Cons</th><th scope="col">When to choose</th></tr></thead>
+        <tbody>{options.map((o) => <tr data-v={o.verdict}><th scope="row">{o.name}</th><td>{o.pros}</td><td>{o.cons}</td><td>{o.when}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <p class="tp-rec" set:html={`✅ ${rich(recommended)}`} />
+  </details>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-tp]')) {
+    const fb = root.querySelector<HTMLElement>('[data-tp-fb]')!;
+    const cards = [...root.querySelectorAll<HTMLButtonElement>('.tp-card')];
+    const LABEL: Record<string, string> = { best: '✅ Best choice', ok: '🟡 Works, but…', bad: '❌ Wrong tool' };
+    cards.forEach((c) => c.addEventListener('click', () => {
+      cards.forEach((x) => { x.setAttribute('aria-pressed', String(x === c)); x.classList.toggle('is-revealed', true); });
+      fb.hidden = false; fb.dataset.v = c.dataset.verdict;
+      fb.innerHTML = `<b>${LABEL[c.dataset.verdict!]}</b> ${c.dataset.feedback}${c.dataset.verdict === 'best' ? '' : ' <em>Try another card.</em>'}`;
+      fb.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+      if (c.dataset.verdict === 'best') (root.querySelector('[data-tp-more]') as HTMLDetailsElement).open = true;
+    }));
+  }
+</script>
+
+<style>
+  .tp { margin-top: 1rem; }
+  .tp-q { margin: 0 0 .7rem; padding: .8rem 1rem; border-radius: 14px; background: var(--pastel-lilac); font-weight: 700; }
+  .tp-cards { display: grid; gap: .7rem; }
+  @media (min-width: 760px) { .tp-cards { grid-template-columns: repeat(3, 1fr); } }
+  .tp-card { position: relative; display: flex; flex-direction: column; gap: .35rem; padding: 1rem; border-radius: 16px; border: 2px solid var(--card-line); background: var(--card); text-align: left; transition: transform .2s, border-color .2s, box-shadow .2s; overflow: hidden; }
+  .tp-card:hover { transform: translateY(-3px); border-color: #0078d4; box-shadow: 0 12px 24px -16px #0078d4; }
+  .tp-ic { font-size: 1.8rem; }
+  .tp-how { font-size: .85rem; color: var(--text-muted); line-height: 1.45; }
+  .tp-stamp { position: absolute; top: .7rem; right: -2.2rem; width: 8rem; padding: .15rem 0; transform: rotate(35deg) scale(0); text-align: center; font-size: .7rem; font-weight: 900; color: #fff; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+  .tp-card.is-revealed .tp-stamp { transform: rotate(35deg) scale(1); }
+  .tp-card[data-verdict='best'] .tp-stamp { background: #107c10; } .tp-card[data-verdict='best'] .tp-stamp::after { content: 'BEST'; }
+  .tp-card[data-verdict='ok'] .tp-stamp { background: #c19c00; } .tp-card[data-verdict='ok'] .tp-stamp::after { content: 'MVP ONLY'; }
+  .tp-card[data-verdict='bad'] .tp-stamp { background: #e5484d; } .tp-card[data-verdict='bad'] .tp-stamp::after { content: 'NO'; }
+  .tp-card[aria-pressed='true'][data-verdict='best'] { border-color: #107c10; background: var(--pastel-green); }
+  .tp-card[aria-pressed='true'][data-verdict='ok'] { border-color: #c19c00; background: var(--pastel-yellow); }
+  .tp-card[aria-pressed='true'][data-verdict='bad'] { border-color: #e5484d; }
+  .tp-fb { margin-top: .7rem; padding: .8rem 1rem; border-radius: 14px; border-left: 5px solid; line-height: 1.5; }
+  .tp-fb[data-v='best'] { border-color: #107c10; background: var(--pastel-green); } .tp-fb[data-v='ok'] { border-color: #c19c00; background: var(--pastel-yellow); } .tp-fb[data-v='bad'] { border-color: #e5484d; background: #fde7e9; }
+  :global([data-theme='dark']) .tp-fb[data-v='bad'] { background: #3a1418; }
+  .tp-more { margin-top: .8rem; }
+  .tp-more summary { cursor: pointer; font-weight: 700; color: var(--accent-deep); }
+  .tp-table { overflow-x: auto; margin-top: .6rem; border-radius: 12px; border: 1px solid var(--card-line); }
+  .tp-table table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  .tp-table :is(th, td) { padding: .55rem .7rem; border-bottom: 1px solid var(--card-line); text-align: left; vertical-align: top; }
+  .tp-table thead th { background: var(--pastel-grey); font-size: .72rem; text-transform: uppercase; }
+  .tp-table tr[data-v='best'] { background: var(--pastel-green); }
+  .tp-rec { margin-top: .7rem; line-height: 1.6; }
+</style>

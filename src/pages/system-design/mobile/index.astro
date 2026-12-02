@@ -1,0 +1,124 @@
+---
+/** Mobile System Design: the next level after the System Design hub. One card per domain. */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
+import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../../../data/system-design/mobile';
+import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
+
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: 'Mobile System Design', href: '/system-design/mobile/' }];
+const live = MOBILE_DOMAINS.filter(isLive);
+const planned = MOBILE_DOMAINS.filter((d) => !isLive(d));
+const description = 'Learn mobile system design with real apps on Azure. Start with the free taxi booking course: animated flows, a live playground, failure drills and an exam.';
+// Answer-first FAQ: the first answer is the 40–60-word definition answer engines lift for "what is mobile system design".
+const faq = [
+  { q: 'What is mobile system design?', a: 'Mobile system design is planning how a phone app and its backend work together: what runs on the device, what runs in the cloud, and how they talk over weak networks. It covers live data, offline use, battery, push, retries and scale, not just screens.' },
+  { q: 'How is mobile system design different from backend system design?', a: 'Backend design can assume a steady client. Mobile design must also handle lost signal, apps killed in the background, battery limits, old app versions still in use and app store rules, so retries, offline queues and push become part of the design.' },
+  { q: 'Is Mobile System Design free?', a: `Yes. ${live.map((d) => `${d.code} ${d.title.toLowerCase()} has ${domainLessons(d).length} free lessons`).join('; ')}, with a live playground, simulations and quizzes. No Azure account is needed.` },
+  { q: 'Which app domains can I learn now?', a: `${live.map((d) => `${d.title} (${d.code})`).join(', ')} is live. ${planned.map((d) => d.title).join(', ')} are planned and marked coming soon.` },
+  { q: 'Which mobile frameworks does it cover?', a: 'The design is the same for iOS, Android, .NET MAUI, Flutter and React Native. Where platforms differ, such as background location or secure token storage, the lesson says so.' },
+];
+const schema = [breadcrumbSchema(crumbs), {
+  '@type': 'CollectionPage', name: 'Mobile System Design', description, url: abs('/system-design/mobile/'),
+  isPartOf: { '@type': 'CollectionPage', name: 'System Design', url: abs('/system-design/') },
+  hasPart: live.map((d) => ({ '@type': 'Course', '@id': `${abs(domainHref(d))}#course`, name: `${d.code} ${d.page?.heading ?? d.title}`, description: d.line, url: abs(domainHref(d)) })),
+}, faqSchema(faq)];
+const STEPS = [
+  ['🎬', 'Watch', 'An animated flow shows one request travel the system.'],
+  ['🧩', 'Build', 'Put the Azure services in the diagram yourself.'],
+  ['💥', 'Break', 'Kill the network, expire a token, crash a region.'],
+  ['🤖', 'Review', 'Catch what AI-written code gets wrong.'],
+  ['🏆', 'Certify', 'Pass the domain exam.'],
+];
+---
+<BaseLayout title="Mobile System Design: Real Apps on Azure" description={description} schema={schema}>
+  <section class="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:px-6">
+    <Breadcrumbs items={crumbs} />
+    <div class="msd-hero">
+      <div>
+        <p class="eyebrow text-accent">System Design · Next level</p>
+        <h1 class="display mt-2 text-4xl tracking-tight sm:text-5xl">Mobile System Design</h1>
+        <p class="msd-theme">AI writes the code. <b>You design the system.</b></p>
+        <p class="mt-3 max-w-2xl text-lg text-muted">Learn by real apps. Each domain is one product, designed end to end on Azure, for iOS, Android, .NET MAUI, Flutter and React Native developers.</p>
+      </div>
+      <div class="msd-orbit" aria-hidden="true">
+        <span class="msd-core">📱</span>
+        {MOBILE_DOMAINS.map((d, i) => <span class="msd-sat" style={`--a:${(360 / MOBILE_DOMAINS.length) * i}deg`}>{d.icon}</span>)}
+      </div>
+    </div>
+    <ol class="msd-steps">{STEPS.map(([ic, t, x], i) => <li style={`--d:${i * 120}ms`}><span aria-hidden="true">{ic}</span><b>{t}</b><small>{x}</small></li>)}</ol>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-labelledby="domains-h">
+    <h2 id="domains-h" class="text-2xl font-bold">Pick a domain</h2>
+    <ul class="msd-grid">
+      {MOBILE_DOMAINS.map((d) => {
+        const live = isLive(d);
+        const n = domainLessons(d).length;
+        const planned = d.modules.reduce((k, m) => k + m.lessons.length + (m.outline?.length ?? 0), 0);
+        return (
+          <li>
+            {live ? (
+              <a href={domainHref(d)} class="msd-card is-live">
+                <span class="msd-ic" aria-hidden="true">{d.icon}</span>
+                <span class="msd-code">{d.code}</span>
+                <b class="msd-title">{d.title}</b>
+                <span class="msd-line">{d.line}</span>
+                <span class="msd-tags">{d.teaches.map((t) => <i>{t}</i>)}</span>
+                <span class="msd-foot"><span>{n} live · {planned} planned</span><span class="msd-go">Start →</span></span>
+              </a>
+            ) : (
+              <div class="msd-card" aria-disabled="true">
+                <span class="msd-ic" aria-hidden="true">{d.icon}</span>
+                <span class="msd-code">{d.code}</span>
+                <b class="msd-title">{d.title}</b>
+                <span class="msd-line">{d.line}</span>
+                <span class="msd-tags">{d.teaches.map((t) => <i>{t}</i>)}</span>
+                <span class="msd-foot"><span class="chip">Coming soon</span></span>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 pt-4 pb-12 sm:px-6" aria-labelledby="msd-faq-h">
+    <h2 id="msd-faq-h" class="text-2xl font-bold">Questions people ask</h2>
+    <div class="faq mt-4 max-w-3xl">{faq.map((f, i) => <details class="faq-item" open={i === 0}><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a" data-speakable={i === 0 ? '' : undefined}>{f.a}</p></details>)}</div>
+  </section>
+</BaseLayout>
+
+<style>
+  .msd-hero { display: grid; gap: 1.5rem; align-items: center; margin-top: 1rem; }
+  @media (min-width: 860px) { .msd-hero { grid-template-columns: 1fr 16rem; } }
+  .msd-theme { margin-top: .6rem; font-size: 1.15rem; } .msd-theme b { color: var(--accent); }
+  .msd-orbit { position: relative; justify-self: center; width: 15rem; height: 15rem; border-radius: 999px; border: 2px dashed var(--card-line); animation: msd-spin 40s linear infinite; }
+  .msd-core { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 5rem; height: 5rem; transform: translate(-50%, -50%); border-radius: 26px; background: linear-gradient(135deg, #0078d4, #0b2a4a); font-size: 2.4rem; box-shadow: 0 16px 34px -14px #0078d4; animation: msd-counter 40s linear infinite reverse; }
+  .msd-sat { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 3rem; height: 3rem; margin: -1.5rem; border-radius: 999px; background: var(--card); border: 1px solid var(--card-line); font-size: 1.5rem; transform: rotate(var(--a)) translate(7.5rem) rotate(calc(-1 * var(--a))); }
+  .msd-sat { animation: msd-counter 40s linear infinite reverse; }
+  @keyframes msd-spin { to { transform: rotate(360deg); } }
+  @keyframes msd-counter { from { rotate: 0deg; } to { rotate: 360deg; } }
+  .msd-core { transform-origin: center; }
+  .msd-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; margin: 1.6rem 0 0; padding: 0; list-style: none; }
+  .msd-steps li { display: flex; flex-direction: column; gap: .15rem; padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--glass); animation: msd-in .5s var(--d) both; }
+  .msd-steps span { font-size: 1.6rem; } .msd-steps small { color: var(--text-muted); font-size: .8rem; line-height: 1.4; }
+  @keyframes msd-in { from { opacity: 0; transform: translateY(10px); } }
+  .msd-grid { display: grid; gap: 1rem; margin-top: 1rem; }
+  @media (min-width: 640px) { .msd-grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1000px) { .msd-grid { grid-template-columns: repeat(3, 1fr); } }
+  .msd-card { position: relative; display: flex; height: 100%; flex-direction: column; gap: .35rem; padding: 1.2rem; border-radius: 20px; border: 1px solid var(--card-line); background: var(--glass); transition: transform .2s, box-shadow .2s, border-color .2s; }
+  .msd-card:not(.is-live) { opacity: .75; }
+  .msd-card.is-live { border: 2px solid #0078d4; background: linear-gradient(160deg, var(--pastel-blue), var(--card)); }
+  .msd-card.is-live:hover { transform: translateY(-4px); box-shadow: 0 18px 36px -22px #0078d4; }
+  .msd-ic { font-size: 2.4rem; }
+  .msd-card.is-live .msd-ic { animation: msd-bob 2.6s ease-in-out infinite; }
+  @keyframes msd-bob { 50% { transform: translateX(8px) rotate(-4deg); } }
+  .msd-code { font-size: .72rem; font-weight: 800; letter-spacing: .08em; color: var(--accent-deep); }
+  .msd-title { font-size: 1.25rem; }
+  .msd-line { font-size: .9rem; color: var(--text-muted); }
+  .msd-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+  .msd-tags i { padding: .1rem .5rem; border-radius: 999px; border: 1px solid var(--card-line); font-size: .72rem; font-style: normal; font-weight: 600; }
+  .msd-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: .6rem; font-size: .8rem; color: var(--text-muted); }
+  .msd-go { font-weight: 800; color: #0078d4; }
+  @media (prefers-reduced-motion: reduce) { .msd-orbit, .msd-core, .msd-sat, .msd-ic, .msd-steps li { animation: none !important; } }
+</style>

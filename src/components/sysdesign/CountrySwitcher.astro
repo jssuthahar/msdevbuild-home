@@ -1,0 +1,113 @@
+---
+/**
+ * One app, many countries: pick a country and the same app binary changes language, direction,
+ * currency, ride types and payments; the panel shows which Azure region serves it, where data
+ * stays and which feature flags are on. "Traveller mode" shows a rider from home country A in B.
+ */
+import type { Country } from '../../data/system-design/mobile/types';
+interface Props { countries: Country[]; traveller: string[]; app: string }
+const { countries, traveller, app } = Astro.props;
+---
+<div class="cs" data-cs data-countries={JSON.stringify(countries)}>
+  <div class="cs-flags" role="radiogroup" aria-label="Country">
+    {countries.map((c, i) => <button type="button" class="cs-flag" data-c={i} aria-pressed={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{c.flag}</span>{c.name}</button>)}
+  </div>
+  <div class="cs-grid">
+    <div class="cs-phone" aria-hidden="true">
+      <div class="cs-screen" data-screen>
+        <p class="cs-top"><b>{app}</b><span data-lang></span></p>
+        <div class="cs-map"><span class="cs-pin">📍</span><span class="cs-car">🚕</span></div>
+        <p class="cs-search" data-search></p>
+        <div class="cs-rides" data-rides></div>
+        <p class="cs-fare"><span data-fare></span></p>
+        <div class="cs-pay" data-pays></div>
+      </div>
+    </div>
+    <div class="cs-info">
+      <div class="cs-route" aria-label="Request route">
+        <span class="cs-node">📱 Phone in <b data-cname></b></span>
+        <span class="cs-arrow"><i></i></span>
+        <span class="cs-node">🌐 Azure Front Door</span>
+        <span class="cs-arrow"><i></i></span>
+        <span class="cs-node cs-region">☁ <b data-region></b></span>
+      </div>
+      <dl class="cs-facts">
+        <div><dt>Data stays in</dt><dd data-region2></dd></div>
+        <div><dt>Feature flags on</dt><dd class="cs-flagsx" data-flags></dd></div>
+        <div><dt>Local rule</dt><dd data-note></dd></div>
+      </dl>
+      <label class="cs-trav"><input type="checkbox" data-trav /> <span>✈️ <b>Traveller mode:</b> a rider from <b data-home>Singapore</b> books here</span></label>
+      <ul class="cs-travlist" data-travlist hidden>{traveller.map((t) => <li>{t}</li>)}</ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  type C = { name: string; flag: string; region: string; currency: string; locale: string; fare: number; dir: string; language: string; searching: string; rideTypes: string[]; payments: string[]; flags: string[]; note: string };
+  for (const root of document.querySelectorAll<HTMLElement>('[data-cs]')) {
+    const cs: C[] = JSON.parse(root.dataset.countries!);
+    const $ = (s: string) => root.querySelector<HTMLElement>(`[data-${s}]`)!;
+    let home = 0;
+    const show = (i: number) => {
+      const c = cs[i];
+      root.querySelectorAll('[data-c]').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+      const scr = $('screen'); scr.dir = c.dir; scr.lang = c.locale;
+      scr.animate([{ opacity: 0, transform: 'rotateY(25deg)' }, { opacity: 1, transform: 'none' }], { duration: 450 });
+      $('lang').textContent = `${c.flag} ${c.language}`;
+      $('search').textContent = c.searching;
+      $('rides').innerHTML = c.rideTypes.map((r, k) => `<span${k === 0 ? ' class="on"' : ''}>${r}</span>`).join('');
+      $('fare').textContent = new Intl.NumberFormat(c.locale, { style: 'currency', currency: c.currency, maximumFractionDigits: c.currency === 'IDR' ? 0 : 2 }).format(c.fare);
+      $('pays').innerHTML = c.payments.map((p) => `<span>${p}</span>`).join('');
+      $('cname').textContent = c.name; $('region').textContent = c.region; $('region2').textContent = `${c.region} (trips, locations, payments)`;
+      $('flags').innerHTML = c.flags.map((f) => `<code>${f}</code>`).join(' ');
+      $('note').textContent = c.note;
+      root.querySelectorAll<HTMLElement>('.cs-arrow i').forEach((a) => { a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; });
+      const trav = root.querySelector<HTMLInputElement>('[data-trav]')!;
+      home = i === 0 ? 1 : 0;
+      $('home').textContent = `${cs[home].flag} ${cs[home].name}`;
+      $('travlist').hidden = !trav.checked;
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-c]').forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.c))));
+    root.querySelector<HTMLInputElement>('[data-trav]')!.addEventListener('change', (e) => { $('travlist').hidden = !(e.target as HTMLInputElement).checked; });
+    show(0);
+  }
+</script>
+
+<style>
+  .cs { margin-top: 1rem; padding: 1rem; border-radius: 20px; border: 1px solid var(--card-line); background: var(--card); }
+  .cs-flags { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .cs-flag { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .75rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-weight: 700; font-size: .84rem; transition: transform .15s; }
+  .cs-flag span { font-size: 1.2rem; }
+  .cs-flag:hover { transform: translateY(-2px); }
+  .cs-flag[aria-pressed='true'] { border-color: #0078d4; background: #0078d4; color: #fff; }
+  .cs-grid { display: grid; gap: 1.2rem; align-items: center; margin-top: 1rem; perspective: 900px; }
+  @media (min-width: 760px) { .cs-grid { grid-template-columns: auto 1fr; } }
+  .cs-phone { justify-self: center; width: 13rem; padding: .55rem; border-radius: 2rem; background: #111; box-shadow: 0 22px 40px -24px rgb(0 0 0 / .6); }
+  .cs-screen { display: flex; flex-direction: column; gap: .5rem; min-height: 19rem; padding: .8rem; border-radius: 1.5rem; background: #fff; color: #201f1e; }
+  .cs-top { display: flex; justify-content: space-between; margin: 0; font-size: .72rem; }
+  .cs-map { position: relative; height: 6rem; border-radius: .9rem; background: linear-gradient(90deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(0deg, transparent 45%, #fff 45% 55%, transparent 55%), #e8efe4; }
+  .cs-pin { position: absolute; left: 62%; top: 18%; } .cs-car { position: absolute; left: 20%; top: 55%; animation: cs-drive 3s ease-in-out infinite alternate; }
+  @keyframes cs-drive { to { left: 52%; top: 30%; } }
+  .cs-search { margin: 0; font-weight: 800; font-size: .92rem; }
+  .cs-rides, .cs-pay { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .cs-rides :global(span), .cs-pay :global(span) { padding: .2rem .5rem; border-radius: 999px; border: 1px solid #d2d0ce; font-size: .7rem; font-weight: 700; }
+  .cs-rides :global(span.on) { border-color: #0078d4; background: #deecf9; }
+  .cs-fare { margin: 0; font-size: 1.35rem; font-weight: 900; color: #0078d4; }
+  .cs-route { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+  .cs-node { padding: .45rem .7rem; border-radius: 12px; border: 1.5px solid var(--card-line); font-size: .82rem; }
+  .cs-region { border-color: #0078d4; background: var(--pastel-blue); }
+  .cs-arrow { position: relative; width: 2.2rem; height: 3px; background: var(--card-line); }
+  .cs-arrow i { position: absolute; left: 0; top: 50%; width: 9px; height: 9px; border-radius: 99px; background: #0078d4; transform: translate(-50%, -50%); animation: cs-go 1.4s ease-in-out infinite; }
+  .cs-arrow:nth-of-type(4) i { animation-delay: .7s; }
+  @keyframes cs-go { to { left: 100%; } }
+  .cs-facts { display: grid; gap: .5rem; margin: 1rem 0 0; }
+  .cs-facts div { padding: .55rem .75rem; border-radius: 12px; background: var(--pastel-grey); }
+  .cs-facts dt { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .cs-facts dd { margin: .1rem 0 0; font-size: .88rem; }
+  .cs-flagsx :global(code) { padding: .05rem .35rem; border-radius: .3rem; background: var(--card); border: 1px solid var(--card-line); font-size: .78rem; }
+  .cs-trav { display: flex; gap: .5rem; align-items: flex-start; margin-top: .8rem; font-size: .88rem; cursor: pointer; }
+  .cs-trav input { margin-top: .2rem; accent-color: #0078d4; }
+  .cs-travlist { display: grid; gap: .3rem; margin: .5rem 0 0; padding: .7rem .9rem .7rem 2rem; border-radius: 12px; background: var(--pastel-green); font-size: .85rem; }
+  @media (prefers-reduced-motion: reduce) { .cs-car, .cs-arrow i { animation: none; } }
+  [hidden] { display: none !important; }
+</style>

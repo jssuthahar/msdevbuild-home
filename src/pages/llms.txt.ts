@@ -9,6 +9,7 @@ import { SYSTEM_DESIGN, topicCount } from '../data/system-design';
 import { FAQ } from '../data/faq';
 import { loadCatalog } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain, DISCLAIMER } from '../data/python';
+import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 
 export const GET: APIRoute = async () => {
   const { azure, series } = await loadCatalog();
@@ -29,6 +30,20 @@ export const GET: APIRoute = async () => {
     '',
     `## System Design (${topicCount} topics)`,
     ...SYSTEM_DESIGN.map((g) => `- [${g.title}](${SITE.url}/system-design/#${g.id}): ${g.summary}`),
+    '',
+    '## Mobile System Design (free, hands-on)',
+    `Mobile system design taught through real app domains, each designed end to end on Azure for iOS, Android, .NET MAUI, Flutter and React Native developers. The apps in the lessons are invented; no real company is described. Hub: ${SITE.url}/system-design/mobile/`,
+    ...MOBILE_DOMAINS.filter(isLive).flatMap((d) => [
+      `- [${d.code} ${d.page?.heading ?? d.title}](${SITE.url}${domainHref(d)}): ${d.line} ${domainLessons(d).length} lessons${d.exam ? `, a ${d.exam.questions}-question exam and a practice certificate` : ''}.`,
+      // Only taxi booking has a playground (see [domain]/playground.astro).
+      ...(d.slug === 'taxi-booking' ? [`- [${d.title} system design playground](${SITE.url}${domainHref(d)}playground/): run the design in a small city, break it and watch the numbers`] : []),
+    ]),
+    `- Planned domains: ${MOBILE_DOMAINS.filter((d) => !isLive(d)).map((d) => `${d.code} ${d.title}`).join('; ')}`,
+    ...MOBILE_DOMAINS.filter(isLive).flatMap((d) => [
+      '',
+      `### ${d.code} ${d.title} lessons (30-second answers)`,
+      ...domainLessons(d).map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
+    ]),
     '',
     `## Courses (free, ${SITE.url}/courses/)`,
     ...azure.courses.filter((c) => c.status === 'live').map((c) => `- [${c.code}: ${c.name}](${c.url}): ${c.blurb} ${c.lessons} lessons, ${c.questions} practice questions, ${c.labs} labs.`),

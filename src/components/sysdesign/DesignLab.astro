@@ -1,0 +1,114 @@
+---
+/**
+ * "Your turn": the same domain with a different use or problem. The learner picks the building
+ * blocks they would use, checks, gets a reason for every pick, then sees what to keep / add / drop
+ * compared with the base design and a short model answer.
+ */
+import type { DesignChallenge } from '../../data/system-design/mobile/types';
+interface Props { challenges: DesignChallenge[] }
+const { challenges } = Astro.props;
+---
+<div class="dl" data-dl>
+  <div class="dl-tabs" role="tablist" aria-label="Design challenges">
+    {challenges.map((c, i) => <button type="button" role="tab" class="dl-tab" data-dl-tab={i} aria-selected={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{c.icon}</span> {c.title}<i data-dl-star hidden>⭐</i></button>)}
+  </div>
+  {challenges.map((c, i) => (
+    <div class="dl-panel" data-dl-panel={i} hidden={i !== 0}>
+      <p class="dl-problem"><span aria-hidden="true">{c.icon}</span> {c.problem}</p>
+      <p class="dl-ask">Which building blocks belong in your design? Pick all that apply.</p>
+      <div class="dl-picks">
+        {c.picks.map((p) => (
+          <label class="dl-pick" data-right={String(p.right)}>
+            <input type="checkbox" />
+            <span class="dl-pick-txt">{p.label}</span>
+            <span class="dl-why" hidden>{p.why}</span>
+          </label>
+        ))}
+      </div>
+      <div class="dl-ctl">
+        <button type="button" class="dl-btn" data-dl-check>✓ Check my design</button>
+        <button type="button" class="dl-btn dl-ghost" data-dl-reset>↺ Try again</button>
+        <span class="dl-score" data-dl-score role="status" aria-live="polite"></span>
+      </div>
+      <div class="dl-answer" data-dl-answer hidden>
+        <div class="dl-delta">
+          <div class="dl-col dl-keep"><b>✔ Keep</b>{c.changes.keep.map((x) => <span>{x}</span>)}</div>
+          <div class="dl-col dl-add"><b>＋ Add</b>{c.changes.add.map((x) => <span>{x}</span>)}</div>
+          <div class="dl-col dl-drop"><b>－ Drop</b>{c.changes.drop.map((x) => <span>{x}</span>)}</div>
+        </div>
+        <ol class="dl-model">{c.answer.map((a) => <li>{a}</li>)}</ol>
+      </div>
+    </div>
+  ))}
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-dl]')) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-dl-tab]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-dl-panel]')];
+    tabs.forEach((t, i) => t.addEventListener('click', () => { tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t))); panels.forEach((p, k) => (p.hidden = k !== i)); }));
+    panels.forEach((p, i) => {
+      const picks = [...p.querySelectorAll<HTMLLabelElement>('.dl-pick')];
+      const score = p.querySelector<HTMLElement>('[data-dl-score]')!;
+      p.querySelector('[data-dl-check]')!.addEventListener('click', () => {
+        let ok = 0;
+        picks.forEach((l) => {
+          const chosen = l.querySelector('input')!.checked, right = l.dataset.right === 'true';
+          const good = chosen === right; if (good) ok++;
+          l.dataset.result = chosen ? (right ? 'hit' : 'wrong') : (right ? 'miss' : 'skip');
+          l.querySelector<HTMLElement>('.dl-why')!.hidden = false;
+          l.querySelector('input')!.disabled = true;
+        });
+        const all = ok === picks.length;
+        score.textContent = all ? `⭐ Perfect design: ${ok} of ${picks.length}.` : `${ok} of ${picks.length} decisions right. Read the reasons, then try again.`;
+        score.dataset.win = String(all);
+        if (all) tabs[i].querySelector<HTMLElement>('[data-dl-star]')!.hidden = false;
+        const ans = p.querySelector<HTMLElement>('[data-dl-answer]')!;
+        ans.hidden = false; ans.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 350 });
+      });
+      p.querySelector('[data-dl-reset]')!.addEventListener('click', () => {
+        picks.forEach((l) => { delete l.dataset.result; const inp = l.querySelector('input')!; inp.checked = false; inp.disabled = false; l.querySelector<HTMLElement>('.dl-why')!.hidden = true; });
+        p.querySelector<HTMLElement>('[data-dl-answer]')!.hidden = true; score.textContent = '';
+      });
+    });
+  }
+</script>
+
+<style>
+  .dl { margin-top: 1rem; padding: 1rem; border-radius: 20px; border: 1px solid var(--card-line); background: var(--card); }
+  .dl-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .dl-tab { padding: .45rem .8rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .84rem; font-weight: 700; }
+  .dl-tab[aria-selected='true'] { border-color: #0078d4; background: #0078d4; color: #fff; }
+  .dl-tab i { font-style: normal; margin-left: .2rem; }
+  .dl-problem { display: flex; gap: .7rem; align-items: flex-start; margin: 1rem 0 0; padding: .9rem 1rem; border-radius: 14px; background: var(--pastel-lilac); font-weight: 700; line-height: 1.5; }
+  .dl-problem span { font-size: 1.8rem; line-height: 1; }
+  .dl-ask { margin: .8rem 0 .4rem; font-size: .9rem; color: var(--text-muted); }
+  .dl-picks { display: grid; gap: .45rem; }
+  .dl-pick { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; align-items: start; padding: .6rem .8rem; border-radius: 12px; border: 1.5px solid var(--card-line); cursor: pointer; transition: border-color .2s, background .2s; }
+  .dl-pick:has(input:checked) { border-color: #0078d4; background: var(--pastel-blue); }
+  .dl-pick input { margin-top: .2rem; width: 1.05rem; height: 1.05rem; accent-color: #0078d4; }
+  .dl-pick-txt { font-weight: 600; font-size: .92rem; }
+  .dl-why { grid-column: 2; font-size: .82rem; color: var(--text-muted); line-height: 1.45; }
+  .dl-pick[data-result='hit'] { border-color: #107c10; background: var(--pastel-green); }
+  .dl-pick[data-result='hit'] .dl-pick-txt::before { content: '✅ '; }
+  .dl-pick[data-result='wrong'] { border-color: #e5484d; background: #fde7e9; }
+  .dl-pick[data-result='wrong'] .dl-pick-txt::before { content: '❌ '; }
+  .dl-pick[data-result='miss'] { border-color: #c19c00; border-style: dashed; }
+  .dl-pick[data-result='miss'] .dl-pick-txt::before { content: '⚠️ You missed this: '; }
+  .dl-pick[data-result='skip'] { opacity: .75; }
+  .dl-pick[data-result='skip'] .dl-pick-txt::before { content: '👍 Rightly skipped: '; }
+  :global([data-theme='dark']) .dl-pick[data-result='wrong'] { background: #3a1418; }
+  .dl-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
+  .dl-btn { padding: .45rem .9rem; border-radius: 10px; border: 1px solid #0078d4; background: #0078d4; color: #fff; font-weight: 700; font-size: .86rem; }
+  .dl-ghost { background: transparent; color: var(--accent-deep); }
+  .dl-score { font-weight: 800; font-size: .9rem; } .dl-score[data-win='true'] { color: #107c10; }
+  .dl-answer { margin-top: .9rem; }
+  .dl-delta { display: grid; gap: .5rem; }
+  @media (min-width: 700px) { .dl-delta { grid-template-columns: repeat(3, 1fr); } }
+  .dl-col { display: flex; flex-direction: column; gap: .3rem; padding: .7rem .8rem; border-radius: 14px; }
+  .dl-col span { padding: .25rem .55rem; border-radius: 8px; background: var(--card); font-size: .8rem; font-weight: 600; }
+  .dl-keep { background: var(--pastel-blue); } .dl-add { background: var(--pastel-green); } .dl-drop { background: #fde7e9; }
+  :global([data-theme='dark']) .dl-drop { background: #3a1418; }
+  .dl-model { display: grid; gap: .3rem; margin: .7rem 0 0; padding: .8rem 1rem .8rem 2.2rem; border-radius: 14px; border-left: 4px solid #107c10; background: var(--pastel-grey); font-size: .92rem; }
+  [hidden] { display: none !important; }
+</style>

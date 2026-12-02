@@ -1,0 +1,33 @@
+---
+/** Full-screen system playground for a domain (taxi booking for now). */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../../components/python/Breadcrumbs.astro';
+import TaxiPlayground from '../../../../components/sysdesign/TaxiPlayground.astro';
+import { MOBILE_DOMAINS, domainHref, domainLessons, domainName, type SdDomain } from '../../../../data/system-design/mobile';
+import { breadcrumbSchema } from '../../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return MOBILE_DOMAINS.filter((d) => d.slug === 'taxi-booking').map((d) => ({ params: { domain: d.slug }, props: { d } }));
+}
+const { d } = Astro.props as { d: SdDomain };
+const lesson = domainLessons(d)[0];
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: 'Mobile', href: '/system-design/mobile/' }, { name: d.title, href: domainHref(d) }, { name: 'Playground', href: `${domainHref(d)}playground/` }];
+---
+<BaseLayout title={`${domainName(d)} System Design Playground`} description={`Run a live ${d.title.toLowerCase()} system: flip design switches, kill driver apps, trigger outages and surges, and watch match time, duplicates and failures change.`} schema={[breadcrumbSchema(crumbs)]} wide>
+  <section class="mx-auto max-w-7xl px-4 pt-8 pb-12 sm:px-6">
+    <Breadcrumbs items={crumbs} />
+    <div class="pgp-head">
+      <div>
+        <p class="eyebrow text-accent">{d.code} · {d.icon} {d.title} · Playground</p>
+        <h1 class="display mt-1 text-3xl tracking-tight sm:text-4xl">Run the city</h1>
+        <p class="mt-1 text-muted">Every switch is a design decision. Break the system on purpose, then fix it.</p>
+      </div>
+      {lesson && <a href={lesson.href} class="btn btn-outline">📘 Back to the lesson</a>}
+    </div>
+    <TaxiPlayground />
+  </section>
+</BaseLayout>
+
+<style>
+  .pgp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-top: .8rem; }
+</style>

@@ -10,6 +10,7 @@ import { SYSTEM_DESIGN } from '../data/system-design';
 import { FAQ } from '../data/faq';
 import { loadCatalog, KIND_LABEL } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain } from '../data/python';
+import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 
 export interface Entry { t: string; u: string; k: string; x: string }
 
@@ -41,6 +42,20 @@ export const GET: APIRoute = async () => {
   for (const g of SYSTEM_DESIGN) {
     out.push({ t: `System Design: ${g.title}`, u: `/system-design/#${g.id}`, k: 'System Design', x: `${g.title} ${g.summary}`.toLowerCase() });
     for (const t of g.topics) out.push({ t: t.title, u: t.href ?? `/system-design/#${g.id}`, k: `System Design · ${t.level}`, x: `${t.title} ${g.title} system design`.toLowerCase() });
+  }
+  // Mobile System Design
+  out.push({ t: 'Mobile System Design', u: '/system-design/mobile/', k: 'System Design', x: 'mobile system design app architecture azure ios android maui flutter react native offline push' });
+  for (const d of MOBILE_DOMAINS.filter(isLive)) {
+    const x = domainHref(d);
+    const words = `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} mobile system design`.toLowerCase();
+    out.push({ t: `${d.code} ${d.page?.heading ?? d.title}`, u: x, k: 'Mobile System Design course', x: `${words} ${(d.page?.objectives ?? []).join(' ')}`.toLowerCase() });
+    out.push({ t: `${d.code} learning dashboard`, u: `${x}learn/`, k: 'Mobile System Design', x: `${words} dashboard progress lessons` });
+    if (d.slug === 'taxi-booking') out.push({ t: `${d.title} system design playground`, u: `${x}playground/`, k: 'Mobile System Design', x: `${words} playground simulation city game` });
+    if (d.exam) {
+      out.push({ t: `${d.code} exam`, u: `${x}exam/`, k: 'Mobile System Design exam', x: `${words} exam test practice certification` });
+      out.push({ t: `${d.code} certificate`, u: `${x}certificate/`, k: 'Mobile System Design', x: `${words} certificate free verifiable pdf linkedin` });
+    }
+    for (const r of domainLessons(d)) out.push({ t: `${d.code}: ${r.lesson.title}`, u: r.href, k: `Mobile System Design lesson · ${d.code}`, x: `${r.lesson.title} ${r.lesson.seoTitle} ${plain(r.lesson.answer)} ${r.lesson.learn.join(' ')} mobile system design`.toLowerCase() });
   }
   const { items } = await loadCatalog();
   for (const it of items) {

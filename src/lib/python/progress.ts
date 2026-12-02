@@ -61,7 +61,19 @@ const LEVELS = [
   { xp: 360, icon: '🧠', name: 'Problem Solver' },
   { xp: 600, icon: '🏆', name: 'Python Pro' },
 ];
-export function levelFor(xp: number) {
-  const i = LEVELS.reduce((n, l, j) => (xp >= l.xp ? j : n), 0);
-  return { level: i + 1, icon: LEVELS[i].icon, name: LEVELS[i].name };
+/** System Design levels: same XP thresholds (XP is shared across the site), design-themed names. */
+const DESIGN_LEVELS = [
+  { xp: 0, icon: '🧭', name: 'Design Explorer' },
+  { xp: 60, icon: '📐', name: 'Sketcher' },
+  { xp: 180, icon: '🧱', name: 'Builder' },
+  { xp: 360, icon: '🏛️', name: 'System Designer' },
+  { xp: 600, icon: '🏆', name: 'Architect' },
+];
+export type Track = 'python' | 'design';
+/** The track of the current page: System Design pages show design levels, everything else Python's. */
+const trackFromPath = (): Track => (typeof location !== 'undefined' && location.pathname.startsWith('/system-design/') ? 'design' : 'python');
+export function levelFor(xp: number, track: Track = trackFromPath()) {
+  const list = track === 'design' ? DESIGN_LEVELS : LEVELS;
+  const i = list.reduce((n, l, j) => (xp >= l.xp ? j : n), 0);
+  return { level: i + 1, icon: list[i].icon, name: list[i].name };
 }

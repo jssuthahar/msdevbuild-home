@@ -8,6 +8,7 @@ import LegalPage from '../components/LegalPage.astro';
 import { BRAND } from '@msdevbuild/config';
 import { PY_COURSES, CAREERS, courseLessons } from '../data/python';
 import { SYSTEM_DESIGN } from '../data/system-design';
+import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 import { EXAMS } from '../data/python/exam';
 
 const live = PY_COURSES.filter((c) => c.status === 'live');
@@ -63,6 +64,19 @@ const toc: [string, string][] = [
   <h2 id="system-design">System Design</h2>
   <p><a href="/system-design/">System Design hub</a></p>
   <ul>{SYSTEM_DESIGN.map((g) => <li><a href={`/system-design/#${g.id}`}>{g.title}</a>: {g.topics.length} topics</li>)}</ul>
+  <p><a href="/system-design/mobile/">Mobile System Design</a></p>
+  {MOBILE_DOMAINS.filter(isLive).map((d) => {
+    const x = domainHref(d);
+    return (
+      <>
+        <p>
+          <b>{d.code} {d.title}</b>: <a href={x}>Course overview</a> · <a href={`${x}learn/`}>Learning dashboard</a>{d.slug === 'taxi-booking' && <> · <a href={`${x}playground/`}>Playground</a></>}
+          {d.exam && <> · <a href={`${x}exam/`}>Exam</a> · <a href={`${x}certificate/`}>Certificate</a></>}
+        </p>
+        <ul>{domainLessons(d).map((r) => <li><a href={r.href}>{r.lesson.title}</a></li>)}</ul>
+      </>
+    );
+  })}
 
   <h2 id="sites">Other MSDEVBUILD sites</h2>
   <ul>

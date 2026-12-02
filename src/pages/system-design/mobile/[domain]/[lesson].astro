@@ -1,0 +1,412 @@
+---
+/**
+ * A Mobile System Design lesson, in the same learning environment and fixed flow as Azure and
+ * Python lessons (shared @msdevbuild/config learn components):
+ *   30-second answer → Try it [the lesson's simulations] → Start with a question →
+ *   Explain it like I'm 10 → The technical explanation → Real-world scenario → Pro tip →
+ *   Test yourself (quiz) → Questions people ask → Interview questions → Quick revision → Docs.
+ * The Try it tabs come from the domain's design (TAXI_DESIGN) and stay on the page.
+ */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import LearnShell from '@msdevbuild/config/components/learn/LearnShell.astro';
+import SimTabs from '@msdevbuild/config/components/learn/SimTabs.astro';
+import LessonTools from '@msdevbuild/config/components/learn/LessonTools.astro';
+import Breadcrumbs from '../../../../components/python/Breadcrumbs.astro';
+import LessonQuiz from '../../../../components/python/LessonQuiz.astro';
+import PyLearnProgress from '../../../../components/python/PyLearnProgress.astro';
+import AdSlot from '../../../../components/AdSlot.astro';
+import TaxiPlayground from '../../../../components/sysdesign/TaxiPlayground.astro';
+import LoadSim from '../../../../components/sysdesign/LoadSim.astro';
+import TradeoffPicker from '../../../../components/sysdesign/TradeoffPicker.astro';
+import AppAnatomy from '../../../../components/sysdesign/AppAnatomy.astro';
+import CountrySwitcher from '../../../../components/sysdesign/CountrySwitcher.astro';
+import ArchFlow from '../../../../components/sysdesign/ArchFlow.astro';
+import PatternGallery from '../../../../components/sysdesign/PatternGallery.astro';
+import FailureSim from '../../../../components/sysdesign/FailureSim.astro';
+import AiAssistantSim from '../../../../components/sysdesign/AiAssistantSim.astro';
+import AiReview from '../../../../components/sysdesign/AiReview.astro';
+import DesignLab from '../../../../components/sysdesign/DesignLab.astro';
+import SimulateOnAzure from '@msdevbuild/config/components/sim/SimulateOnAzure.astro';
+import type { SimLesson } from '@msdevbuild/config/sim';
+import TAXI_SIM from '../../../../data/sims/global-taxi.json';
+import LIVE_SIM from '../../../../data/sims/live-location.json';
+import PAY_SIM from '../../../../data/sims/payments.json';
+import SURGE_SIM from '../../../../data/sims/surge-pricing.json';
+import MATCH_SIM from '../../../../data/sims/matching.json';
+import STATE_SIM from '../../../../data/sims/trip-state.json';
+import PUSH_SIM from '../../../../data/sims/push.json';
+const SIMS: Record<string, SimLesson> = { 'global-taxi': TAXI_SIM as SimLesson, 'live-location': LIVE_SIM as SimLesson, payments: PAY_SIM as SimLesson, 'surge-pricing': SURGE_SIM as SimLesson, matching: MATCH_SIM as SimLesson, 'trip-state': STATE_SIM as SimLesson, push: PUSH_SIM as SimLesson };
+import { allSdLessons, domainLessons, domainHref, type SdLessonRef, type SimId } from '../../../../data/system-design/mobile';
+import { rich, plain } from '../../../../data/python';
+import { sdLearnCourse, sdLearnChrome } from '../../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema, faqSchema, quizSchema, abs } from '../../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return allSdLessons().map((ref) => ({ params: { domain: ref.domain.slug, lesson: ref.lesson.slug }, props: { ref } }));
+}
+const { ref } = Astro.props as { ref: SdLessonRef };
+const { domain: d, module, lesson: l, index } = ref;
+const D = d.design!;
+const all = domainLessons(d);
+const prev = all[index - 1];
+const next = all[index + 1];
+const key = `${d.slug}/${l.slug}`;
+const x = domainHref(d);
+const crumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'System Design', href: '/system-design/' },
+  { name: 'Mobile', href: '/system-design/mobile/' },
+  { name: d.code, href: x },
+  { name: l.title, href: ref.href },
+];
+const updated = new Date(d.page?.updated ?? '2026-12-02').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const schema = [
+  breadcrumbSchema(crumbs),
+  {
+    '@type': ['TechArticle', 'LearningResource'], '@id': `${abs(ref.href)}#lesson`, headline: l.seoTitle, name: l.title, description: l.description,
+    abstract: plain(l.answer), url: abs(ref.href), author: { '@id': abs('/#person') }, publisher: { '@id': abs('/#organization') },
+    ...(d.page?.updated && { dateModified: d.page.updated }), learningResourceType: 'Lesson', educationalLevel: 'Intermediate',
+    timeRequired: `PT${l.minutes}M`, isAccessibleForFree: true, teaches: l.learn, inLanguage: 'en',
+    about: [{ '@type': 'Thing', name: 'Mobile system design' }, { '@type': 'Thing', name: `${d.title} app system design` }],
+    isPartOf: { '@id': `${abs(x)}#course` }, speakable: { '@type': 'SpeakableSpecification', cssSelector: ['[data-speakable]'] },
+  },
+  quizSchema(`${l.title}: knowledge check`, l.title, l.quiz, 'Intermediate'),
+  faqSchema(l.faq),
+];
+const toc = [
+  { slug: 'simulations', text: 'Try it' },
+  { slug: 'start-with-a-question', text: 'Start with a question' },
+  { slug: 'explain-it-like-im-10', text: "Explain it like I'm 10" },
+  { slug: 'the-technical-explanation', text: 'The technical explanation' },
+  { slug: 'real-world-scenario', text: 'Real-world scenario' },
+  { slug: 'pro-tip', text: 'Pro tip' },
+  { slug: 'knowledge-check', text: 'Test yourself' },
+  { slug: 'questions-people-ask', text: 'Questions people ask' },
+  { slug: 'interview-questions', text: 'Interview questions' },
+  { slug: 'quick-revision', text: 'Quick revision' },
+];
+const TAB: Record<SimId, { icon: string; label: string }> = {
+  azure: { icon: '☁', label: 'Simulate on Azure' },
+  playground: { icon: '🎮', label: 'Playground' },
+  load: { icon: '🎛', label: 'Size the load' },
+  'pick-comm': { icon: '🤔', label: 'Choose a design' },
+  apps: { icon: '📱', label: 'Both apps' },
+  'pick-apps': { icon: '🤔', label: 'One app or two?' },
+  countries: { icon: '🌏', label: 'Switch country' },
+  flow: { icon: '🎬', label: 'Watch the flow' },
+  patterns: { icon: '🧩', label: 'Patterns' },
+  build: { icon: '🧱', label: 'Build it' },
+  breaks: { icon: '💥', label: 'Break it' },
+  assistant: { icon: '🗣️', label: 'AI assistant' },
+  'ai-review': { icon: '🐞', label: 'Review AI code' },
+  lab: { icon: '🧪', label: 'Design lab' },
+  reuse: { icon: '🔁', label: 'Other apps' },
+};
+const tabs = l.tabs.map((id) => ({ id, ...TAB[id] }));
+const tutor = {
+  title: l.title, answer: plain(l.answer), story: plain(l.story), eli10: plain(l.eli10), realWorld: plain(l.realWorld), tip: plain(l.tip),
+  learn: l.learn, explain: l.explain.map(plain), quiz: l.quiz.map((q) => ({ q: q.q, options: q.options, answer: q.answer, why: q.why })),
+  next: next ? { title: next.lesson.title, href: next.href } : null,
+};
+---
+<BaseLayout title={l.seoTitle} description={l.description} schema={schema} ogType="article" learn={sdLearnChrome(d)}>
+  <LearnShell
+    course={sdLearnCourse(d)}
+    currentKey={key}
+    prev={prev && { url: prev.href, title: prev.lesson.title }}
+    next={next && { url: next.href, title: next.lesson.title }}
+    sections={toc}
+    shareText={`${l.title}: a free, hands-on mobile system design lesson`}
+  >
+    <article class="pyl" data-present-root>
+      <div data-slide-skip><Breadcrumbs items={crumbs} /></div>
+      <header class="lh" data-slide-group="intro">
+        <div class="lh-badge" aria-hidden="true"><span>Module</span><b>{d.modules.indexOf(module) + 1}</b></div>
+        <div class="lh-main">
+          <p class="lh-eyebrow">{d.code} · {module.title}</p>
+          <h1 class="lh-title">{l.title}</h1>
+          <p class="lh-chips">
+            <span>⏱ {l.minutes} min</span>
+            <span>🎮 Hands-on</span>
+            <span>☁ Azure</span>
+            <span><time datetime={d.page?.updated}>Updated {updated}</time></span>
+            <span class="lh-done" data-done-chip hidden>✓ Completed</span>
+          </p>
+        </div>
+        <div class="lh-ring" style={`--p:${Math.round(((index + 1) / all.length) * 100)}`} title={`Lesson ${index + 1} of ${all.length}`}>
+          <span><b>{index + 1}</b><small>of {all.length}</small></span>
+        </div>
+      </header>
+      <div class="lh-tools" data-slide-skip><LessonTools lessonKey={key} notesHref={null} /></div>
+
+      <div class="answer-box" data-speakable data-slide-group="intro">
+        <p class="answer-label">⚡ The 30-second answer</p>
+        <p class="answer-text" set:html={rich(l.answer)} />
+        <ul class="pyl-learn">{l.learn.map((t) => <li set:html={rich(t)} />)}</ul>
+      </div>
+
+      <SimTabs tabs={tabs} title="Try it" intro="Play with the design before you read about it. Everything runs on this page.">
+        <Fragment slot="tab-azure">
+          <p class="pyl-tab-intro">No Azure subscription needed. Read the requirement, see the architecture, build it in a mock portal, send a booking through it, then break it.</p>
+          <SimulateOnAzure sim={SIMS[l.sim ?? 'global-taxi']} />
+        </Fragment>
+        <Fragment slot="tab-playground">
+          <p class="pyl-tab-intro">A small city running this design. Flip a switch, kill driver apps, trigger an outage, and watch the numbers. <a href={`${x}playground/`}>Open full screen ↗</a></p>
+          <TaxiPlayground compact />
+        </Fragment>
+        <Fragment slot="tab-load">
+          <p class="pyl-tab-intro">Drag the sliders. One small number on the phone (the GPS interval) changes the whole backend.</p>
+          <LoadSim />
+        </Fragment>
+        <Fragment slot="tab-pick-comm"><TradeoffPicker question={D.comm.question} options={D.comm.options} recommended={D.comm.recommended} /></Fragment>
+        <Fragment slot="tab-apps"><AppAnatomy rider={D.apps.rider} driver={D.apps.driver} compare={D.apps.compare} /></Fragment>
+        <Fragment slot="tab-pick-apps"><TradeoffPicker question={D.appsPick.question} options={D.appsPick.options} recommended={D.appsPick.recommended} /></Fragment>
+        <Fragment slot="tab-countries">
+          <div class="sd-princ">{D.global.principles.map((p) => <div><span aria-hidden="true">{p.icon}</span><b>{p.title}</b><small>{p.text}</small></div>)}</div>
+          <CountrySwitcher countries={D.global.countries} traveller={D.global.traveller} app={D.app} />
+        </Fragment>
+        <Fragment slot="tab-flow">
+          <p class="pyl-tab-intro">Watch one booking travel through the system. Switch flows with the coloured chips. Tap any box.</p>
+          <ArchFlow nodes={D.nodes} steps={D.steps} label="Taxi booking architecture on Azure" />
+          <div class="sd-parts">{D.mobileParts.map((p) => <div><span aria-hidden="true">{p.icon}</span><b>{p.name}</b><small set:html={rich(p.role)} /></div>)}</div>
+        </Fragment>
+        <Fragment slot="tab-patterns"><PatternGallery patterns={D.patterns} /></Fragment>
+        <Fragment slot="tab-build">
+          <p class="pyl-tab-intro">Six boxes are empty. Each shows what it must do. Put the right Azure service in each.</p>
+          <ArchFlow nodes={D.nodes} steps={D.steps} mode="build" slots={D.buildSlots} label="Build the architecture game" />
+        </Fragment>
+        <Fragment slot="tab-breaks">
+          <p class="pyl-tab-intro">Pick a failure. Watch it without the fix, then with it.</p>
+          <FailureSim failures={D.failures} />
+        </Fragment>
+        <Fragment slot="tab-assistant">
+          <div class="sd-aif">{D.aiFeatures.map((f) => <div><span aria-hidden="true">{f.icon}</span><b>{f.name}</b><small>{f.what}</small><em>☁ {f.azure}</em><em class="g">🛡️ {f.guardrail}</em></div>)}</div>
+          <AiAssistantSim examples={D.assistant} />
+        </Fragment>
+        <Fragment slot="tab-ai-review"><AiReview prompt={D.ai.prompt} mistakes={D.ai.mistakes} checklist={D.ai.checklist} /></Fragment>
+        <Fragment slot="tab-lab"><DesignLab challenges={D.challenges} /></Fragment>
+        <Fragment slot="tab-reuse">
+          <div class="sd-reuse">
+            {D.reuse.map((r, i) => (
+              <details open={i === 0}>
+                <summary><span aria-hidden="true">{r.icon}</span> {r.pattern}</summary>
+                <ul>{r.apps.map((a) => <li><span aria-hidden="true">{a.icon}</span><b>{a.app}</b><small>{a.use}</small></li>)}</ul>
+              </details>
+            ))}
+          </div>
+        </Fragment>
+      </SimTabs>
+
+      <p class="lesson-step" aria-hidden="true" data-slide-title="Explanation" data-slide-join>📘 Explanation</p>
+      <div class="lesson">
+        <section class="lesson-section" data-section="visual" aria-label="The idea in three steps">
+          <ol class="ps">
+            <li class="ps-card ps-problem"><span class="ps-ic" aria-hidden="true">😩</span><b>The problem</b><span set:html={rich(l.story)} /></li>
+            <li class="ps-card ps-python"><span class="ps-ic" aria-hidden="true">🏛️</span><b>The design idea</b><span set:html={rich(l.rule)} /></li>
+            <li class="ps-card ps-result"><span class="ps-ic" aria-hidden="true">🎉</span><b>In real life</b><span set:html={rich(l.realWorld)} /></li>
+          </ol>
+        </section>
+
+        <section class="lesson-section lp-step" data-section="story" data-icon="🤔">
+          <h2 id="start-with-a-question">Start with a question</h2>
+          <div class="pyl-story"><span aria-hidden="true">🤔</span><p set:html={rich(l.story)} /></div>
+          <p set:html={rich(l.why)} />
+        </section>
+
+        <section class="lesson-section lp-step" data-section="eli10" data-icon="🧒">
+          <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
+          <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
+        </section>
+
+        <section class="lesson-section lp-step" data-section="technical" data-icon="🔧">
+          <h2 id="the-technical-explanation">The technical explanation</h2>
+          {l.explain.map((p) => <p set:html={rich(p)} />)}
+          {l.table && (
+            <div class="pyl-table">
+              <table>
+                <thead><tr>{l.table.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+                <tbody>{l.table.rows.map((r) => <tr>{r.map((c, i) => (i === 0 ? <th scope="row">{c}</th> : <td>{c}</td>))}</tr>)}</tbody>
+              </table>
+            </div>
+          )}
+          <p class="mt-3">{tabs.map((t) => <a href="#simulations" class="sim-jump" data-sim-tab={t.id}>{t.icon} {t.label}</a>)}</p>
+        </section>
+
+        <section class="lesson-section lp-step" data-section="scenario" data-icon="🏢">
+          <h2 id="real-world-scenario">Real-world scenario</h2>
+          <div class="pyl-scenario"><span aria-hidden="true">🏢</span><p set:html={rich(l.realWorld)} /></div>
+        </section>
+
+        <div class="simple-only pyl-more" data-slide-skip>
+          <span class="text-4xl" aria-hidden="true">🎓</span>
+          <span class="min-w-0 flex-1"><b class="block">Ready for more?</b><span class="text-sm text-muted">The full lesson adds the technical explanation, interview questions and quick revision.</span></span>
+          <button type="button" class="btn btn-outline btn-sm" data-go-full="the-technical-explanation">Show full lesson ❯</button>
+        </div>
+      </div>
+
+      <div data-slide-skip><AdSlot unit="display" /></div>
+
+      <aside id="pro-tip" class="pyl-tip scroll-mt-28" aria-label="Pro tip"><span aria-hidden="true">💡</span><p><b>Pro tip.</b> <span set:html={rich(l.tip)} /></p></aside>
+
+      <h2 id="knowledge-check" data-slide-group="quiz" data-slide-title="Test yourself">Test yourself</h2>
+      <p class="text-muted" data-slide-group="quiz">{l.quiz.length} questions. Get {Math.ceil(l.quiz.length * 0.8)} right and this lesson is marked complete.</p>
+      <div data-slide-group="quiz"><LessonQuiz questions={l.quiz} lessonKey={key} /></div>
+
+      <div class="pyl-done" data-done-box data-slide-group="finish">
+        <p data-done-text>Pass the quiz to complete this lesson.</p>
+        {next ? <a href={next.href} class="btn btn-accent">Next: {next.lesson.title} →</a> : d.exam ? <a href={`${x}exam/`} class="btn btn-accent">Take the {d.code} exam →</a> : <a href={`${x}learn/`} class="btn btn-accent">Back to the {d.code} dashboard →</a>}
+      </div>
+
+      <h2 id="questions-people-ask" data-slide-group="faq" data-slide-title="Questions people ask">Questions people ask</h2>
+      <div class="faq" data-slide-group="faq">
+        {l.faq.map((f) => (<details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a" set:html={rich(f.a)} /></details>))}
+      </div>
+
+      <section class="full-only lesson-section" data-section="interview" aria-labelledby="interview-questions" data-slide-title="Interview questions">
+        <h2 id="interview-questions">Interview questions</h2>
+        <p class="text-muted">How this topic comes up in system design interviews. Answer out loud first, then open the model answer.</p>
+        <div class="faq mt-3">
+          {l.interview.map((q) => (<details class="faq-item"><summary><h3 class="faq-q"><span class={`pyl-lv lv-${q.level}`}>{q.level}</span> {q.q}</h3></summary><p class="faq-a" set:html={rich(q.a)} /></details>))}
+        </div>
+      </section>
+
+      <section class="full-only lesson-section pyl-rev" data-section="revision" aria-labelledby="quick-revision" data-slide-title="Quick revision">
+        <h2 id="quick-revision">Quick revision</h2>
+        <div class="pyl-rev-grid">
+          <div><p class="pyl-rev-h">Remember</p><ul>{[...l.learn, l.tip].map((t) => <li set:html={rich(t)} />)}</ul></div>
+          <div class="pyl-rule"><p class="pyl-rev-h">One line to remember</p><p class="pyl-rule-t">“{l.rule}”</p></div>
+        </div>
+      </section>
+
+      <h2 id="official-documentation" data-slide-group="docs" data-slide-title="Official documentation">Official documentation</h2>
+      <ul class="pyl-list" data-slide-group="docs">{l.docs.map((doc) => <li><a href={doc.href} rel="noopener" target="_blank">{doc.label}</a> <span class="text-muted">(Microsoft Learn)</span></li>)}</ul>
+
+      <div data-slide-skip><AdSlot unit="multiplex" /></div>
+    </article>
+
+    <nav slot="aside" aria-label="On this page" class="pyl-toc">
+      <p class="pyl-toc-h">On this page</p>
+      <ol>{toc.map((t) => <li><a href={`#${t.slug}`}>{t.text}</a></li>)}</ol>
+    </nav>
+  </LearnShell>
+  <PyLearnProgress />
+  <script type="application/json" id="nim-lesson" set:html={JSON.stringify(tutor).replace(/</g, '\\u003c')} />
+</BaseLayout>
+
+<script>
+  import { load, update, lessonKey } from '../../../../lib/python/progress';
+  const [domain, slug] = location.pathname.split('/').filter(Boolean).slice(2, 4);
+  const key = lessonKey(domain, slug);
+  update((p) => { p.last = { href: location.pathname, title: document.querySelector('h1')!.textContent! }; });
+  function paint() {
+    const me = load().lessons[key];
+    document.querySelector<HTMLElement>('[data-done-chip]')!.hidden = !me?.done;
+    document.querySelector<HTMLElement>('[data-done-box]')!.dataset.done = String(!!me?.done);
+    document.querySelector('[data-done-text]')!.textContent = me?.done ? '✓ Lesson complete. One step closer to designing it yourself.' : 'Pass the quiz to complete this lesson.';
+  }
+  paint();
+  window.addEventListener('pyprogress', paint);
+</script>
+
+<style>
+  /* Same lesson styles as the Python and Azure lessons. */
+  .pyl { max-width: 56rem; }
+  .pyl :global(h2) { margin: 2.6rem 0 .8rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; scroll-margin-top: calc(var(--header-h) + 3.5rem); }
+  .pyl :global(h3) { margin: 1.5rem 0 .6rem; font-size: 1.1rem; font-weight: 700; }
+  .pyl > p { line-height: 1.75; margin-top: .6rem; }
+  .pyl :global(:is(p, li, td) > code), .pyl :global(.faq-a code), .pyl :global(.answer-text code) { padding: .1rem .35rem; border-radius: .35rem; background: var(--pastel-grey); border: 1px solid var(--card-line); font-size: .88em; }
+  .answer-box { margin-top: 1.4rem; padding: 1.15rem 1.3rem; border-radius: 16px; border: 1px solid var(--card-line); border-left: 5px solid var(--accent); background: var(--pastel-blue); font-size: 1.07rem; line-height: 1.65; }
+  .answer-label { margin: 0 0 .35rem; font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-deep); }
+  .pyl-learn { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; }
+  .pyl-learn li { padding: .2rem .65rem; border-radius: 999px; background: var(--card); border: 1px solid var(--card-line); font-size: .85rem; }
+  .pyl-learn li::before { content: '✓ '; color: var(--ok); font-weight: 800; }
+  .pyl-tab-intro { margin: 1rem 0 .2rem; color: var(--text-muted); }
+  .pyl-tab-intro a { font-weight: 700; color: var(--accent); }
+  .pyl-story, .pyl-eli, .pyl-scenario, .pyl-tip { display: flex; gap: .9rem; align-items: flex-start; padding: 1.1rem 1.25rem; border-radius: 16px; border: 1px solid var(--card-line); line-height: 1.7; }
+  :is(.pyl-story, .pyl-eli, .pyl-scenario, .pyl-tip) > span { flex: none; font-size: 1.8rem; line-height: 1; }
+  :is(.pyl-story, .pyl-eli, .pyl-scenario, .pyl-tip) p { margin: 0; }
+  .pyl-story { background: var(--pastel-lilac); font-size: 1.05rem; }
+  .pyl-eli { background: var(--pastel-green); }
+  .pyl-scenario { background: var(--card); }
+  .pyl-tip { background: var(--pastel-yellow); border-left: 5px solid #c19c00; margin-top: 2rem; }
+  .lesson-section p { line-height: 1.75; margin-top: .6rem; }
+  .pyl-table { overflow-x: auto; margin-top: 1rem; border-radius: 12px; border: 1px solid var(--card-line); }
+  .pyl-table table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .pyl-table :is(th, td) { padding: .55rem .8rem; border-bottom: 1px solid var(--card-line); text-align: left; }
+  .pyl-table thead th { background: var(--pastel-grey); font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+  .pyl-table tr:last-child > * { border-bottom: 0; }
+  .pyl-list { display: grid; gap: .35rem; padding-left: 1.2rem; list-style: disc; }
+  .pyl-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2rem; padding: 1.1rem 1.25rem; border-radius: 16px; border: 1.5px dashed var(--card-line); }
+  .pyl-done p { margin: 0; font-weight: 700; }
+  .pyl-done :global(.btn) { max-width: 100%; white-space: normal; text-align: center; }
+  .pyl-done[data-done='true'] { border-style: solid; border-color: var(--ok); background: var(--pastel-green); }
+  .sim-jump { display: inline-flex; align-items: center; gap: .4rem; margin: .2rem .3rem .2rem 0; border-radius: 6px; background: #107c10; padding: .5rem 1rem; font-size: .9rem; font-weight: 600; color: #fff !important; text-decoration: none !important; }
+  :global(html:not([data-view='simple'])) .pyl-more { display: none; }
+  .lh { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.1rem; margin-top: 1rem; padding: 1.3rem 1.4rem; border-radius: 22px; overflow: hidden; color: #fff; background: radial-gradient(30rem 14rem at 100% 0%, rgb(0 183 195 / .45), transparent 70%), radial-gradient(24rem 12rem at 0% 100%, rgb(255 215 94 / .25), transparent 70%), linear-gradient(135deg, #0b2a4a, #0b1526); box-shadow: 0 24px 50px -28px rgb(0 30 70 / .7); }
+  .lh::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgb(255 255 255 / .07) 1px, transparent 1px); background-size: 18px 18px; pointer-events: none; }
+  .lh-badge { position: relative; z-index: 1; display: grid; place-items: center; width: 4.4rem; height: 4.4rem; border-radius: 18px; background: linear-gradient(135deg, #ffd75e, #ffb020); color: #2a1c00; text-align: center; line-height: 1; box-shadow: 0 10px 22px -10px #ffb020; }
+  .lh-badge span { font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .lh-badge b { display: block; font-size: 1.8rem; font-weight: 900; }
+  .lh-main { position: relative; z-index: 1; min-width: 0; }
+  .lh-eyebrow { font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8fe3f0; }
+  .lh-title { margin-top: .2rem; font-size: clamp(1.8rem, 3.6vw, 2.6rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+  .lh-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+  .lh-chips span { padding: .2rem .65rem; border-radius: 999px; background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .18); font-size: .78rem; font-weight: 600; color: #dbe7f5; }
+  .lh-chips .lh-done { background: #10b981; border-color: #10b981; color: #fff; }
+  .lh-ring { position: relative; z-index: 1; display: grid; place-items: center; width: 4.6rem; height: 4.6rem; border-radius: 999px; background: conic-gradient(#5fd4e6 calc(var(--p) * 1%), rgb(255 255 255 / .12) 0); }
+  .lh-ring > span { display: grid; place-items: center; width: 3.7rem; height: 3.7rem; border-radius: 999px; background: #0b1c33; line-height: 1; }
+  .lh-ring b { font-size: 1.3rem; } .lh-ring small { font-size: .62rem; color: #9fb4cf; }
+  @media (max-width: 640px) { .lh { grid-template-columns: 1fr; } .lh-badge, .lh-ring { display: none; } }
+  .lh-tools { margin-top: .9rem; }
+  .lh-tools :global(.lesson-tools) { gap: .4rem !important; margin-top: 0 !important; padding: .45rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .lh-tools :global(.lesson-tools > button), .lh-tools :global(.lesson-tools .view-switch) { font-size: .8rem !important; }
+  .lh-tools :global(.lesson-tools > button) { padding: .4rem .8rem !important; }
+  .lh-tools :global(.view-switch button) { padding: .3rem .75rem !important; }
+  .lp-step { position: relative; padding-left: 3.4rem; }
+  .lp-step::before { content: attr(data-icon); position: absolute; left: 0; top: 2rem; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 999px; background: var(--card); border: 2px solid var(--accent); font-size: 1.15rem; box-shadow: 0 6px 14px -8px var(--accent); z-index: 1; }
+  .lp-step::after { content: ''; position: absolute; left: 1.15rem; top: 4.4rem; bottom: -2.2rem; width: 2px; background: linear-gradient(var(--accent), transparent); opacity: .35; }
+  .lp-step[data-section='scenario']::after { display: none; }
+  .lp-step :global(h2) { margin-top: 2.2rem !important; }
+  @media (max-width: 640px) { .lp-step { padding-left: 0; } .lp-step::before, .lp-step::after { display: none; } }
+  .lesson-step { margin-top: 2.6rem; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-deep); }
+  .ps { display: grid; gap: .8rem; margin-top: .8rem; }
+  @media (min-width: 900px) { .ps { grid-template-columns: repeat(3, 1fr); } }
+  .ps-card { position: relative; display: flex; flex-direction: column; gap: .4rem; padding: 1rem 1.1rem 1.1rem; border-radius: 18px; border: 1px solid var(--card-line); line-height: 1.55; font-size: .95rem; opacity: 0; transform: translateY(18px); animation: ps-in .6s cubic-bezier(.3, 1.4, .5, 1) forwards; }
+  .ps-card:nth-child(2) { animation-delay: .35s; } .ps-card:nth-child(3) { animation-delay: .7s; }
+  @keyframes ps-in { to { opacity: 1; transform: none; } }
+  @media (min-width: 900px) { .ps-card:not(:last-child)::after { content: '➜'; position: absolute; right: -.95rem; top: 42%; z-index: 1; font-size: 1.2rem; font-weight: 900; color: var(--accent); animation: ps-nudge 1.4s ease-in-out infinite; } }
+  @keyframes ps-nudge { 50% { transform: translateX(4px); } }
+  .ps-ic { font-size: 2.2rem; line-height: 1; animation: ps-bob 3s ease-in-out infinite; }
+  @keyframes ps-bob { 50% { transform: translateY(-5px) rotate(-4deg); } }
+  .ps-problem { background: linear-gradient(160deg, #fde7e9, var(--bg)); } .ps-python { background: linear-gradient(160deg, var(--pastel-blue), var(--bg)); } .ps-result { background: linear-gradient(160deg, var(--pastel-green), var(--bg)); }
+  :global([data-theme='dark']) .ps-problem { background: linear-gradient(160deg, #3a1418, var(--bg)); }
+  .ps-python span:last-child { font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .ps-card, .ps-ic, .ps-card::after { animation: none !important; opacity: 1; transform: none; } }
+  .pyl-more { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 2rem; padding: 1.1rem 1.25rem; border-radius: 16px; background: var(--pastel-blue); }
+  .pyl-lv { display: inline-block; margin-right: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .68rem; font-weight: 800; text-transform: uppercase; vertical-align: middle; }
+  .lv-beginner { background: var(--pastel-green); color: var(--ok); } .lv-intermediate { background: var(--pastel-lilac); color: #6b3fd4; } .lv-advanced { background: var(--pastel-yellow); color: #8a5a00; }
+  .pyl-rev-grid { display: grid; gap: 1rem; margin-top: .8rem; }
+  @media (min-width: 800px) { .pyl-rev-grid { grid-template-columns: 1.2fr 1fr; } }
+  .pyl-rev-grid > div { padding: 1rem 1.1rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .pyl-rev-h { font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: .4rem; }
+  .pyl-rev ul { display: grid; gap: .35rem; padding-left: 1.1rem; list-style: disc; }
+  .pyl-rule { background: linear-gradient(150deg, #0078d4, #0b2a4a) !important; color: #fff; }
+  .pyl-rule .pyl-rev-h { color: #9fd0f5; }
+  .pyl-rule-t { font-size: 1.15rem; font-weight: 800; line-height: 1.4; }
+  .pyl-toc-h { font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .pyl-toc ol { margin-top: .5rem; display: grid; gap: .3rem; font-size: .88rem; border-left: 2px solid var(--card-line); }
+  .pyl-toc a { display: block; padding: .15rem 0 .15rem .8rem; color: var(--text-muted); }
+  .pyl-toc a:hover { color: var(--accent); }
+  /* Try it extras */
+  .sd-princ, .sd-parts, .sd-aif { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .6rem; margin-top: 1rem; }
+  :is(.sd-princ, .sd-parts, .sd-aif) > div { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .8rem; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); }
+  :is(.sd-princ, .sd-parts, .sd-aif) span { font-size: 1.4rem; } :is(.sd-princ, .sd-parts, .sd-aif) b { font-size: .88rem; } :is(.sd-princ, .sd-parts, .sd-aif) small { font-size: .78rem; color: var(--text-muted); line-height: 1.4; }
+  .sd-aif em { margin-top: .25rem; padding: .25rem .45rem; border-radius: 8px; background: var(--pastel-blue); font-size: .72rem; font-style: normal; } .sd-aif em.g { background: var(--pastel-green); }
+  .sd-reuse { display: grid; gap: .5rem; margin-top: 1rem; }
+  @media (min-width: 760px) { .sd-reuse { grid-template-columns: 1fr 1fr; } }
+  .sd-reuse details { border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); }
+  .sd-reuse summary { cursor: pointer; padding: .7rem .9rem; font-weight: 800; }
+  .sd-reuse ul { display: grid; gap: .4rem; margin: 0; padding: .2rem .9rem .8rem; list-style: none; }
+  .sd-reuse li { display: grid; grid-template-columns: auto 1fr; gap: 0 .6rem; }
+  .sd-reuse li span { grid-row: span 2; font-size: 1.3rem; } .sd-reuse li b { font-size: .86rem; } .sd-reuse li small { font-size: .78rem; color: var(--text-muted); }
+</style>

@@ -10,11 +10,14 @@ const schema = [{
   '@type': 'CollectionPage',
   name: 'System Design',
   url: 'https://www.msdevbuild.com/system-design/',
-  hasPart: SYSTEM_DESIGN.map((g) => ({ '@type': 'CreativeWorkSeries', name: g.title, description: g.summary })),
+  hasPart: [
+    ...SYSTEM_DESIGN.map((g) => ({ '@type': 'CreativeWorkSeries', name: g.title, description: g.summary })),
+    { '@type': 'CollectionPage', name: 'Mobile System Design', url: 'https://www.msdevbuild.com/system-design/mobile/' },
+  ],
 }];
 ---
 <BaseLayout
-  title="System Design"
+  title="System Design Topics, Mapped to Azure"
   description={`System design by topic: fundamentals, building blocks, patterns, case studies, AI and mobile design, each mapped to Azure. ${topicCount} free topics.`}
   schema={schema}
 >
@@ -28,6 +31,11 @@ const schema = [{
     <nav class="mt-6 flex flex-wrap gap-2" aria-label="Topic groups">
       {SYSTEM_DESIGN.map((g) => <a href={`#${g.id}`} class="chip hover:border-[var(--accent)]">{g.icon} {g.title}</a>)}
     </nav>
+    <a href="/system-design/mobile/" class="sd-next-level">
+      <span class="sd-nl-ic" aria-hidden="true">📱</span>
+      <span class="min-w-0 flex-1"><span class="sd-nl-eyebrow">Next level · New</span><b class="block text-lg">Mobile System Design</b><span class="text-sm text-muted">Real apps, designed end to end on Azure. Start with the taxi booking domain: animated flows, build-it games, failure drills.</span></span>
+      <span class="sd-nl-go">Start →</span>
+    </a>
     <SupportCoffee variant="strip" class="mt-6 max-w-3xl" />
   </section>
 
@@ -71,6 +79,13 @@ const schema = [{
 </BaseLayout>
 
 <style>
+  .sd-next-level { display: flex; align-items: center; gap: 1rem; max-width: 48rem; margin-top: 1.4rem; padding: 1rem 1.2rem; border-radius: 18px; border: 2px solid #0078d4; background: linear-gradient(150deg, var(--pastel-blue), var(--card)); transition: transform .2s, box-shadow .2s; }
+  .sd-next-level:hover { transform: translateY(-3px); box-shadow: 0 16px 32px -20px #0078d4; }
+  .sd-nl-ic { display: grid; place-items: center; flex: none; width: 3.4rem; height: 3.4rem; border-radius: 16px; background: linear-gradient(135deg, #0078d4, #0b2a4a); font-size: 1.7rem; animation: sd-nl 2.4s ease-in-out infinite; }
+  @keyframes sd-nl { 50% { transform: translateY(-4px) rotate(-5deg); } }
+  .sd-nl-eyebrow { font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-deep); }
+  .sd-nl-go { font-weight: 800; color: #0078d4; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .sd-nl-ic { animation: none; } }
   .topic { display: flex; height: 100%; flex-direction: column; gap: .5rem; padding: 1rem; border-radius: .9rem; border: 1px solid var(--border); background: var(--glass); }
   .topic:not(.topic-live) { opacity: .8; }
   .topic-live:hover { border-color: var(--accent); }

@@ -1,0 +1,196 @@
+{
+  "id": "global-taxi",
+  "title": "Global taxi booking",
+  "currency": "RM",
+  "pricesNote": "Illustrative prices to compare designs, not a quote. Check the Azure pricing calculator for real numbers.",
+  "requirement": {
+    "story": "Priya lands at 11 pm and taps Book. In the next 10 seconds the system must find a free driver near her, across a river and in a country with its own region, and it must never book her twice, even when her signal drops in the lift.",
+    "functional": [
+      "Rider books a ride; the system offers it to the best nearby driver",
+      "Driver phones stream GPS; riders see the car live",
+      "Every booking happens exactly once, even when the app retries",
+      "Each country is served from a nearby Azure region, with a backup region"
+    ],
+    "nonFunctional": [
+      { "label": "Match time", "target": "p95 < 10 s" },
+      { "label": "Booking API", "target": "p95 < 300 ms" },
+      { "label": "Availability", "target": "99.95%" },
+      { "label": "Location load", "target": "250k events/s" },
+      { "label": "Security", "target": "No secrets in code" }
+    ]
+  },
+  "services": [
+    { "id": "rider", "name": "Rider app", "icon": "🙋", "service": "iOS / Android", "role": "Books rides and shows the live car.", "why": "Sends commands with an idempotency key and re-syncs after every reconnect.", "x": 80, "y": 150, "kind": "user" },
+    { "id": "driver", "name": "Driver app", "icon": "🚕", "service": "iOS / Android", "role": "Streams GPS and accepts offers.", "why": "Keeps one WebSocket open and buffers GPS when offline.", "x": 80, "y": 470, "kind": "user" },
+    { "id": "entra", "name": "Sign-in", "icon": "🔑", "service": "Microsoft Entra External ID", "role": "Signs riders and drivers in and issues tokens.", "why": "API Management checks these tokens before any booking.", "x": 250, "y": 55 },
+    { "id": "fd", "name": "Global entry + WAF", "icon": "🌐", "service": "Azure Front Door", "role": "One global address; TLS at the edge; WAF; routes to the healthy region.", "why": "Bad traffic is stopped at the edge and users reach the nearest region.", "x": 250, "y": 260 },
+    { "id": "apim", "name": "API gateway", "icon": "🚪", "service": "Azure API Management", "role": "Checks tokens, rate-limits users, balances across a backend pool.", "why": "One place for security and limits; its backend pool can fail over to the other region.", "x": 430, "y": 260 },
+    { "id": "trip", "name": "Trip service", "icon": "🧾", "service": "Azure Container Apps", "role": "Creates trips and owns the trip state machine (Southeast Asia).", "why": "Checks the idempotency key so a retry never creates a second trip.", "x": 610, "y": 175 },
+    { "id": "tripb", "name": "Trip service · B", "icon": "🧾", "service": "Container Apps (Malaysia West)", "role": "The same service in the backup region.", "why": "Takes over when the primary region is down.", "x": 610, "y": 55 },
+    { "id": "match", "name": "Matching", "icon": "🎯", "service": "Azure Container Apps", "role": "Finds the best free driver.", "why": "Uses live positions from Redis and drive time from Azure Maps.", "x": 610, "y": 340 },
+    { "id": "pubsub", "name": "Live connections", "icon": "🔌", "service": "Azure Web PubSub", "role": "One WebSocket per open app; pushes offers and trip updates.", "why": "Its event listener streams driver GPS into Event Hubs without a web tier.", "x": 300, "y": 470 },
+    { "id": "eh", "name": "Location stream", "icon": "🌊", "service": "Azure Event Hubs", "role": "Takes the GPS stream, partitioned by city.", "why": "Absorbs 250k events a second and lets consumers read at their own pace.", "x": 470, "y": 560 },
+    { "id": "loc", "name": "Location service", "icon": "📍", "service": "Azure Container Apps", "role": "Keeps only the latest point per driver.", "why": "Turns a firehose into a small, fresh index.", "x": 650, "y": 560 },
+    { "id": "redis", "name": "Live driver index", "icon": "⚡", "service": "Azure Managed Redis", "role": "Driver positions in a geo index with an expiry.", "why": "Answers 'free drivers within 3 km' in milliseconds and forgets silent phones.", "x": 860, "y": 300 },
+    { "id": "cosmos", "name": "Trips database", "icon": "🗄️", "service": "Azure Cosmos DB", "role": "Durable trips, partitioned by city, replicated to the backup region.", "why": "The source of truth that survives a region outage.", "x": 860, "y": 120 },
+    { "id": "maps", "name": "Routes and ETA", "icon": "🗺️", "service": "Azure Maps", "role": "Drive-time ETA between drivers and the rider.", "why": "Straight-line distance lies when there is a river.", "x": 860, "y": 420 },
+    { "id": "kv", "name": "Secrets", "icon": "🗝️", "service": "Azure Key Vault", "role": "Holds the payment provider key.", "why": "Read with a managed identity, so no secret lives in code or config.", "x": 860, "y": 535 },
+    { "id": "appi", "name": "Monitoring", "icon": "📈", "service": "Application Insights", "role": "Traces every booking across services.", "why": "When something breaks at 2 am, this shows where.", "x": 430, "y": 55 }
+  ],
+  "links": [
+    { "from": "rider", "to": "entra" },
+    { "from": "rider", "to": "fd" },
+    { "from": "fd", "to": "apim" },
+    { "from": "apim", "to": "trip" },
+    { "from": "apim", "to": "tripb" },
+    { "from": "trip", "to": "cosmos" },
+    { "from": "tripb", "to": "cosmos" },
+    { "from": "trip", "to": "kv" },
+    { "from": "tripb", "to": "kv" },
+    { "from": "tripb", "to": "match" },
+    { "from": "trip", "to": "match" },
+    { "from": "match", "to": "redis" },
+    { "from": "match", "to": "maps" },
+    { "from": "match", "to": "pubsub" },
+    { "from": "pubsub", "to": "rider" },
+    { "from": "driver", "to": "pubsub" },
+    { "from": "pubsub", "to": "eh" },
+    { "from": "eh", "to": "loc" },
+    { "from": "loc", "to": "redis" },
+    { "from": "apim", "to": "appi" }
+  ],
+  "build": [
+    {
+      "service": "fd", "blade": "Create a Front Door profile", "deploySecs": 5,
+      "fields": [
+        { "key": "tier", "label": "Tier", "type": "select", "default": "Premium", "options": ["Standard", "Premium"], "why": "Premium adds managed WAF rule sets and Private Link to your origins." },
+        { "key": "waf", "label": "WAF managed rules", "type": "toggle", "default": true, "why": "Blocks common attacks and bad bots at the edge, before they cost you anything." },
+        { "key": "probe", "label": "Health probe interval", "type": "number", "default": 30, "unit": "seconds", "why": "How quickly Front Door notices a sick region." }
+      ]
+    },
+    {
+      "service": "apim", "blade": "Create API Management service", "deploySecs": 6,
+      "fields": [
+        { "key": "tier", "label": "Pricing tier", "type": "select", "default": "Standard v2", "options": ["Developer", "Basic v2", "Standard v2", "Premium"], "why": "v2 tiers deploy fast and scale; Developer has no SLA and is for testing only." },
+        { "key": "rateLimit", "label": "Rate limit per user", "type": "number", "default": 10, "unit": "bookings / min", "why": "Stops retry storms and bots from crowding out real riders." },
+        { "key": "backends", "label": "Trip service backend", "type": "select", "default": "Pool: Southeast Asia + Malaysia West", "options": ["Southeast Asia only", "Pool: Southeast Asia + Malaysia West"], "why": "A backend pool with priority and a circuit breaker fails over when one region is down." },
+        { "key": "jwt", "label": "Validate Entra tokens", "type": "toggle", "default": true, "why": "Only signed-in users can book." }
+      ]
+    },
+    {
+      "service": "trip", "blade": "Create Container App: trip-service", "deploySecs": 4,
+      "fields": [
+        { "key": "minReplicas", "label": "Min replicas", "type": "number", "default": 2, "why": "Two copies so one crash never stops bookings." },
+        { "key": "autoscale", "label": "Autoscale on HTTP load", "type": "toggle", "default": true, "why": "Adds replicas when bookings spike (a KEDA scale rule)." },
+        { "key": "auth", "label": "Connect to Cosmos DB with", "type": "select", "default": "Managed identity (Entra ID)", "options": ["Managed identity (Entra ID)", "Connection string in app settings"], "why": "A managed identity has no key to leak or rotate." },
+        { "key": "idempotency", "label": "Check Idempotency-Key", "type": "toggle", "default": true, "why": "A repeated key returns the existing trip instead of creating a new one." }
+      ]
+    },
+    {
+      "service": "pubsub", "blade": "Create Web PubSub service", "deploySecs": 3,
+      "fields": [
+        { "key": "tier", "label": "Tier", "type": "select", "default": "Standard", "options": ["Free", "Standard", "Premium"], "why": "Free is for tests; Standard is for production traffic." },
+        { "key": "units", "label": "Units", "type": "number", "default": 1, "why": "One unit holds 1,000 concurrent connections; add units as drivers grow." },
+        { "key": "listener", "label": "Event listener to Event Hubs", "type": "toggle", "default": true, "why": "Streams driver GPS straight to Event Hubs, so no web server takes the load." }
+      ]
+    },
+    {
+      "service": "eh", "blade": "Create Event Hubs namespace", "deploySecs": 3,
+      "fields": [
+        { "key": "tier", "label": "Pricing tier", "type": "select", "default": "Standard", "options": ["Basic", "Standard", "Premium"], "why": "Standard supports consumer groups and up to 40 throughput units." },
+        { "key": "tu", "label": "Throughput units", "type": "number", "default": 20, "why": "1 unit takes 1 MB/s or 1,000 events/s in." },
+        { "key": "partitions", "label": "Partitions", "type": "number", "default": 32, "why": "Partition by city so one busy city does not slow the others." }
+      ]
+    },
+    {
+      "service": "redis", "blade": "Create Azure Managed Redis", "deploySecs": 4,
+      "fields": [
+        { "key": "tier", "label": "Performance", "type": "select", "default": "Balanced", "options": ["Memory Optimized", "Balanced", "Compute Optimized"], "why": "Balanced fits a geo index with many small, fast writes." },
+        { "key": "ttl", "label": "Driver position expiry", "type": "select", "default": "30 seconds", "options": ["30 seconds", "5 minutes", "Never"], "why": "A driver who stops pinging should stop getting offers." }
+      ]
+    },
+    {
+      "service": "cosmos", "blade": "Create Azure Cosmos DB account", "deploySecs": 5,
+      "fields": [
+        { "key": "api", "label": "API", "type": "select", "default": "NoSQL", "options": ["NoSQL", "MongoDB", "Cassandra"], "why": "NoSQL fits trip documents and change feed." },
+        { "key": "pk", "label": "Partition key", "type": "text", "default": "/cityId", "why": "Spreads trips by city; queries for one city stay in one partition." },
+        { "key": "regions", "label": "Regions", "type": "select", "default": "Southeast Asia + Malaysia West", "options": ["Southeast Asia only", "Southeast Asia + Malaysia West"], "why": "A replica in the backup region keeps trips safe in an outage." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "ru", "label": "Cosmos DB", "unit": "request units" },
+    { "id": "msgs", "label": "Live messages", "unit": "WebSocket messages" }
+  ],
+  "run": {
+    "request": "Priya taps Book: Airport T3 → City centre",
+    "hops": [
+      { "from": "rider", "to": "fd", "label": "Book (HTTPS)", "ms": 35, "cost": 0.08, "note": "TLS ends at the nearest Front Door edge; the WAF checks the request." },
+      { "from": "fd", "to": "apim", "label": "Route to region", "ms": 10, "cost": 0.15, "note": "Front Door sends the call to the healthy region." },
+      { "from": "apim", "to": "trip", "label": "Token ✓ · limit ✓", "ms": 8, "cost": 0.02, "note": "API Management validates the Entra token and the per-user rate limit." },
+      { "from": "trip", "to": "kv", "label": "Read secret", "ms": 6, "cost": 0.01, "note": "The trip service reads the payment key from Key Vault with its managed identity." },
+      { "from": "trip", "to": "cosmos", "label": "Save REQUESTED", "ms": 12, "cost": 0.12, "values": { "ru": 10 }, "note": "The trip is saved with the idempotency key." },
+      { "from": "trip", "to": "match", "label": "Find driver", "ms": 3, "cost": 0.01, "note": "Matching starts." },
+      { "from": "match", "to": "redis", "label": "Drivers within 3 km", "ms": 2, "cost": 0.01, "note": "Redis returns 10 free drivers in milliseconds." },
+      { "from": "match", "to": "maps", "label": "Drive-time ETA", "ms": 140, "cost": 2.1, "note": "Azure Maps ranks them by real drive time." },
+      { "from": "match", "to": "pubsub", "label": "Offer to driver", "ms": 35, "cost": 0.02, "values": { "msgs": 1 }, "note": "The best driver gets the offer over their open WebSocket." },
+      { "from": "pubsub", "to": "rider", "label": "Driver matched", "ms": 60, "cost": 0.02, "values": { "msgs": 1 }, "note": "The driver accepted; Priya sees the car on the map." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "region", "label": "Region down (Southeast Asia)", "icon": "🌩️", "kind": "failure",
+      "effect": { "type": "block", "at": 2, "status": 503, "tone": "red", "sound": "error", "message": "The trip service only runs in Southeast Asia. The region is down, so every booking fails with 503." },
+      "guard": { "field": "apim.backends", "equals": "Pool: Southeast Asia + Malaysia West", "effect": { "type": "reroute", "at": 2, "rerouteTo": "tripb", "addMs": 45, "tone": "green", "sound": "whoosh", "message": "The backend pool's circuit breaker opened and sent the booking to Malaysia West. Riders notice nothing." } }
+    },
+    {
+      "id": "retry", "label": "Network drop, app retries", "icon": "📶", "kind": "failure",
+      "effect": { "type": "duplicate", "at": 4, "tone": "red", "sound": "error", "message": "The retry created a second trip: two drivers, two card holds." },
+      "guard": { "field": "trip.idempotency", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 4, "tone": "green", "sound": "coin", "message": "Same Idempotency-Key: the trip service returned the existing trip. One trip, one charge." } }
+    },
+    {
+      "id": "spike", "label": "10× booking spike", "icon": "🎆", "kind": "failure",
+      "effect": { "type": "block", "at": 2, "status": 503, "tone": "red", "sound": "error", "message": "Two fixed replicas are overloaded. Bookings time out with 503." },
+      "guard": { "field": "trip.autoscale", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 280, "tone": "amber", "sound": "whoosh", "message": "Container Apps added replicas. Requests waited about 300 ms, none failed." } }
+    },
+    {
+      "id": "killed", "label": "Driver apps killed by the OS", "icon": "💀", "kind": "failure",
+      "effect": { "type": "slow", "at": 8, "addMs": 15000, "tone": "amber", "sound": "error", "message": "Dead phones never expire from the index. The offer waited 15 s for a phone that is off, then went to the next driver." },
+      "guard": { "field": "redis.ttl", "equals": "30 seconds", "effect": { "type": "slow", "at": 6, "addMs": 0, "tone": "green", "sound": "coin", "message": "Silent drivers expired after 30 s, so only live drivers were offered the trip." } }
+    },
+    {
+      "id": "rotate", "label": "Database key rotated", "icon": "🔁", "kind": "failure",
+      "effect": { "type": "block", "at": 4, "status": 401, "tone": "red", "sound": "error", "message": "The connection string in app settings is now wrong. Cosmos DB returns 401 and no trip can be saved." },
+      "guard": { "field": "trip.auth", "equals": "Managed identity (Entra ID)", "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "green", "sound": "coin", "message": "The managed identity has no key to rotate. Bookings carry on." } }
+    },
+    {
+      "id": "bots", "label": "Bot flood on Book", "icon": "🤖", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 220, "tone": "amber", "sound": "error", "message": "The flood reached API Management. Rate limits held, but every bad request cost you money and slowed real riders." },
+      "guard": { "field": "fd.waf", "equals": true, "effect": { "type": "block", "at": 0, "status": 403, "tone": "green", "sound": "coin", "message": "The WAF blocked this bot request at the edge with 403. Your API never saw it." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "region", "userSees": "“Service unavailable” for the whole country", "why": "One region was the only place the trip service ran", "fix": "Backend pool across two regions + Cosmos DB replica" },
+    { "toggle": "retry", "userSees": "Two drivers and two card holds", "why": "The retry looked like a new booking", "fix": "Idempotency-Key checked by the trip service" },
+    { "toggle": "spike", "userSees": "Endless spinner, then an error", "why": "Fixed capacity", "fix": "Autoscale + rate limits + an honest high-demand screen" },
+    { "toggle": "killed", "userSees": "15 s waits, frozen cars", "why": "Dead phones stayed in the index", "fix": "30 s expiry on driver positions" },
+    { "toggle": "rotate", "userSees": "Nobody can book", "why": "A secret in app settings went stale", "fix": "Managed identity with Cosmos DB data-plane RBAC" },
+    { "toggle": "bots", "userSees": "Slow booking, higher bill", "why": "Attacks reached the API", "fix": "Front Door Premium with WAF managed rules" }
+  ],
+  "deploy": {
+    "costWarning": "Front Door Premium, API Management Standard v2, Azure Managed Redis and Event Hubs bill every hour, even with no traffic. Use a test subscription and delete the resource group when you finish.",
+    "steps": [
+      "Use an Azure free account or a team sandbox subscription, never production.",
+      "Create one resource group, e.g. rg-taxi-lab, in Southeast Asia.",
+      "Create the resources in the order you built them here, with the same settings.",
+      "Give the trip service a managed identity and a Cosmos DB data-plane role instead of a connection string.",
+      "Test with one booking, check the trace in Application Insights, then delete the resource group."
+    ],
+    "links": [
+      { "label": "Azure free account", "href": "https://azure.microsoft.com/free/" },
+      { "label": "Pricing calculator", "href": "https://azure.microsoft.com/pricing/calculator/" },
+      { "label": "Front Door overview", "href": "https://learn.microsoft.com/azure/frontdoor/front-door-overview" },
+      { "label": "API Management backends", "href": "https://learn.microsoft.com/azure/api-management/backends" }
+    ]
+  }
+}

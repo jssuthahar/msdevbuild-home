@@ -1,0 +1,134 @@
+{
+  "id": "payments",
+  "title": "Payments without double charges",
+  "currency": "RM",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Priya's trip ends. Her saved card must be charged RM 32 exactly once, even if the payment provider is slow, a message is delivered twice, or someone sends a fake 'paid' message.",
+    "functional": [
+      "Charge the saved card when a trip completes",
+      "Mark the trip PAID only when the provider confirms",
+      "Send the rider a receipt",
+      "Never store card numbers on our servers"
+    ],
+    "nonFunctional": [
+      { "label": "Double charges", "target": "0" },
+      { "label": "Paid within", "target": "p95 < 30 s" },
+      { "label": "Card data", "target": "Tokens only" },
+      { "label": "Audit", "target": "Every attempt logged" }
+    ]
+  },
+  "services": [
+    { "id": "trip", "name": "Trip service", "icon": "🧾", "service": "Azure Container Apps", "role": "Publishes TripCompleted.", "why": "It does not charge cards itself; payments is its own service.", "x": 100, "y": 120 },
+    { "id": "sb", "name": "Payment queue", "icon": "📬", "service": "Azure Service Bus", "role": "Holds charge commands until they succeed.", "why": "Retries, dead-lettering and duplicate detection come built in.", "x": 300, "y": 120 },
+    { "id": "pay", "name": "Payment service", "icon": "💳", "service": "Azure Container Apps", "role": "Charges the card through the provider.", "why": "The only place that talks to the provider, with an idempotency key.", "x": 500, "y": 260 },
+    { "id": "cosmos", "name": "Payments ledger", "icon": "🗄️", "service": "Azure Cosmos DB", "role": "One record per trip payment.", "why": "A unique key on tripId makes a second record impossible.", "x": 800, "y": 110 },
+    { "id": "kv", "name": "Secrets", "icon": "🗝️", "service": "Azure Key Vault", "role": "Holds the provider API key.", "why": "Read with a managed identity, never stored in code.", "x": 800, "y": 260 },
+    { "id": "psp", "name": "Payment provider", "icon": "🏦", "service": "External (card tokens)", "role": "Stores the card and moves the money.", "why": "We keep only a token, which keeps card data out of our systems.", "x": 800, "y": 430, "kind": "external" },
+    { "id": "apim", "name": "Webhook gateway", "icon": "🚪", "service": "Azure API Management", "role": "Receives the provider's 'succeeded' webhook.", "why": "Checks the signature before anything is trusted.", "x": 500, "y": 470 },
+    { "id": "nh", "name": "Push", "icon": "🔔", "service": "Azure Notification Hubs", "role": "Sends the receipt notification.", "why": "Reaches the rider even with the app closed.", "x": 300, "y": 400 },
+    { "id": "rider", "name": "Rider app", "icon": "🙋", "service": "iOS / Android", "role": "Shows the receipt.", "why": "Reads the payment state from the server, never guesses.", "x": 100, "y": 470, "kind": "user" }
+  ],
+  "links": [
+    { "from": "trip", "to": "sb" },
+    { "from": "sb", "to": "pay" },
+    { "from": "pay", "to": "cosmos" },
+    { "from": "pay", "to": "kv" },
+    { "from": "pay", "to": "psp" },
+    { "from": "psp", "to": "apim" },
+    { "from": "apim", "to": "pay" },
+    { "from": "pay", "to": "nh" },
+    { "from": "nh", "to": "rider" }
+  ],
+  "build": [
+    {
+      "service": "sb", "blade": "Create Service Bus namespace and queue", "deploySecs": 3,
+      "fields": [
+        { "key": "tier", "label": "Pricing tier", "type": "select", "default": "Standard", "options": ["Basic", "Standard", "Premium"], "why": "Duplicate detection needs Standard or Premium." },
+        { "key": "dedup", "label": "Duplicate detection", "type": "toggle", "default": true, "why": "Drops a message with the same MessageId (the tripId) inside the time window." },
+        { "key": "maxDelivery", "label": "Max delivery count", "type": "number", "default": 10, "why": "After 10 failed tries the message moves to the dead-letter queue for a human." }
+      ]
+    },
+    {
+      "service": "pay", "blade": "Create Container App: payment-service", "deploySecs": 3,
+      "fields": [
+        { "key": "providerKey", "label": "Send Idempotency-Key to the provider", "type": "toggle", "default": true, "why": "The provider returns the first result for a repeated key instead of charging again." },
+        { "key": "retries", "label": "Retry policy", "type": "select", "default": "Backoff with jitter, max 5", "options": ["Backoff with jitter, max 5", "Every 1 s, forever"], "why": "Fast endless retries turn a slow provider into an outage." }
+      ]
+    },
+    {
+      "service": "cosmos", "blade": "Create Cosmos DB container: payments", "deploySecs": 3,
+      "fields": [
+        { "key": "unique", "label": "Unique key /tripId", "type": "toggle", "default": true, "why": "The database itself refuses a second payment record for the same trip." }
+      ]
+    },
+    {
+      "service": "apim", "blade": "Add webhook API in API Management", "deploySecs": 3,
+      "fields": [
+        { "key": "verify", "label": "Verify webhook signature", "type": "toggle", "default": true, "why": "Only messages signed by the provider are accepted." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "charges", "label": "Card charges", "unit": "for one trip" },
+    { "id": "ru", "label": "Cosmos DB", "unit": "request units" }
+  ],
+  "run": {
+    "request": "Trip ends: charge RM 32 to the saved card",
+    "hops": [
+      { "from": "trip", "to": "sb", "label": "TripCompleted", "ms": 5, "cost": 0.01, "note": "The trip service puts a charge command on the queue, MessageId = tripId." },
+      { "from": "sb", "to": "pay", "label": "Charge command", "ms": 10, "cost": 0.01, "note": "The payment service receives it (at least once)." },
+      { "from": "pay", "to": "cosmos", "label": "Insert PENDING", "ms": 12, "cost": 0.05, "values": { "ru": 10 }, "note": "One payment record per trip, guarded by the unique key." },
+      { "from": "pay", "to": "kv", "label": "Provider key", "ms": 5, "cost": 0.01, "note": "Read with the service's managed identity." },
+      { "from": "pay", "to": "psp", "label": "Charge (Idempotency-Key)", "ms": 800, "cost": 0.5, "values": { "charges": 1 }, "note": "The provider charges the card token and remembers the key." },
+      { "from": "psp", "to": "apim", "label": "Webhook: succeeded", "ms": 300, "cost": 0.01, "note": "The provider calls back with a signed message." },
+      { "from": "apim", "to": "pay", "label": "Signature ✓", "ms": 5, "cost": 0.01, "note": "API Management checks the signature and forwards it." },
+      { "from": "pay", "to": "cosmos", "label": "Mark PAID", "ms": 10, "cost": 0.05, "values": { "ru": 10 }, "note": "The ledger now says PAID." },
+      { "from": "pay", "to": "nh", "label": "Receipt", "ms": 20, "cost": 0.01, "note": "A receipt push is sent." },
+      { "from": "nh", "to": "rider", "label": "RM 32 paid", "ms": 400, "cost": 0.01, "note": "Priya sees the receipt." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "timeout", "label": "Provider times out, service retries", "icon": "⏳", "kind": "failure",
+      "effect": { "type": "duplicate", "at": 4, "tone": "red", "sound": "error", "message": "The first charge worked but the reply was lost. The retry charged the card again: RM 64." },
+      "guard": { "field": "pay.providerKey", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 1200, "tone": "green", "sound": "coin", "message": "Same Idempotency-Key: the provider returned the first result. Charged once." } }
+    },
+    {
+      "id": "twice", "label": "Queue delivers the command twice", "icon": "📨", "kind": "failure",
+      "effect": { "type": "duplicate", "at": 1, "tone": "red", "sound": "error", "message": "Two copies of the command started two charges." },
+      "guard": { "field": "sb.dedup", "equals": true, "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "Duplicate detection dropped the second message with the same MessageId." } }
+    },
+    {
+      "id": "fake", "label": "Attacker sends a fake 'paid' webhook", "icon": "🎭", "kind": "failure",
+      "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "red", "sound": "error", "message": "The fake webhook was trusted. An unpaid trip is marked PAID." },
+      "guard": { "field": "apim.verify", "equals": true, "effect": { "type": "block", "at": 5, "status": 401, "tone": "green", "sound": "coin", "message": "Bad signature: API Management rejected the fake webhook with 401." } }
+    },
+    {
+      "id": "down", "label": "Provider down for 3 minutes", "icon": "🌩️", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 180000, "tone": "red", "sound": "error", "message": "Every worker retries every second: a retry storm. The provider rate-limits you for an hour." },
+      "guard": { "field": "pay.retries", "equals": "Backoff with jitter, max 5", "effect": { "type": "slow", "at": 4, "addMs": 180000, "tone": "amber", "sound": "whoosh", "message": "Backoff with jitter waited it out. Paid 3 minutes late, charged once." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "timeout", "userSees": "Charged twice", "why": "A retry looked like a new charge", "fix": "Idempotency-Key on every provider call" },
+    { "toggle": "twice", "userSees": "Charged twice", "why": "Queues deliver at least once", "fix": "Duplicate detection + unique key on tripId" },
+    { "toggle": "fake", "userSees": "Free rides for fraudsters", "why": "Webhooks were trusted blindly", "fix": "Verify the provider's signature at the gateway" },
+    { "toggle": "down", "userSees": "Late or failed payments", "why": "Fast, endless retries", "fix": "Backoff with jitter, max tries, dead-letter queue" }
+  ],
+  "deploy": {
+    "costWarning": "Use the payment provider's test mode only. Never use real cards in a learning lab.",
+    "steps": [
+      "Create a Service Bus Standard namespace with a queue and duplicate detection on.",
+      "Create a Cosmos DB container with a unique key on /tripId.",
+      "Build a small payment worker that sends an Idempotency-Key to the provider's test API.",
+      "Expose the webhook through API Management and verify the signature.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Service Bus duplicate detection", "href": "https://learn.microsoft.com/azure/service-bus-messaging/duplicate-detection" },
+      { "label": "Cosmos DB unique keys", "href": "https://learn.microsoft.com/azure/cosmos-db/unique-keys" },
+      { "label": "Service Bus dead-letter queues", "href": "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues" }
+    ]
+  }
+}

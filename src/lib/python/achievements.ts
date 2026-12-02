@@ -10,8 +10,9 @@
  *                         public profile at once when they are signed in and published
  */
 import { livePyCourses } from '../../data/python/courses';
+import { SD_TRACKS } from '../../data/system-design/mobile/tracks';
 import { load } from './progress';
-import { bestPass, loadCert, certUrl } from './certificate';
+import { bestPass, loadCert, certUrl, brandFor } from './certificate';
 import { SITE_URL, serializeAchievements, parseAchievements, type Achievement, type AchievementKind } from '../pro';
 
 const PY = `${SITE_URL}/python`;
@@ -36,6 +37,20 @@ export function pythonAchievements(): Achievement[] {
       title: total && done.length >= total ? `Completed ${c.code}: ${c.name}` : `${c.code}: ${c.name}`,
       detail: total ? `${Math.min(done.length, total)} of ${total} lessons` : `${done.length} lessons`, url: `${PY}/${c.slug}/`,
     });
+  }
+  // Mobile System Design domains: same store, same certificate flow.
+  for (const t of SD_TRACKS) {
+    const home = `${SITE_URL}/system-design/mobile/${t.slug}/`;
+    const cert = loadCert(t.slug);
+    if (cert) out.push({ kind: 'cert', exam: t.slug, code: t.code, id: cert.id, date: cert.date, title: `${t.code} ${t.name}: course certificate`, detail: `Final exam ${cert.percent}%`, url: certUrl(cert, SITE_URL) });
+    else {
+      const pass = bestPass(t.slug);
+      if (pass) out.push({ kind: 'mock', exam: t.slug, code: t.code, date: pass.at.slice(0, 10), title: `Passed the ${t.code} final exam`, detail: `${pass.pct}% · certificate ready to claim`, url: `${SITE_URL}${brandFor(t.slug).path}` });
+    }
+    const done = Object.entries(p.lessons).filter(([k, v]) => k.startsWith(`${t.slug}/`) && v.done);
+    if (!done.length) continue;
+    const last = done.map(([, v]) => v.at ?? '').sort().pop() || new Date().toISOString();
+    out.push({ kind: 'learning', exam: t.slug, code: t.code, date: last.slice(0, 10), title: done.length >= t.lessons ? `Completed ${t.code}: ${t.name}` : `${t.code}: ${t.name}`, detail: `${Math.min(done.length, t.lessons)} of ${t.lessons} lessons`, url: home });
   }
   return out;
 }

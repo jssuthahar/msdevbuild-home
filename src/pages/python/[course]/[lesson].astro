@@ -102,7 +102,7 @@ const tabs = [
           <span><b>{index + 1}</b><small>of {all.length}</small></span>
         </div>
       </header>
-      <div class="lh-tools" data-slide-skip><LessonTools lessonKey={key} /></div>
+      <div class="lh-tools" data-slide-skip><LessonTools lessonKey={key} notesHref={null} /></div>
       {l.steps && <PyQuest steps={l.steps} quest={l.quest} lessonKey={key} title={l.title} nextHref={next?.href} />}
 
       <div class="answer-box" data-speakable data-slide-group="intro">

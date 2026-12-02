@@ -1,0 +1,203 @@
+---
+/**
+ * Course details for a Mobile System Design domain: "understand before you start".
+ * Same shared layout as Azure's and Python's course pages (CourseDetails from @msdevbuild/config):
+ * dark banner, sticky summary card, then the sections.
+ * Mobile System Design (discover) → this page (understand) → /learn/ (learn) → lessons.
+ */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.astro';
+import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
+import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
+import PyLearnProgress from '../../../../components/python/PyLearnProgress.astro';
+import TaxiPlayground from '../../../../components/sysdesign/TaxiPlayground.astro';
+import { MOBILE_DOMAINS, domainHref, domainLessons, domainName, isLive, type SdDomain } from '../../../../data/system-design/mobile';
+import { sdLearnCourse } from '../../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema, faqSchema, abs } from '../../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return MOBILE_DOMAINS.filter(isLive).map((d) => ({ params: { domain: d.slug }, props: { d } }));
+}
+const { d } = Astro.props as { d: SdDomain };
+const x = domainHref(d);
+const lessons = domainLessons(d);
+const P = d.page!;
+const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
+const interviews = lessons.reduce((n, r) => n + r.lesson.interview.length, 0);
+const updatedText = new Date(P.updated).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+const includes: [string, string][] = [
+  ['📘', `${lessons.length} step-by-step lessons`],
+  ['☁', 'Simulate on Azure: build it in a mock portal, run it, break it'],
+  ['🎮', 'A live city playground with 6 missions'],
+  ['🎬', 'Animated architecture, 16 steps on Azure'],
+  ['🧱', 'Build-it game: place the Azure services'],
+  ['💥', 'Failure simulator: network, tokens, regions'],
+  ['🌏', 'Country switcher: one app, six markets'],
+  ['🗣️', 'AI booking assistant demo with guardrails'],
+  ['🧪', '6 design lab problems with feedback'],
+  ['✅', `${questions} quiz questions, ${interviews} interview questions`],
+  ...(d.exam ? [['⏱️', `Timed ${d.exam.questions}-question certification exam`], ['🏆', 'Verifiable certificate (PDF) when you pass']] as [string, string][] : []),
+  ['🏅', 'XP, levels and a learning streak'],
+];
+const ways: [string, string, string][] = [
+  ['🎮', 'Playground', 'A small city runs the design. Flip switches, kill apps, trigger outages and watch the numbers change.'],
+  ['🎬', 'Watch the flow', 'One booking travels through 16 numbered steps, from the phone to every Azure service and back.'],
+  ['🧱', 'Build it', 'Six boxes are empty. Put the right Azure service in each, then check.'],
+  ['💥', 'Break it', 'See each failure without the fix and with it, on an animated phone.'],
+  ['🧪', 'Design lab', 'New problems (scheduled rides, airport queues, pooling, 2G markets). Pick the parts, get a reason for each.'],
+  ['✅', 'Quizzes', 'Five questions after each lesson, with the reason behind every answer.'],
+];
+const audience = [
+  { icon: '📱', title: 'Mobile developers', text: 'iOS, Android, .NET MAUI, Flutter or React Native, 0–8 years, ready to think beyond screens.' },
+  { icon: '🏛️', title: 'Future architects', text: 'You want to choose designs, explain trade-offs and review what AI tools write.' },
+  { icon: '🎤', title: 'Interview candidates', text: 'Preparing for system design rounds where “design a ride app” is a classic.' },
+  { icon: '☁', title: 'Azure learners', text: 'You know some services and want to see them work together in a real product.' },
+];
+const sequence: [string, string, string][] = [
+  ['⚡', 'Read the answer', 'Each lesson opens with a 30-second answer.'],
+  ['🎮', 'Try it', 'Play with the design: playground, flow, build, break.'],
+  ['📘', 'Understand it', 'Story, explain-like-I’m-10, then the technical detail.'],
+  ['✅', 'Pass the quiz', '4 of 5 right and the lesson is complete.'],
+  ['🧪', 'Design it yourself', 'Solve the design lab problems on your own.'],
+  ['🎤', 'Get interview ready', 'Answer the interview questions out loud.'],
+  ...(d.exam ? [['⏱️', 'Sit the exam', `Aim for ${d.exam.pass}% or more.`], ['🏆', 'Get your certificate', 'Download it as PDF and add it to LinkedIn.']] as [string, string, string][] : []),
+];
+const faq = [
+  { q: `Is ${d.code} ${domainName(d)} free?`, a: `Yes. All ${lessons.length} lessons, the playground, the simulations and the quizzes are free. No account is needed.` },
+  { q: `How long does ${d.code} take?`, a: `About ${P.hours} hours: ${lessons.length} lessons of 10–15 minutes, plus time in the playground and design lab.` },
+  ...(d.exam ? [{ q: `Do I get a certificate for ${d.code}?`, a: `Yes. Pass the ${d.exam.questions}-question exam with ${d.exam.pass}% or more and download a verifiable certificate. It is a practice certificate from MSDEVBUILD, not a Microsoft certification.` }] : []),
+  { q: 'Do I need an Azure account?', a: 'No. Every simulation runs in your browser. Each lesson links to the Microsoft Learn pages for the services it uses.' },
+  { q: 'Is this only for one mobile framework?', a: 'No. The design is the same for iOS, Android, .NET MAUI, Flutter and React Native. Where platforms differ (background location, secure storage) the lesson says so.' },
+  { q: 'Does it use a real company’s app?', a: `No. The app in the lessons, ${d.design?.app ?? 'our app'}, is invented. The patterns are the ones real ride apps use.` },
+];
+// <title> budget: ≤ 570px with the brand suffix. The course code stays in the H1, eyebrow and schema.
+const title = `${domainName(d)} App System Design Course`;
+const description = `Free ${d.title.toLowerCase()} app system design course: ${lessons.length} lessons, a live city playground, animated Azure architecture, failure drills, quizzes${d.exam ? ' and a certificate' : ''}.`;
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: 'Mobile', href: '/system-design/mobile/' }, { name: d.code, href: x }];
+const schema = [breadcrumbSchema(crumbs), {
+  '@type': 'Course', '@id': `${abs(x)}#course`, name: `${d.code} ${P.heading}`, courseCode: d.code, description, url: abs(x),
+  provider: { '@id': abs('/#organization') }, creator: { '@id': abs('/#person') }, isAccessibleForFree: true, inLanguage: 'en', teaches: P.objectives,
+  educationalLevel: 'Intermediate', timeRequired: `PT${P.hours}H`, dateModified: P.updated,
+  about: ['Mobile system design', `${d.title} app system design`, 'Azure architecture'],
+  ...(d.exam && { educationalCredentialAwarded: `${d.code} certificate (MSDEVBUILD practice certificate, not a Microsoft certification)` }),
+  syllabusSections: d.modules.map((m) => ({ '@type': 'Syllabus', name: m.title, description: (m.lessons.length ? m.lessons.map((l) => l.title) : m.outline ?? []).join(', ') })),
+  hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: `PT${P.hours}H`, inLanguage: 'en' },
+  hasPart: lessons.map((r, i) => ({ '@type': 'LearningResource', position: i + 1, name: r.lesson.title, url: abs(r.href) })),
+  offers: { '@type': 'Offer', category: 'Free', price: 0, priceCurrency: 'USD' },
+}, faqSchema(faq)];
+const course = sdLearnCourse(d);
+---
+<BaseLayout title={title} description={description} schema={schema}>
+  <CourseDetails
+    eyebrow={`Mobile System Design · ${d.code}`}
+    heading={P.heading}
+    subtitle={P.subtitle}
+    breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}
+  >
+    <Fragment slot="hero">
+      <ul class="cd-badges">
+        <li class="cd-badge cd-badge-free">Free</li>
+        <li class="cd-badge">Intermediate</li>
+        <li class="cd-badge">{lessons.length} lessons</li>
+        <li class="cd-badge">{questions} questions</li>
+        <li class="cd-badge">No Azure account needed</li>
+      </ul>
+      <p class="cd-by">Updated {updatedText} · Azure · English · by Suthahar Jegatheesan</p>
+    </Fragment>
+
+    <Fragment slot="card">
+      <div class="cd-banner">
+        <span class="sd-icon" aria-hidden="true">{d.icon}</span>
+        <span class="cd-banner-code">{d.code}</span>
+        <span class="cd-banner-name">{d.title}</span>
+      </div>
+      <div class="cd-card-in">
+        <p class="cd-price">Free <span>· every lesson, simulation and quiz</span></p>
+        <a href={`${x}learn/`} class="btn btn-accent cd-card-btn" data-start-learning>Start learning</a>
+        {d.exam && <a href={`${x}exam/`} class="btn btn-outline cd-card-btn mt-2">Take the exam</a>}
+        <a href={`${x}playground/`} class="btn btn-outline cd-card-btn mt-2">Open the playground</a>
+        <div class="cd-progress" data-cd-progress hidden>
+          <div class="flex justify-between text-sm"><span>Your progress</span><strong data-cd-pct>0%</strong></div>
+          <div class="bar mt-1.5"><span data-cd-bar style="width:0%"></span></div>
+        </div>
+        <h2 class="cd-inc-h">This course includes</h2>
+        <ul class="cd-inc">{includes.map(([ic, t]) => <li><span aria-hidden="true">{ic}</span>{t}</li>)}</ul>
+        <h2 class="cd-inc-h">At a glance</h2>
+        <dl class="cd-facts">
+          <div><dt>Level</dt><dd>Intermediate</dd></div>
+          <div><dt>Time</dt><dd>≈ {P.hours} hours</dd></div>
+          <div><dt>Cloud</dt><dd>Microsoft Azure</dd></div>
+          {d.exam && <div><dt>Pass mark</dt><dd>{d.exam.pass}%</dd></div>}
+          <div><dt>Prerequisites</dt><dd>Built one mobile app</dd></div>
+        </dl>
+        <p class="cd-note">AI writes the code. You design the system.</p>
+      </div>
+    </Fragment>
+
+    <ProfilePromo href="/profile/" topic={d.code} />
+    <section class="cd-sec" aria-labelledby="learn-h">
+      <div class="cd-learn">
+        <h2 id="learn-h" class="cd-h2">What you'll learn</h2>
+        <ul class="cd-learn-list">{P.objectives.map((o) => <li><span aria-hidden="true">✓</span>{o}</li>)}</ul>
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="try-h">
+      <h2 id="try-h" class="cd-h2">Try it right now</h2>
+      <p class="cd-p">This city runs the design you will learn. Turn <strong>Idempotency key</strong> off and <strong>Flaky network</strong> on, and watch duplicate trips appear.</p>
+      <div class="mt-4"><TaxiPlayground compact /></div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="who-h">
+      <h2 id="who-h" class="cd-h2">Who this course is for</h2>
+      <div class="cd-who">
+        {audience.map((a) => <div class="cd-who-card"><span class="text-3xl" aria-hidden="true">{a.icon}</span><h3 class="mt-2 font-semibold">{a.title}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{a.text}</p></div>)}
+      </div>
+    </section>
+
+    <section id="curriculum" class="cd-sec scroll-mt-28" aria-labelledby="cur-h">
+      <h2 id="cur-h" class="cd-h2">Course curriculum</h2>
+      <p class="cd-p">Every lesson has the same flow: a 30-second answer, then Try it (the lesson’s simulations), a story, an explanation, a pro tip and a quiz.</p>
+      <div class="mt-4"><Curriculum course={course} summary={`${d.modules.length} modules · ${lessons.length} lessons · ${questions} practice questions`} unit="modules" /></div>
+    </section>
+
+    <section id="features" class="cd-sec scroll-mt-28" aria-labelledby="feat-h">
+      <h2 id="feat-h" class="cd-h2">How you'll learn</h2>
+      <p class="cd-p">Six ways to learn and check yourself, all free and all in your browser.</p>
+      <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {ways.map(([ic, t, dsc]) => <div class="card p-5"><span class="text-3xl" aria-hidden="true">{ic}</span><h3 class="mt-2 text-lg font-semibold">{t}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{dsc}</p></div>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="road-h">
+      <h2 id="road-h" class="cd-h2">Recommended learning sequence</h2>
+      <ol class="cd-seq">
+        {sequence.map(([ic, t, dsc], i) => <li><span class="cd-seq-ic" aria-hidden="true">{ic}</span><span class="cd-seq-n">Step {i + 1}</span><span class="font-semibold">{t}</span><span class="text-sm text-muted">{dsc}</span></li>)}
+      </ol>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="cd-h2">Frequently asked questions</h2>
+      <div class="faq mt-4">
+        {faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="ready-h">
+      <div class="cd-ready">
+        <span class="text-5xl" aria-hidden="true">{d.icon}</span>
+        <div class="min-w-0 flex-1">
+          <h2 id="ready-h" class="text-2xl font-bold">Ready when you are</h2>
+          <p class="mt-1 text-muted">Lesson 1 takes about twelve minutes. Your progress is saved in this browser as you go.</p>
+        </div>
+        <a href={`${x}learn/`} class="btn btn-accent cd-card-btn sm:w-auto" data-start-learning>Start learning</a>
+      </div>
+    </section>
+  </CourseDetails>
+  <PyLearnProgress />
+</BaseLayout>
+
+<style>
+  .sd-icon { grid-row: span 2; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: rgb(255 255 255 / .18); font-size: 1.9rem; }
+</style>

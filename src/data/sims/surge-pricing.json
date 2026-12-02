@@ -1,0 +1,121 @@
+{
+  "id": "surge-pricing",
+  "title": "Fares and surge pricing",
+  "currency": "RM",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "A concert ends and 5,000 people open the app in one zone. Prices must rise enough to bring drivers in, never by a shocking amount, and the price a rider sees must be the price they pay.",
+    "functional": [
+      "Show a fare quote before booking",
+      "Raise prices in a zone when demand outgrows supply",
+      "Charge exactly the quoted price",
+      "Keep working if the forecast service is down"
+    ],
+    "nonFunctional": [
+      { "label": "Quote time", "target": "p95 < 200 ms" },
+      { "label": "Surge reacts in", "target": "< 2 minutes" },
+      { "label": "Surge cap", "target": "≤ 2.0×" },
+      { "label": "Quote valid", "target": "2 minutes" }
+    ]
+  },
+  "services": [
+    { "id": "rider", "name": "Rider app", "icon": "🙋", "service": "iOS / Android", "role": "Asks for a quote and books with its quote id.", "why": "Booking with a quote id makes the price fixed.", "x": 90, "y": 260, "kind": "user" },
+    { "id": "apim", "name": "API gateway", "icon": "🚪", "service": "Azure API Management", "role": "Fronts the pricing API.", "why": "Rate limits and tokens, like every other API.", "x": 280, "y": 260 },
+    { "id": "pricing", "name": "Pricing service", "icon": "💰", "service": "Azure Container Apps", "role": "Calculates base fare × surge for the zone.", "why": "Pure rules, so prices can be explained.", "x": 480, "y": 260 },
+    { "id": "redis", "name": "Zone counters", "icon": "⚡", "service": "Azure Managed Redis", "role": "Open requests and free drivers per zone, per minute.", "why": "Read in milliseconds for every quote.", "x": 720, "y": 120 },
+    { "id": "config", "name": "Pricing rules", "icon": "🎚️", "service": "Azure App Configuration", "role": "Surge cap and flags per city.", "why": "Ops can change the cap without a release.", "x": 720, "y": 260 },
+    { "id": "ml", "name": "Demand forecast", "icon": "🔮", "service": "Azure Machine Learning endpoint", "role": "Predicts demand in the next 30 minutes.", "why": "Moves drivers early so surge is needed less.", "x": 720, "y": 400 },
+    { "id": "cosmos", "name": "Quotes", "icon": "🗄️", "service": "Azure Cosmos DB", "role": "Saved quotes with a 2-minute expiry.", "why": "The booking uses the saved price, not a new one.", "x": 480, "y": 470 },
+    { "id": "eh", "name": "Request stream", "icon": "🌊", "service": "Azure Event Hubs", "role": "Every app open and every driver ping.", "why": "The raw signal for demand and supply.", "x": 280, "y": 80 },
+    { "id": "asa", "name": "Zone aggregator", "icon": "🧮", "service": "Azure Stream Analytics", "role": "Counts demand and supply per zone in time windows.", "why": "Turns a firehose into small, fresh counters.", "x": 480, "y": 80 }
+  ],
+  "links": [
+    { "from": "rider", "to": "apim" },
+    { "from": "apim", "to": "pricing" },
+    { "from": "pricing", "to": "redis" },
+    { "from": "pricing", "to": "config" },
+    { "from": "pricing", "to": "ml" },
+    { "from": "pricing", "to": "cosmos" },
+    { "from": "eh", "to": "asa" },
+    { "from": "asa", "to": "redis" }
+  ],
+  "build": [
+    {
+      "service": "asa", "blade": "Create Stream Analytics job: zone-counters", "deploySecs": 3,
+      "fields": [
+        { "key": "window", "label": "Window", "type": "select", "default": "1-minute tumbling", "options": ["1-minute tumbling", "15-minute tumbling"], "why": "Short windows make surge react quickly; long ones react after the crowd has gone." }
+      ]
+    },
+    {
+      "service": "config", "blade": "Create App Configuration: pricing rules", "deploySecs": 2,
+      "fields": [
+        { "key": "cap", "label": "Surge cap", "type": "select", "default": "2.0×", "options": ["1.5×", "2.0×", "No cap"], "why": "A cap protects riders and your reputation; some cities require one by law." }
+      ]
+    },
+    {
+      "service": "pricing", "blade": "Create Container App: pricing-service", "deploySecs": 3,
+      "fields": [
+        { "key": "lock", "label": "Lock quote for 2 minutes", "type": "toggle", "default": true, "why": "The rider pays the price they saw." },
+        { "key": "fallback", "label": "Rule-based fallback if forecast fails", "type": "toggle", "default": true, "why": "Pricing must work without the ML model." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "forecast", "label": "Forecast calls", "unit": "per quote" }
+  ],
+  "run": {
+    "request": "Priya asks for a fare: Stadium → Home",
+    "hops": [
+      { "from": "rider", "to": "apim", "label": "Get quote", "ms": 30, "cost": 0.05, "note": "The app asks for a quote." },
+      { "from": "apim", "to": "pricing", "label": "Token ✓", "ms": 6, "cost": 0.01, "note": "The request reaches the pricing service." },
+      { "from": "pricing", "to": "redis", "label": "Zone counters", "ms": 2, "cost": 0.01, "note": "120 open requests, 80 free drivers in the zone." },
+      { "from": "pricing", "to": "config", "label": "Cap 2.0×", "ms": 3, "cost": 0.01, "note": "The cached pricing rules say the cap is 2.0×." },
+      { "from": "pricing", "to": "ml", "label": "Forecast", "ms": 60, "cost": 0.2, "values": { "forecast": 1 }, "note": "Demand will rise for 20 minutes: surge 1.4×." },
+      { "from": "pricing", "to": "cosmos", "label": "Save quote", "ms": 10, "cost": 0.05, "note": "Quote RM 25.90 saved with a 2-minute expiry." },
+      { "from": "cosmos", "to": "pricing", "label": "Quote id", "ms": 2, "cost": 0, "note": "The quote id goes back to the rider; booking will use it." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "concert", "label": "Concert ends: 5,000 requests in one zone", "icon": "🎤", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "Surge hit 6.8×. Riders screenshot it and complain publicly." },
+      "guard": { "field": "config.cap", "equals": "2.0×", "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "amber", "sound": "coin", "message": "Surge capped at 2.0×; nearby drivers get a 'busy zone' nudge." } }
+    },
+    {
+      "id": "change", "label": "Price changes while Priya books", "icon": "🔄", "kind": "failure",
+      "effect": { "type": "duplicate", "at": 5, "tone": "red", "sound": "error", "message": "Priya saw RM 25.90 but was charged RM 31.20 with the new surge." },
+      "guard": { "field": "pricing.lock", "equals": true, "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "green", "sound": "coin", "message": "The booking used the saved quote id: charged exactly RM 25.90." } }
+    },
+    {
+      "id": "ml", "label": "Forecast endpoint down", "icon": "🔌", "kind": "failure",
+      "effect": { "type": "block", "at": 4, "status": 500, "tone": "red", "sound": "error", "message": "No forecast, no price: nobody can book." },
+      "guard": { "field": "pricing.fallback", "equals": true, "effect": { "type": "skip", "at": 3, "skip": [4], "addMs": 0, "tone": "green", "sound": "whoosh", "message": "Fell back to rule-based surge from live zone counters." } }
+    },
+    {
+      "id": "stale", "label": "Crowd leaves after 10 minutes", "icon": "🕙", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "amber", "sound": "error", "message": "15-minute windows still show the old crowd. Surge stays high with no one left to ride." },
+      "guard": { "field": "asa.window", "equals": "1-minute tumbling", "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "1-minute windows: surge drops as soon as the crowd is gone." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "concert", "userSees": "Shocking prices", "why": "No cap", "fix": "Cap per city in App Configuration" },
+    { "toggle": "change", "userSees": "Charged more than shown", "why": "Price recalculated at booking", "fix": "Book with a saved quote id, valid 2 minutes" },
+    { "toggle": "ml", "userSees": "Cannot book at all", "why": "Hard dependency on the model", "fix": "Rule-based fallback from live counters" },
+    { "toggle": "stale", "userSees": "High prices with no crowd", "why": "Long aggregation windows", "fix": "1-minute tumbling windows" }
+  ],
+  "deploy": {
+    "costWarning": "Stream Analytics jobs and Azure Machine Learning endpoints bill while running. Stop them after testing.",
+    "steps": [
+      "Send fake app-open and driver events into an Event Hub.",
+      "Create a Stream Analytics job with a 1-minute tumbling window that writes counts per zone.",
+      "Store the cap in App Configuration and read it from the pricing service.",
+      "Save quotes with a TTL in Cosmos DB and book with the quote id.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Stream Analytics windowing", "href": "https://learn.microsoft.com/azure/stream-analytics/stream-analytics-window-functions" },
+      { "label": "App Configuration overview", "href": "https://learn.microsoft.com/azure/azure-app-configuration/overview" },
+      { "label": "Cosmos DB time to live", "href": "https://learn.microsoft.com/azure/cosmos-db/nosql/time-to-live" }
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+---
+/**
+ * "What breaks?": pick a failure, flip Without fix / With fix. A packet travels the hops; without
+ * the fix it dies (red) at the broken hop and the phone shows what the user sees; with the fix it
+ * retries or reroutes (green) and the fix steps appear one by one.
+ */
+import type { Failure } from '../../data/system-design/mobile/types';
+import { rich } from '../../data/python';
+interface Props { failures: Failure[] }
+const { failures } = Astro.props;
+---
+<div class="fs" data-fs>
+  <div class="fs-tabs" role="tablist" aria-label="Failure scenarios">
+    {failures.map((f, i) => <button type="button" role="tab" class="fs-tab" data-fs-tab={i} aria-selected={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{f.icon}</span> {f.title}</button>)}
+  </div>
+  <div class="fs-mode" role="radiogroup" aria-label="Design">
+    <button type="button" class="fs-m fs-m-bad" data-fs-mode="without" aria-pressed="true">❌ Without the fix</button>
+    <button type="button" class="fs-m fs-m-good" data-fs-mode="with" aria-pressed="false">✅ With the fix</button>
+    <button type="button" class="fs-replay" data-fs-replay>↺ Replay</button>
+  </div>
+  {failures.map((f, i) => (
+    <div class="fs-panel" data-fs-panel={i} data-break={f.breakAt} hidden={i !== 0}>
+      <div class="fs-chain">
+        {f.hops.map((h, k) => (<><span class="fs-hop" data-hop={k}>{h}</span>{k < f.hops.length - 1 && <span class="fs-link" data-link={k}><i class="fs-pkt"></i><b class="fs-x">✕</b></span>}</>))}
+      </div>
+      <div class="fs-body">
+        <div class="fs-phone" aria-hidden="true">
+          <div class="fs-screen" data-screen-without><span class="fs-face">😟</span><p set:html={rich(f.without.screen)} /></div>
+          <div class="fs-screen fs-good" data-screen-with hidden><span class="fs-face">😊</span><p set:html={rich(f.with.screen)} /></div>
+        </div>
+        <div class="fs-out">
+          <p class="fs-result" data-res-without><b>Result:</b> <span set:html={rich(f.without.result)} /></p>
+          <div data-res-with hidden>
+            <ol class="fs-steps">{f.with.steps.map((s) => <li set:html={rich(s)} />)}</ol>
+            <p class="fs-result fs-ok"><b>Result:</b> <span set:html={rich(f.with.result)} /></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  ))}
+</div>
+
+<script>
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  for (const root of document.querySelectorAll<HTMLElement>('[data-fs]')) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-fs-tab]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-fs-panel]')];
+    let tab = 0, mode: 'without' | 'with' = 'without', run = 0;
+    const play = async () => {
+      const me = ++run, p = panels[tab], brk = Number(p.dataset.break);
+      const links = [...p.querySelectorAll<HTMLElement>('[data-link]')];
+      const hops = [...p.querySelectorAll<HTMLElement>('[data-hop]')];
+      p.querySelector<HTMLElement>('[data-screen-without]')!.hidden = mode !== 'without';
+      p.querySelector<HTMLElement>('[data-screen-with]')!.hidden = mode !== 'with';
+      p.querySelector<HTMLElement>('[data-res-without]')!.hidden = mode !== 'without';
+      p.querySelector<HTMLElement>('[data-res-with]')!.hidden = mode !== 'with';
+      const steps = [...p.querySelectorAll<HTMLElement>('.fs-steps li')];
+      steps.forEach((s) => s.classList.remove('is-in'));
+      links.forEach((l) => l.className = 'fs-link'); hops.forEach((h) => h.className = 'fs-hop');
+      p.dataset.mode = mode;
+      hops[0].classList.add('is-ok');
+      for (let k = 0; k < links.length; k++) {
+        if (me !== run) return;
+        const breaks = k === brk;
+        if (breaks && mode === 'without') { links[k].classList.add('is-run-bad'); await wait(900); links[k].classList.add('is-bad'); hops[k + 1]?.classList.add('is-bad'); break; }
+        if (breaks && mode === 'with') { links[k].classList.add('is-run-bad'); await wait(700); links[k].classList.add('is-retry'); await wait(500); }
+        links[k].classList.add('is-run'); await wait(800); links[k].classList.add('is-done'); hops[k + 1].classList.add(breaks && mode === 'with' ? 'is-fix' : 'is-ok');
+      }
+      if (mode === 'with') for (const s of steps) { if (me !== run) return; s.classList.add('is-in'); await wait(450); }
+    };
+    tabs.forEach((t, i) => t.addEventListener('click', () => {
+      tab = i; tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t))); panels.forEach((p, k) => (p.hidden = k !== i)); play();
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-fs-mode]').forEach((b) => b.addEventListener('click', () => {
+      mode = b.dataset.fsMode as typeof mode; root.querySelectorAll('[data-fs-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); play();
+    }));
+    root.querySelector('[data-fs-replay]')!.addEventListener('click', play);
+    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); play(); } }, { threshold: 0.5 }).observe(root);
+  }
+</script>
+
+<style>
+  .fs { margin-top: 1rem; padding: 1rem; border-radius: 20px; border: 1px solid var(--card-line); background: var(--card); }
+  .fs-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .fs-tab { padding: .45rem .8rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .84rem; font-weight: 700; }
+  .fs-tab[aria-selected='true'] { border-color: #323130; background: #323130; color: #fff; }
+  .fs-mode { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+  .fs-m { padding: .45rem .9rem; border-radius: 999px; border: 2px solid var(--card-line); background: var(--card); font-weight: 800; font-size: .85rem; }
+  .fs-m-bad[aria-pressed='true'] { border-color: #e5484d; background: #e5484d; color: #fff; }
+  .fs-m-good[aria-pressed='true'] { border-color: #107c10; background: #107c10; color: #fff; }
+  .fs-replay { margin-left: auto; padding: .45rem .8rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); font-weight: 700; font-size: .85rem; }
+  .fs-chain { display: flex; align-items: center; margin-top: 1rem; overflow-x: auto; padding: .8rem .2rem; }
+  .fs-hop { flex: none; padding: .5rem .75rem; border-radius: 12px; border: 2px solid var(--card-line); background: var(--card); font-size: .8rem; font-weight: 800; transition: all .3s; }
+  .fs-hop.is-ok { border-color: #0078d4; } .fs-hop.is-fix { border-color: #107c10; background: var(--pastel-green); }
+  .fs-hop.is-bad { border-color: #e5484d; opacity: .5; }
+  .fs-link { position: relative; flex: 1; min-width: 3rem; height: 3px; margin: 0 .2rem; background: var(--card-line); }
+  .fs-link.is-done { background: #0078d4; }
+  .fs-panel[data-mode='with'] .fs-link.is-retry.is-done { background: #107c10; }
+  .fs-pkt { position: absolute; left: 0; top: 50%; width: 12px; height: 12px; border-radius: 999px; background: #0078d4; transform: translate(-50%, -50%); opacity: 0; }
+  .fs-link.is-run .fs-pkt { animation: fs-go .8s ease-in-out forwards; }
+  .fs-link.is-run-bad .fs-pkt { background: #e5484d; animation: fs-half .7s ease-in forwards; }
+  .fs-link.is-retry .fs-pkt { background: #107c10; }
+  @keyframes fs-go { 0% { left: 0; opacity: 1; } 100% { left: 100%; opacity: 1; } }
+  @keyframes fs-half { 0% { left: 0; opacity: 1; } 100% { left: 50%; opacity: 1; } }
+  .fs-x { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0); color: #e5484d; font-size: 1.4rem; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  .fs-link.is-bad { background: #e5484d; } .fs-link.is-bad .fs-x { transform: translate(-50%, -50%) scale(1); } .fs-link.is-bad .fs-pkt { opacity: 0; }
+  .fs-body { display: grid; gap: 1rem; align-items: center; margin-top: .4rem; }
+  @media (min-width: 680px) { .fs-body { grid-template-columns: 11rem 1fr; } }
+  .fs-phone { justify-self: center; width: 10.5rem; height: 13rem; padding: .5rem; border-radius: 1.6rem; background: #111; }
+  .fs-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .4rem; height: 100%; padding: .8rem; border-radius: 1.2rem; background: #fde7e9; color: #201f1e; text-align: center; font-size: .78rem; font-weight: 700; line-height: 1.35; animation: fs-pop .35s; }
+  .fs-screen p { margin: 0; }
+  .fs-good { background: #dff6dd; }
+  .fs-face { font-size: 2rem; }
+  @keyframes fs-pop { from { transform: scale(.92); opacity: 0; } }
+  .fs-steps { display: grid; gap: .4rem; margin: 0 0 .6rem; padding: 0; list-style: none; counter-reset: s; }
+  .fs-steps li { position: relative; padding: .45rem .7rem .45rem 2.2rem; border-radius: 10px; background: var(--pastel-green); font-size: .88rem; opacity: 0; transform: translateX(-10px); transition: all .35s; }
+  .fs-steps li::before { counter-increment: s; content: counter(s); position: absolute; left: .55rem; top: .45rem; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 999px; background: #107c10; color: #fff; font-size: .7rem; font-weight: 800; }
+  .fs-steps li.is-in { opacity: 1; transform: none; }
+  .fs-result { margin: 0; padding: .7rem .9rem; border-radius: 12px; border-left: 4px solid #e5484d; background: #fde7e9; line-height: 1.5; font-size: .92rem; }
+  .fs-result.fs-ok { border-color: #107c10; background: var(--pastel-green); }
+  :global([data-theme='dark']) .fs-result:not(.fs-ok) { background: #3a1418; }
+  .fs-out :global(code) { padding: .05rem .3rem; border-radius: .3rem; background: var(--pastel-grey); font-size: .85em; }
+  @media (prefers-reduced-motion: reduce) { .fs-pkt { animation: none !important; } }
+  [hidden] { display: none !important; }
+</style>

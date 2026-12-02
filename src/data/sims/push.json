@@ -1,0 +1,121 @@
+{
+  "id": "push",
+  "title": "Push notifications that arrive",
+  "currency": "RM",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Priya's driver has arrived. Her phone is locked, in battery saver, and she reinstalled the app yesterday. She must still find out, and nobody looking at her lock screen should see private details.",
+    "functional": [
+      "Tell riders and drivers about state changes when the app is closed",
+      "Reach Android (FCM) and iOS (APNs) from one place",
+      "Target a person, not a device",
+      "Show the true state when the app opens"
+    ],
+    "nonFunctional": [
+      { "label": "Delivery", "target": "Best effort, seconds" },
+      { "label": "Devices", "target": "10M installs" },
+      { "label": "Pushes per trip", "target": "≤ 6" },
+      { "label": "Lock screen", "target": "No personal data" }
+    ]
+  },
+  "services": [
+    { "id": "trip", "name": "Trip service", "icon": "🧾", "service": "Azure Container Apps", "role": "Decides when a push is needed.", "why": "Only state changes deserve a push.", "x": 120, "y": 150 },
+    { "id": "nh", "name": "Push hub", "icon": "🔔", "service": "Azure Notification Hubs", "role": "Sends to FCM and APNs by tag (user:42).", "why": "One API for both platforms; tags target people.", "x": 400, "y": 150 },
+    { "id": "fcm", "name": "Google FCM", "icon": "🤖", "service": "Firebase Cloud Messaging", "role": "Delivers to Android phones.", "why": "Android phones only accept pushes through it.", "x": 650, "y": 60, "kind": "external" },
+    { "id": "apns", "name": "Apple APNs", "icon": "🍎", "service": "Apple Push Notification service", "role": "Delivers to iPhones.", "why": "iPhones only accept pushes through it.", "x": 650, "y": 250, "kind": "external" },
+    { "id": "phone", "name": "Rider phone", "icon": "📱", "service": "iOS / Android", "role": "Shows the notification, then opens the app.", "why": "The OS decides when a push is shown.", "x": 880, "y": 150, "kind": "user" },
+    { "id": "apim", "name": "API gateway", "icon": "🚪", "service": "Azure API Management", "role": "Serves GET /trips/{id} when the app opens.", "why": "The app reads the truth instead of trusting the push.", "x": 400, "y": 430 }
+  ],
+  "links": [
+    { "from": "trip", "to": "nh" },
+    { "from": "nh", "to": "fcm" },
+    { "from": "nh", "to": "apns" },
+    { "from": "fcm", "to": "phone" },
+    { "from": "apns", "to": "phone" },
+    { "from": "phone", "to": "apim" },
+    { "from": "apim", "to": "trip" }
+  ],
+  "build": [
+    {
+      "service": "nh", "blade": "Create Notification Hub", "deploySecs": 3,
+      "fields": [
+        { "key": "tier", "label": "Pricing tier", "type": "select", "default": "Standard", "options": ["Free", "Basic", "Standard"], "why": "Free is for testing with few devices; production needs a paid tier." },
+        { "key": "fcm", "label": "FCM credentials", "type": "select", "default": "FCM v1 (service account)", "options": ["FCM v1 (service account)", "Legacy server key"], "why": "Google retired the legacy FCM API; use FCM v1." }
+      ]
+    },
+    {
+      "service": "phone", "blade": "Remote config: rider app push", "deploySecs": 2,
+      "fields": [
+        { "key": "refresh", "label": "Update the installation on every app start", "type": "toggle", "default": true, "why": "Device tokens change after reinstalls and restores." },
+        { "key": "payload", "label": "Notification content", "type": "select", "default": "Short text, no personal data", "options": ["Short text, no personal data", "Full trip details"], "why": "Lock screens are public; the app shows details after unlock." },
+        { "key": "resync", "label": "Re-read the trip when opened", "type": "toggle", "default": true, "why": "Pushes can be late, merged or dropped." }
+      ]
+    },
+    {
+      "service": "trip", "blade": "Trip service: push rules", "deploySecs": 2,
+      "fields": [
+        { "key": "collapse", "label": "Push only state changes", "type": "toggle", "default": true, "why": "Live location goes over the WebSocket, never as pushes." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "pushes", "label": "Pushes", "unit": "for this update" }
+  ],
+  "run": {
+    "request": "Driver arrived: tell Priya",
+    "hops": [
+      { "from": "trip", "to": "nh", "label": "Send to tag user:42", "ms": 20, "cost": 0.01, "values": { "pushes": 1 }, "note": "One send; the hub finds all of Priya's devices." },
+      { "from": "nh", "to": "fcm", "label": "Deliver (Android)", "ms": 80, "cost": 0.01, "note": "Notification Hubs hands the message to FCM." },
+      { "from": "fcm", "to": "phone", "label": "“Your driver is here”", "ms": 1500, "cost": 0, "note": "The OS shows it when it decides to; delivery is best effort." },
+      { "from": "phone", "to": "apim", "label": "Open: GET /trips/42", "ms": 80, "cost": 0.02, "note": "Priya taps it; the app asks for the real state." },
+      { "from": "apim", "to": "trip", "label": "Read state", "ms": 10, "cost": 0.01, "note": "State: ARRIVED, Door 3, blue sedan." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "stale", "label": "Priya reinstalled the app yesterday", "icon": "🔄", "kind": "failure",
+      "effect": { "type": "block", "at": 1, "status": 404, "tone": "red", "sound": "error", "message": "FCM says the old token is UNREGISTERED. Priya never hears that the driver arrived." },
+      "guard": { "field": "phone.refresh", "equals": true, "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "The installation was updated with the new token on app start. Delivered." } }
+    },
+    {
+      "id": "late", "label": "Battery saver delays the push", "icon": "🔋", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 60000, "tone": "red", "sound": "error", "message": "The push came 1 minute late and the app trusted its text: it shows 'Arriving in 2 min' while the driver waits outside." },
+      "guard": { "field": "phone.resync", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 60000, "tone": "amber", "sound": "whoosh", "message": "The push was late, but the app read the real state on open: 'Your driver is here'." } }
+    },
+    {
+      "id": "storm", "label": "Every location update sent as a push", "icon": "🌪️", "kind": "failure",
+      "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "red", "sound": "error", "message": "900 pushes an hour per rider. The OS throttles your app and riders turn notifications off." },
+      "guard": { "field": "trip.collapse", "equals": true, "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "green", "sound": "coin", "message": "Only state changes are pushed: about 5 per trip." } }
+    },
+    {
+      "id": "leak", "label": "Phone on a café table, screen locked", "icon": "👀", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "amber", "sound": "error", "message": "The lock screen shows the driver's name, plate and Priya's home address to anyone nearby." },
+      "guard": { "field": "phone.payload", "equals": "Short text, no personal data", "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "The lock screen says 'Your driver is here'. Details appear only after unlock." } }
+    },
+    {
+      "id": "legacy", "label": "Google switches off the legacy API", "icon": "🔒", "kind": "failure",
+      "effect": { "type": "block", "at": 1, "status": 401, "tone": "red", "sound": "error", "message": "Android pushes fail: the hub still uses the retired legacy FCM key." },
+      "guard": { "field": "nh.fcm", "equals": "FCM v1 (service account)", "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "The hub uses FCM v1 credentials. Nothing changes for riders." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "stale", "userSees": "No notification at all", "why": "An old device token", "fix": "Update the installation on every app start" },
+    { "toggle": "late", "userSees": "Wrong status from an old push", "why": "Push delivery is best effort", "fix": "Re-read the trip when the app opens" },
+    { "toggle": "storm", "userSees": "Notifications turned off", "why": "Too many pushes", "fix": "Push only state changes; location on the WebSocket" },
+    { "toggle": "leak", "userSees": "Private data on the lock screen", "why": "Full details in the push", "fix": "Short text; details after unlock" },
+    { "toggle": "legacy", "userSees": "Android pushes stop", "why": "Retired legacy FCM API", "fix": "FCM v1 credentials in Notification Hubs" }
+  ],
+  "deploy": {
+    "costWarning": "Notification Hubs Free is fine for a test. Use a test Firebase project and an Apple development certificate or key.",
+    "steps": [
+      "Create a Notification Hub and add FCM v1 and APNs credentials.",
+      "In the app, create or update an installation on every start, tagged with the user id.",
+      "Send a test push to the tag from the portal's Test Send.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Notification Hubs overview", "href": "https://learn.microsoft.com/azure/notification-hubs/notification-hubs-push-notification-overview" },
+      { "label": "Migrate to FCM v1", "href": "https://learn.microsoft.com/azure/notification-hubs/notification-hubs-gcm-to-fcm" }
+    ]
+  }
+}

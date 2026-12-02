@@ -15,6 +15,7 @@ import seriesSnapshot from '../data/snapshots/blog-series.json';
 import { BRAND } from '@msdevbuild/config';
 import { SYSTEM_DESIGN } from '../data/system-design';
 import { PY_COURSES, allLessonRefs, questionPool } from '../data/python';
+import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 
 export interface AzureCourse {
   code: string; slug: string; name: string; level: string; difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
@@ -129,6 +130,17 @@ export async function loadCatalog() {
       url: live ? `/python/${c.slug}/` : undefined, icon: c.icon, level: c.difficulty, live,
       facts: live ? [`${lessons} lessons`, `${questionPool(c).length} questions`, 'Live Python editor'] : ['Coming soon', c.tier],
       keywords: `${c.code} ${c.name} ${c.blurb} python course`.toLowerCase(),
+    });
+  }
+  // Mobile System Design (this site): one course per live domain, e.g. MSD-101 Taxi booking.
+  for (const d of MOBILE_DOMAINS.filter(isLive)) {
+    const lessons = domainLessons(d);
+    const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
+    items.push({
+      id: `msd-${d.slug}`, kind: 'course', topic: 'architecture', title: `${d.title} app system design`, badge: d.code, provider: 'Mobile System Design',
+      text: d.page?.subtitle ?? d.line, url: domainHref(d), icon: d.icon, level: 'Intermediate', live: true,
+      facts: [`${lessons.length} lessons`, `${questions} questions`, 'Simulate on Azure'],
+      keywords: `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} mobile system design azure architecture course`.toLowerCase(),
     });
   }
   for (const s of azure.simulations) {

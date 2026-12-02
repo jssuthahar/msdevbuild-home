@@ -105,7 +105,7 @@ export const SYSTEM_DESIGN: TopicGroup[] = [
       { title: 'Search autocomplete', level: 'Intermediate' },
       { title: 'Payment system', level: 'Advanced' },
       { title: 'Video streaming', level: 'Advanced' },
-      { title: 'Ride-hailing', level: 'Advanced' },
+      { title: 'Ride-hailing', level: 'Advanced', href: '/system-design/mobile/taxi-booking/' },
     ],
   },
   {
@@ -127,6 +127,8 @@ export const SYSTEM_DESIGN: TopicGroup[] = [
     icon: '▯',
     summary: 'Apps that work offline, sync safely and talk to APIs built for phones.',
     topics: [
+      { title: 'Mobile System Design: taxi booking and more', level: 'Intermediate', href: '/system-design/mobile/' },
+      { title: 'Taxi booking app: the overall design', level: 'Intermediate', href: '/system-design/mobile/taxi-booking/overall-design/' },
       { title: 'Offline-first sync', level: 'Intermediate' },
       { title: 'Push notifications at scale', level: 'Intermediate' },
       { title: '.NET MAUI and Flutter app architecture', level: 'Intermediate' },

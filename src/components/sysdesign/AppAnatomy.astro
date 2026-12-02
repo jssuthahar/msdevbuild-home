@@ -1,0 +1,106 @@
+---
+/**
+ * Rider app vs driver app: two phones that play each app's screen flow side by side
+ * (auto, or tap a step), the modules inside each app, and a comparison table.
+ */
+import type { AppSpec } from '../../data/system-design/mobile/types';
+interface Props { rider: AppSpec; driver: AppSpec; compare: { aspect: string; rider: string; driver: string }[] }
+const { rider, driver, compare } = Astro.props;
+const apps = [{ key: 'rider', a: rider, tone: 'r' }, { key: 'driver', a: driver, tone: 'd' }];
+---
+<div class="aa" data-aa>
+  <div class="aa-ctl">
+    <button type="button" class="aa-btn aa-main" data-aa-play>⏸ Pause</button>
+    <span class="aa-note">Both apps, one trip, side by side. Tap any step.</span>
+  </div>
+  <div class="aa-grid">
+    {apps.map(({ key, a, tone }) => (
+      <div class={`aa-app aa-${tone}`} data-app={key}>
+        <p class="aa-name"><span aria-hidden="true">{a.icon}</span> {a.name}</p>
+        <div class="aa-phone" aria-hidden="true">
+          <div class="aa-notch"></div>
+          {a.screens.map((s, i) => (
+            <div class="aa-screen" data-screen={i} hidden={i !== 0}>
+              <span class="aa-ic">{s.icon}</span>
+              <b>{s.title}</b>
+              <small>{s.line}</small>
+              {s.countdown && <span class="aa-count"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /></svg><i data-count>15</i></span>}
+              <span class="aa-cta">{s.cta}</span>
+            </div>
+          ))}
+        </div>
+        <ol class="aa-steps">{a.screens.map((s, i) => <li><button type="button" data-step={i} aria-label={`${a.name}: ${s.title}`}>{i + 1}</button></li>)}</ol>
+        <ul class="aa-mods">{a.modules.map((m) => <li><span aria-hidden="true">{m.icon}</span><b>{m.name}</b><small>{m.what}</small></li>)}</ul>
+      </div>
+    ))}
+  </div>
+  <div class="aa-table">
+    <table>
+      <thead><tr><th scope="col"></th><th scope="col">🙋 Rider app</th><th scope="col">🚕 Driver app</th></tr></thead>
+      <tbody>{compare.map((c) => <tr><th scope="row">{c.aspect}</th><td>{c.rider}</td><td>{c.driver}</td></tr>)}</tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-aa]')) {
+    const apps = [...root.querySelectorAll<HTMLElement>('[data-app]')];
+    const btn = root.querySelector<HTMLButtonElement>('[data-aa-play]')!;
+    const idx = new Map(apps.map((a) => [a, 0]));
+    let timer = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, count = 0;
+    const show = (app: HTMLElement, i: number) => {
+      const screens = [...app.querySelectorAll<HTMLElement>('[data-screen]')];
+      i = (i + screens.length) % screens.length; idx.set(app, i);
+      screens.forEach((s, k) => (s.hidden = k !== i));
+      screens[i].animate([{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+      app.querySelectorAll<HTMLElement>('[data-step]').forEach((b, k) => { b.toggleAttribute('data-on', k === i); b.toggleAttribute('data-done', k < i); });
+      const c = screens[i].querySelector<HTMLElement>('[data-count]');
+      if (c) { let n = 15; c.textContent = '15'; clearInterval(count); count = window.setInterval(() => { n = Math.max(0, n - 1); c.textContent = String(n); }, 180); }
+    };
+    const tick = () => apps.forEach((a) => show(a, idx.get(a)! + 1));
+    const set = (v: boolean) => { playing = v; btn.textContent = v ? '⏸ Pause' : '▶ Play'; clearInterval(timer); if (v) timer = window.setInterval(tick, 2600); };
+    apps.forEach((a) => { show(a, 0); a.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => { set(false); show(a, Number(b.dataset.step)); })); });
+    btn.addEventListener('click', () => set(!playing));
+    new IntersectionObserver((es) => { if (es[0].isIntersecting && playing) set(true); else clearInterval(timer); }).observe(root);
+  }
+</script>
+
+<style>
+  .aa { margin-top: 1rem; padding: 1rem; border-radius: 20px; border: 1px solid var(--card-line); background: var(--card); }
+  .aa-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .aa-btn { padding: .45rem .8rem; border-radius: 10px; border: 1px solid #0078d4; background: #0078d4; color: #fff; font-weight: 700; font-size: .84rem; }
+  .aa-note { font-size: .86rem; color: var(--text-muted); }
+  .aa-grid { display: grid; gap: 1.2rem; margin-top: 1rem; }
+  @media (min-width: 760px) { .aa-grid { grid-template-columns: 1fr 1fr; } }
+  .aa-app { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: .9rem; border-radius: 18px; }
+  .aa-r { background: linear-gradient(180deg, var(--pastel-blue), transparent); }
+  .aa-d { background: linear-gradient(180deg, var(--pastel-yellow), transparent); }
+  .aa-name { margin: 0; font-weight: 900; font-size: 1.05rem; }
+  .aa-phone { position: relative; width: 12.5rem; height: 19rem; padding: .55rem; border-radius: 2rem; background: #111; box-shadow: 0 22px 40px -24px rgb(0 0 0 / .6); }
+  .aa-notch { position: absolute; left: 50%; top: .55rem; z-index: 2; width: 4rem; height: .9rem; transform: translateX(-50%); border-radius: 0 0 .7rem .7rem; background: #111; }
+  .aa-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; height: 100%; padding: 1rem; border-radius: 1.5rem; background: #fff; color: #201f1e; text-align: center; }
+  .aa-d .aa-screen { background: #fffaf0; }
+  .aa-ic { font-size: 2.6rem; animation: aa-bob 2.4s ease-in-out infinite; }
+  @keyframes aa-bob { 50% { transform: translateY(-5px); } }
+  .aa-screen b { font-size: .95rem; } .aa-screen small { font-size: .74rem; color: #605e5c; }
+  .aa-cta { margin-top: .6rem; padding: .45rem 1.1rem; border-radius: 999px; background: #0078d4; color: #fff; font-size: .78rem; font-weight: 800; }
+  .aa-d .aa-cta { background: #107c10; }
+  .aa-count { position: relative; display: grid; place-items: center; width: 3.2rem; height: 3.2rem; }
+  .aa-count svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .aa-count circle { fill: none; stroke: #d68a00; stroke-width: 3; stroke-dasharray: 94; animation: aa-ring 2.7s linear forwards; }
+  @keyframes aa-ring { to { stroke-dashoffset: 94; } }
+  .aa-count i { font-style: normal; font-weight: 900; color: #8a5a00; }
+  .aa-steps { display: flex; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+  .aa-steps button { width: 1.7rem; height: 1.7rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .72rem; font-weight: 800; }
+  .aa-steps button[data-done] { border-color: #9cc9ee; } .aa-steps button[data-on] { border-color: #0078d4; background: #0078d4; color: #fff; }
+  .aa-mods { display: grid; gap: .35rem; width: 100%; margin: .3rem 0 0; padding: 0; list-style: none; }
+  .aa-mods li { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; padding: .45rem .6rem; border-radius: 10px; background: var(--card); border: 1px solid var(--card-line); }
+  .aa-mods span { grid-row: span 2; font-size: 1.2rem; } .aa-mods b { font-size: .82rem; } .aa-mods small { font-size: .74rem; color: var(--text-muted); line-height: 1.35; }
+  .aa-table { overflow-x: auto; margin-top: 1rem; border-radius: 12px; border: 1px solid var(--card-line); }
+  .aa-table table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  .aa-table :is(th, td) { padding: .5rem .7rem; border-bottom: 1px solid var(--card-line); text-align: left; vertical-align: top; }
+  .aa-table thead th { background: var(--pastel-grey); font-size: .78rem; }
+  .aa-table tbody th { white-space: nowrap; font-size: .8rem; }
+  @media (prefers-reduced-motion: reduce) { .aa-ic, .aa-count circle { animation: none; } }
+  [hidden] { display: none !important; }
+</style>

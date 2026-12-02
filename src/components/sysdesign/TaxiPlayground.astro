@@ -1,0 +1,433 @@
+---
+/**
+ * Live system playground for the taxi booking design: a small city that really runs.
+ * Cars drive, riders request, the "server" matches using only what it has heard from the phones.
+ * Every switch is a design decision; the counters show what it costs. Missions tick themselves
+ * when the learner reproduces a failure and its fix.
+ *
+ * What the learner sees on the map:
+ *   solid car  = where the driver really is        hollow ring = where the server thinks it is
+ *   💀 grey    = app killed (no more GPS pings)     red line    = duplicate trip (two cars, one rider)
+ * Sim time runs at the chosen speed; 1 map pixel ≈ 10 m.
+ */
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+const MISSIONS = [
+  { id: 'dup', text: 'Turn idempotency OFF with a flaky network and cause 2 duplicate trips. Then turn it back ON.' },
+  { id: 'stale', text: 'Kill 30% of driver apps with expiry OFF and watch stale offers pile up. Then turn expiry ON.' },
+  { id: 'lag', text: 'Set GPS to 15 s or more and watch the ring lag behind the car.' },
+  { id: 'river', text: 'Turn drive-time matching OFF and catch a car sent the long way over the river.' },
+  { id: 'outage', text: 'Trigger a region outage with failover OFF (bookings fail), then with failover ON.' },
+  { id: 'surge', text: 'Start a surge with autoscale OFF, then ON, and compare the match time.' },
+];
+---
+<div class:list={['tpg', { 'tpg-compact': compact }]} data-tpg>
+  <div class="tpg-top">
+    <div class="tpg-play">
+      <button type="button" class="tpg-btn tpg-main" data-run>⏸ Pause</button>
+      <label class="tpg-speed">Speed
+        <select data-speed><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+      </label>
+      <button type="button" class="tpg-btn" data-reset>↺ Reset city</button>
+    </div>
+    <div class="tpg-events">
+      <button type="button" class="tpg-btn tpg-red" data-kill>💀 Kill 30% of driver apps</button>
+      <button type="button" class="tpg-btn tpg-red" data-outage>🌩️ Region outage</button>
+      <button type="button" class="tpg-btn tpg-amber" data-surge>🎆 Surge 5×</button>
+    </div>
+  </div>
+
+  <div class="tpg-main-grid">
+    <div class="tpg-stage">
+      <canvas width="800" height="480" data-canvas aria-label="Live city simulation of the taxi booking system" role="img"></canvas>
+      <div class="tpg-banner" data-banner hidden></div>
+      <ul class="tpg-legend" aria-hidden="true">
+        <li><i class="lg-car"></i>Real position</li><li><i class="lg-ring"></i>Server’s view</li><li><i class="lg-rider"></i>Rider waiting</li><li><i class="lg-dead"></i>App killed</li><li><i class="lg-dup"></i>Duplicate trip</li>
+      </ul>
+    </div>
+
+    <div class="tpg-side">
+      <fieldset class="tpg-set">
+        <legend>Load</legend>
+        <label class="tpg-sl"><span>🚕 Drivers</span><input type="range" min="6" max="40" value="18" data-drivers /><output data-o="drivers">18</output></label>
+        <label class="tpg-sl"><span>🙋 Requests / min</span><input type="range" min="2" max="40" value="12" data-demand /><output data-o="demand">12</output></label>
+        <label class="tpg-sl"><span>📍 GPS every</span><input type="range" min="1" max="30" value="4" data-interval /><output data-o="interval">4 s</output></label>
+      </fieldset>
+      <fieldset class="tpg-set">
+        <legend>Design switches</legend>
+        <label class="tpg-sw tpg-sw-bad"><input type="checkbox" data-flaky /> <span>📶 Flaky network <small>35% of replies lost</small></span></label>
+        <label class="tpg-sw"><input type="checkbox" data-idem checked /> <span>🔁 Idempotency key <small>dedupe retries</small></span></label>
+        <label class="tpg-sw"><input type="checkbox" data-ttl checked /> <span>⌛ 30 s expiry <small>forget silent drivers</small></span></label>
+        <label class="tpg-sw"><input type="checkbox" data-eta checked /> <span>🗺️ Drive-time matching <small>Azure Maps ETA</small></span></label>
+        <label class="tpg-sw"><input type="checkbox" data-failover checked /> <span>🌐 Region failover <small>Front Door</small></span></label>
+        <label class="tpg-sw"><input type="checkbox" data-autoscale checked /> <span>📈 Autoscale <small>Container Apps</small></span></label>
+      </fieldset>
+    </div>
+  </div>
+
+  <div class="tpg-metrics" aria-live="off">
+    <div class="tpg-m"><small>Avg match time</small><b data-m="match">–</b><canvas width="120" height="26" data-spark aria-hidden="true"></canvas></div>
+    <div class="tpg-m"><small>Trips completed</small><b data-m="done">0</b></div>
+    <div class="tpg-m" data-bad-when="dup"><small>Duplicate trips</small><b data-m="dup">0</b></div>
+    <div class="tpg-m" data-bad-when="stale"><small>Stale offers</small><b data-m="stale">0</b></div>
+    <div class="tpg-m" data-bad-when="failed"><small>Failed bookings</small><b data-m="failed">0</b></div>
+    <div class="tpg-m"><small>Queue</small><b data-m="queue">0</b><span data-m="cap">cap 3/s</span></div>
+    <div class="tpg-m"><small>At 1M drivers</small><b data-m="eps">250,000</b><span>events / s</span></div>
+    <div class="tpg-m"><small>Driver battery</small><b data-m="batt">Medium</b><span data-m="wake">900 wake-ups / h</span></div>
+  </div>
+
+  <div class="tpg-bottom">
+    <ol class="tpg-log" data-log aria-live="polite" aria-label="System events"></ol>
+    <div class="tpg-missions">
+      <p class="tpg-mh">🎯 Missions <span data-mcount>0 / {MISSIONS.length}</span></p>
+      <ol>{MISSIONS.map((m) => <li data-mission={m.id}>{m.text}</li>)}</ol>
+    </div>
+  </div>
+</div>
+
+<script>
+  type Pt = { x: number; y: number };
+  type DriverState = 'idle' | 'offered' | 'pickup' | 'trip';
+  interface Driver { id: number; x: number; y: number; sx: number; sy: number; lastPing: number; nextPing: number; state: DriverState; path: Pt[]; alive: boolean; trip?: Trip }
+  interface Rider { id: number; x: number; y: number; t0: number; state: 'req' | 'wait' | 'ride' | 'failed' | 'gone'; tries: number; retryAt: number; key: string; trips: Trip[]; failAt?: number }
+  interface Trip { id: number; rider: Rider; driver?: Driver; dup: boolean; offers: number; offerTo?: Driver; offerUntil: number; acceptAt: number; matchedAt?: number; dest: Pt; longWay?: boolean }
+
+  const W = 800, H = 480, RIVER = { y: 228, h: 26 }, BRIDGES = [170, 620], SPEED = 22;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-tpg]')) {
+    const cv = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
+    const ctx = cv.getContext('2d')!;
+    const spark = root.querySelector<HTMLCanvasElement>('[data-spark]')!.getContext('2d')!;
+    const $ = <T extends HTMLElement = HTMLInputElement>(s: string) => root.querySelector<T>(s)!;
+    const on = (s: string) => $(s).matches(':checked');
+    const num = (s: string) => Number($<HTMLInputElement>(s).value);
+    const logEl = $<HTMLOListElement>('[data-log]');
+    const banner = $<HTMLElement>('[data-banner]');
+
+    let t = 0, running = !reduce, drivers: Driver[] = [], riders: Rider[] = [], queue: Trip[] = [], trips: Trip[] = [];
+    let ids = 0, spawnAcc = 0, capacity = 3, capAcc = 0, outageUntil = 0, surgeUntil = 0, queueHighSince = 0;
+    const stats = { done: 0, dup: 0, stale: 0, failed: 0, matchTimes: [] as number[], series: [] as number[] };
+    const missions = new Map<string, boolean>();
+    const flags = { dupWhileOff: false, staleWhileOff: false, outageFailNoFo: false, outageOkFo: false, surgeOff: 0, surgeOn: 0 };
+
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    const side = (y: number) => (y < RIVER.y + RIVER.h / 2 ? 0 : 1);
+    const randPt = (): Pt => { let y = rnd(20, H - 20); while (Math.abs(y - (RIVER.y + RIVER.h / 2)) < 26) y = rnd(20, H - 20); return { x: rnd(20, W - 20), y }; };
+    const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+    // Real road path: crossing the river means going over the nearest bridge.
+    const route = (a: Pt, b: Pt): Pt[] => {
+      if (side(a.y) === side(b.y)) return [b];
+      const bx = BRIDGES.reduce((best, x) => (Math.abs(x - a.x) + Math.abs(x - b.x) < Math.abs(best - a.x) + Math.abs(best - b.x) ? x : best), BRIDGES[0]);
+      const cy = RIVER.y + RIVER.h / 2;
+      return [{ x: bx, y: side(a.y) === 0 ? cy - 24 : cy + 24 }, { x: bx, y: side(a.y) === 0 ? cy + 24 : cy - 24 }, b];
+    };
+    const routeLen = (a: Pt, b: Pt) => { let p = a, d = 0; for (const q of route(a, b)) { d += dist(p, q); p = q; } return d; };
+
+    const log = (msg: string, tone: 'ok' | 'bad' | 'fix' | 'info' = 'info') => {
+      const li = document.createElement('li'); li.dataset.tone = tone;
+      li.innerHTML = `<span>${t.toFixed(0)}s</span> ${msg}`;
+      logEl.prepend(li); while (logEl.children.length > 7) logEl.lastElementChild!.remove();
+    };
+    const mission = (id: string) => {
+      if (missions.get(id)) return; missions.set(id, true);
+      root.querySelector(`[data-mission="${id}"]`)?.setAttribute('data-done', '');
+      $<HTMLElement>('[data-mcount]').textContent = `${missions.size} / 6`;
+      log(`🎯 Mission complete: ${root.querySelector(`[data-mission="${id}"]`)!.textContent!.split('.')[0]}`, 'fix');
+    };
+
+    const makeDriver = (): Driver => { const p = randPt(); return { id: ++ids, ...p, sx: p.x, sy: p.y, lastPing: t, nextPing: t + Math.random() * num('[data-interval]'), state: 'idle', path: [], alive: true }; };
+    const reset = () => {
+      t = 0; drivers = []; riders = []; queue = []; trips = []; capacity = 3; outageUntil = 0; surgeUntil = 0;
+      Object.assign(stats, { done: 0, dup: 0, stale: 0, failed: 0, matchTimes: [], series: [] });
+      for (let i = 0; i < num('[data-drivers]'); i++) drivers.push(makeDriver());
+      logEl.innerHTML = ''; log('City started. Riders will start booking.', 'info');
+    };
+    const syncDrivers = () => {
+      const want = num('[data-drivers]');
+      while (drivers.length < want) drivers.push(makeDriver());
+      while (drivers.length > want) { const k = drivers.findIndex((d) => d.state === 'idle'); if (k < 0) break; drivers.splice(k, 1); }
+    };
+
+    /* ----------------------------------------------------------- server side */
+    const serverDown = () => t < outageUntil && !on('[data-failover]');
+    const receiveBooking = (r: Rider) => {
+      // The request reaches the server. With a flaky network the reply may be lost on the way back.
+      const existing = r.trips.find((x) => x.rider === r);
+      if (existing && on('[data-idem]')) { log(`🔁 Retry from rider ${r.id} with key ${r.key}: same trip returned`, 'fix'); return true; }
+      const trip: Trip = { id: ++ids, rider: r, dup: !!existing, offers: 0, offerUntil: 0, acceptAt: 0, dest: randPt() };
+      if (existing) {
+        trip.dest = existing.dest; stats.dup++; log(`❌ Rider ${r.id} retried without a key: <b>second trip created</b>`, 'bad');
+        if (!on('[data-idem]') && on('[data-flaky]')) { flags.dupWhileOff = true; }
+      } else log(`🧾 Trip for rider ${r.id} saved (REQUESTED)`, 'ok');
+      r.trips.push(trip); trips.push(trip); queue.push(trip);
+      return true;
+    };
+    const candidates = () => drivers.filter((d) => d.state === 'idle' && !(on('[data-ttl]') && t - d.lastPing > 30));
+    const match = (trip: Trip) => {
+      const tried = (trip as Trip & { tried?: Set<number> }).tried ??= new Set();
+      const list = candidates().filter((d) => !tried.has(d.id));
+      if (!list.length) return false;
+      const sp = { x: trip.rider.x, y: trip.rider.y };
+      const eta = on('[data-eta]');
+      // The server only knows the last pinged position (sx, sy).
+      const score = (d: Driver) => (eta ? routeLen({ x: d.sx, y: d.sy }, sp) : dist({ x: d.sx, y: d.sy }, sp));
+      list.sort((a, b) => score(a) - score(b));
+      const d = list[0];
+      tried.add(d.id); trip.offers++; trip.offerTo = d; d.state = 'offered';
+      trip.offerUntil = t + 15; trip.acceptAt = d.alive ? t + rnd(.8, 2) : Infinity;
+      const straight = dist({ x: d.sx, y: d.sy }, sp), road = routeLen({ x: d.sx, y: d.sy }, sp);
+      trip.longWay = road > straight * 1.6 && road - straight > 120;
+      return true;
+    };
+
+    /* ------------------------------------------------------------- the loop */
+    const step = (dt: number) => {
+      t += dt;
+      const interval = num('[data-interval]');
+      // Riders appear.
+      const rate = num('[data-demand]') / 60 * (t < surgeUntil ? 5 : 1);
+      spawnAcc += rate * dt;
+      while (spawnAcc >= 1) {
+        spawnAcc--;
+        const p = randPt();
+        riders.push({ id: ++ids, ...p, t0: t, state: 'req', tries: 0, retryAt: t + .4, key: `k${Math.random().toString(16).slice(2, 6)}`, trips: [] });
+      }
+      // Riders send / retry their booking.
+      for (const r of riders) {
+        if (r.state !== 'req' || t < r.retryAt) continue;
+        r.tries++;
+        if (serverDown()) {
+          if (r.tries >= 3) { r.state = 'failed'; r.failAt = t; stats.failed++; flags.outageFailNoFo = true; log(`🌩️ Rider ${r.id}: booking failed, region is down`, 'bad'); }
+          else r.retryAt = t + 2 ** r.tries;
+          continue;
+        }
+        receiveBooking(r);
+        const lost = on('[data-flaky]') && Math.random() < .35 && r.tries < 3;
+        if (lost) { r.retryAt = t + 1.5 * r.tries; log(`📶 Reply to rider ${r.id} lost in the network. The app will retry.`, 'info'); }
+        else r.state = 'wait';
+      }
+      if (t < outageUntil && on('[data-failover]')) flags.outageOkFo = true;
+      // Autoscale: capacity grows when the queue stays long.
+      if (queue.length > 4) { queueHighSince ||= t; } else queueHighSince = 0;
+      if (on('[data-autoscale]')) { if (queueHighSince && t - queueHighSince > 3 && capacity < 12) { capacity += 3; queueHighSince = t; log(`📈 Autoscale: matching now ${capacity}/s`, 'fix'); } else if (!queue.length && capacity > 3 && t >= surgeUntil) capacity = 3; }
+      else capacity = 3;
+      // Matching, limited by capacity (unless the region is down).
+      if (!serverDown()) {
+        capAcc = Math.min(capAcc + capacity * dt, capacity);
+        for (const trip of [...queue]) {
+          if (capAcc < 1) break;
+          if (trip.offerTo) continue;
+          if (match(trip)) { capAcc--; }
+        }
+      }
+      // Offers: accept, or time out (dead phones never answer).
+      for (const trip of queue) {
+        const d = trip.offerTo; if (!d) continue;
+        if (t >= trip.acceptAt) {
+          d.state = 'pickup'; d.trip = trip; trip.driver = d; trip.matchedAt = t; d.path = route(d, trip.rider);
+          queue = queue.filter((q) => q !== trip);
+          stats.matchTimes.push(t - trip.rider.t0);
+          if (trip.longWay && !on('[data-eta]')) { mission('river'); log(`🌉 Driver ${d.id} looked close in a straight line, but must cross the river`, 'bad'); }
+          else log(`🚕 Driver ${d.id} accepted rider ${trip.rider.id}${trip.dup ? ' <b>(duplicate!)</b>' : ''}`, trip.dup ? 'bad' : 'ok');
+        } else if (t >= trip.offerUntil) {
+          stats.stale++; d.state = 'idle'; trip.offerTo = undefined;
+          if (!on('[data-ttl]')) flags.staleWhileOff = true;
+          log(`💀 Offer to driver ${d.id} timed out after 15 s: the app is dead`, 'bad');
+        }
+      }
+      // Drivers move and ping.
+      for (const d of drivers) {
+        if (!d.path.length && d.state === 'idle') d.path = route(d, { x: d.x + rnd(-120, 120), y: d.y + rnd(-60, 60) }).map((p) => ({ x: Math.max(10, Math.min(W - 10, p.x)), y: side(p.y) === side(d.y) ? Math.max(10, Math.min(H - 10, p.y)) : p.y }));
+        if (d.state !== 'offered' && d.path.length) {
+          const g = d.path[0], k = dist(d, g), mv = SPEED * dt * (d.state === 'idle' ? .5 : 1);
+          if (k <= mv) { d.x = g.x; d.y = g.y; d.path.shift(); } else { d.x += ((g.x - d.x) / k) * mv; d.y += ((g.y - d.y) / k) * mv; }
+        }
+        if (d.alive && t >= d.nextPing) { if (!(on('[data-flaky]') && Math.random() < .2)) { d.sx = d.x; d.sy = d.y; d.lastPing = t; } d.nextPing = t + interval; }
+        const trip = d.trip;
+        if (trip && !d.path.length) {
+          if (d.state === 'pickup') {
+            if (trip.rider.state === 'ride') { log(`🔴 Driver ${d.id} arrived for rider ${trip.rider.id}, who is already in another car`, 'bad'); d.state = 'idle'; d.trip = undefined; continue; }
+            trip.rider.state = 'ride'; d.state = 'trip'; d.path = route(d, trip.dest);
+          } else if (d.state === 'trip') {
+            stats.done++; trip.rider.state = 'gone'; d.state = 'idle'; d.trip = undefined;
+          }
+        }
+        if (d.state === 'trip') { trip!.rider.x = d.x; trip!.rider.y = d.y; }
+      }
+      riders = riders.filter((r) => r.state !== 'gone' && !(r.state === 'failed' && t - (r.failAt ?? t) > 4));
+      trips = trips.filter((x) => x.rider.state !== 'gone');
+      // Missions
+      if (flags.dupWhileOff && stats.dup >= 2 && on('[data-idem]')) mission('dup');
+      if (flags.staleWhileOff && on('[data-ttl]')) mission('stale');
+      if (interval >= 15 && drivers.some((d) => dist(d, { x: d.sx, y: d.sy }) > 25)) mission('lag');
+      if (flags.outageFailNoFo && flags.outageOkFo) mission('outage');
+    };
+
+    /* ------------------------------------------------------------ drawing */
+    const draw = () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      ctx.fillStyle = dark ? '#16202c' : '#eef3ea'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = dark ? '#243243' : '#ffffff'; ctx.lineWidth = 8;
+      for (let x = 60; x < W; x += 110) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 60; y < H; y += 100) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.fillStyle = dark ? '#1d4566' : '#a9d3f2'; ctx.fillRect(0, RIVER.y, W, RIVER.h);
+      ctx.fillStyle = dark ? '#5b6b7c' : '#b8b2a7'; for (const bx of BRIDGES) ctx.fillRect(bx - 12, RIVER.y - 4, 24, RIVER.h + 8);
+      ctx.font = '11px system-ui'; ctx.fillStyle = dark ? '#7fb2dd' : '#2b6a9e'; ctx.fillText('River: cross only on the bridges', 300, RIVER.y + 17);
+      if (t < outageUntil) { ctx.fillStyle = on('[data-failover]') ? 'rgba(16,124,16,.08)' : 'rgba(229,72,77,.14)'; ctx.fillRect(0, 0, W, H); }
+      // Offer lines and trip lines
+      for (const trip of trips) {
+        const d = trip.offerTo && !trip.driver ? trip.offerTo : trip.driver;
+        if (!d || trip.rider.state === 'ride' && trip.driver?.state === 'trip') continue;
+        ctx.setLineDash(trip.driver ? [] : [5, 5]);
+        ctx.strokeStyle = trip.dup ? '#e5484d' : trip.driver ? 'rgba(0,120,212,.55)' : 'rgba(214,138,0,.8)'; ctx.lineWidth = trip.dup ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(trip.rider.x, trip.rider.y); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      // Riders
+      for (const r of riders) {
+        if (r.state === 'ride') continue;
+        const pulse = 6 + Math.sin(t * 5 + r.id) * 2;
+        ctx.fillStyle = r.state === 'failed' ? '#e5484d' : r.trips.some((x) => x.dup) ? '#e5484d' : '#ff8c00';
+        ctx.beginPath(); ctx.arc(r.x, r.y, pulse, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.fillText(r.state === 'failed' ? '✕' : r.state === 'req' ? '…' : '!', r.x, r.y + 3);
+      }
+      // Drivers: server view ring + real car
+      for (const d of drivers) {
+        const lag = dist(d, { x: d.sx, y: d.sy });
+        const stale = on('[data-ttl]') && t - d.lastPing > 30;
+        if (!stale) {
+          if (lag > 4) { ctx.strokeStyle = 'rgba(128,128,128,.6)'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(d.sx, d.sy); ctx.lineTo(d.x, d.y); ctx.stroke(); ctx.setLineDash([]); }
+          ctx.strokeStyle = d.alive ? '#0078d4' : '#8a8886'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(d.sx, d.sy, 9, 0, 7); ctx.stroke();
+        }
+        const col = !d.alive ? '#8a8886' : d.state === 'idle' ? '#0078d4' : d.state === 'offered' ? '#d68a00' : d.state === 'pickup' ? (d.trip?.dup ? '#e5484d' : '#d68a00') : '#0f9fa8';
+        ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(d.x - 7, d.y - 5, 14, 10, 3); ctx.fill();
+        if (!d.alive) { ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('💀', d.x, d.y - 8); }
+      }
+      ctx.textAlign = 'start';
+    };
+
+    /* ---------------------------------------------------------- dashboard */
+    let lastPaint = 0;
+    const paint = () => {
+      const recent = stats.matchTimes.slice(-12);
+      const avg = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
+      const set = (k: string, v: string) => (root.querySelector(`[data-m="${k}"]`)!.textContent = v);
+      set('match', recent.length ? `${avg.toFixed(1)} s` : '–');
+      set('done', String(stats.done)); set('dup', String(stats.dup)); set('stale', String(stats.stale)); set('failed', String(stats.failed));
+      set('queue', String(queue.length)); set('cap', `matching ${capacity}/s`);
+      const iv = num('[data-interval]');
+      set('eps', Math.round(1e6 / iv).toLocaleString('en-US'));
+      set('batt', iv <= 2 ? 'High drain' : iv <= 6 ? 'Medium' : 'Low'); set('wake', `${Math.round(3600 / iv)} wake-ups / h`);
+      root.querySelectorAll<HTMLElement>('[data-bad-when]').forEach((m) => (m.dataset.bad = String((stats as unknown as Record<string, number>)[m.dataset.badWhen!] > 0)));
+      const mt = root.querySelector<HTMLElement>('[data-m="match"]')!.parentElement!; mt.dataset.bad = String(avg > 10);
+      // Surge mission: compare match time during a surge with autoscale off vs on.
+      if (t < surgeUntil && recent.length) { if (on('[data-autoscale]')) flags.surgeOn = avg; else flags.surgeOff = avg; }
+      if (flags.surgeOff && flags.surgeOn) mission('surge');
+      stats.series.push(avg); if (stats.series.length > 60) stats.series.shift();
+      spark.clearRect(0, 0, 120, 26); spark.strokeStyle = '#0078d4'; spark.lineWidth = 1.5; spark.beginPath();
+      const mx = Math.max(10, ...stats.series);
+      stats.series.forEach((v, i) => { const x = (i / 59) * 120, y = 24 - (v / mx) * 22; i ? spark.lineTo(x, y) : spark.moveTo(x, y); }); spark.stroke();
+      // Banner
+      const msgs: string[] = [];
+      if (t < outageUntil) msgs.push(on('[data-failover]') ? '🌐 Region A is down. Front Door sent everyone to region B.' : '🌩️ Region A is down and there is no failover. Bookings fail.');
+      if (t < surgeUntil) msgs.push('🎆 Surge: 5× more riders right now.');
+      banner.hidden = !msgs.length; banner.textContent = msgs.join('  ·  ');
+      banner.dataset.bad = String(t < outageUntil && !on('[data-failover]'));
+    };
+
+    let last = performance.now();
+    const frame = (now: number) => {
+      const real = Math.min(.05, (now - last) / 1000); last = now;
+      if (running) {
+        const sp = num('[data-speed]');
+        for (let i = 0; i < sp; i++) step(real);
+        draw();
+        if (now - lastPaint > 300) { paint(); lastPaint = now; }
+      }
+      requestAnimationFrame(frame);
+    };
+
+    /* -------------------------------------------------------------- wiring */
+    const out = (k: string, v: string) => (root.querySelector(`[data-o="${k}"]`)!.textContent = v);
+    $('[data-drivers]').addEventListener('input', () => { out('drivers', String(num('[data-drivers]'))); syncDrivers(); });
+    $('[data-demand]').addEventListener('input', () => out('demand', String(num('[data-demand]'))));
+    $('[data-interval]').addEventListener('input', () => out('interval', `${num('[data-interval]')} s`));
+    const runB = $<HTMLButtonElement>('[data-run]');
+    const setRun = (v: boolean) => { running = v; runB.textContent = v ? '⏸ Pause' : '▶ Run'; };
+    runB.addEventListener('click', () => setRun(!running));
+    $('[data-reset]').addEventListener('click', () => { reset(); draw(); paint(); });
+    $('[data-kill]').addEventListener('click', () => {
+      const alive = drivers.filter((d) => d.alive);
+      if (alive.length < drivers.length * .6) { drivers.forEach((d) => (d.alive = true)); log('🔄 All driver apps reopened', 'fix'); $('[data-kill]').textContent = '💀 Kill 30% of driver apps'; return; }
+      alive.sort(() => Math.random() - .5).slice(0, Math.ceil(drivers.length * .3)).forEach((d) => (d.alive = false));
+      log(`💀 ${Math.ceil(drivers.length * .3)} driver apps killed by the OS. They stop sending GPS.`, 'bad');
+      $('[data-kill]').textContent = '🔄 Reopen all driver apps';
+    });
+    $('[data-outage]').addEventListener('click', () => { outageUntil = t + 14; log(`🌩️ Region A outage (14 s). Failover is ${on('[data-failover]') ? 'ON' : 'OFF'}.`, on('[data-failover]') ? 'info' : 'bad'); });
+    $('[data-surge]').addEventListener('click', () => { surgeUntil = t + 20; log(`🎆 Surge: 5× riders for 20 s. Autoscale is ${on('[data-autoscale]') ? 'ON' : 'OFF'}.`, 'info'); });
+    root.querySelectorAll<HTMLInputElement>('.tpg-sw input').forEach((c) => c.addEventListener('change', () => log(`⚙️ ${c.closest('label')!.querySelector('span')!.firstChild!.textContent!.trim()} ${c.checked ? 'ON' : 'OFF'}`, c.checked ? 'fix' : 'info')));
+
+    reset(); draw(); paint();
+    if (reduce) setRun(false);
+    // Only run while visible, to save the learner's battery (we practise what we teach).
+    new IntersectionObserver((es) => { if (!es[0].isIntersecting && running) { setRun(false); root.dataset.autopaused = '1'; } else if (es[0].isIntersecting && root.dataset.autopaused) { delete root.dataset.autopaused; setRun(true); } }).observe(root);
+    requestAnimationFrame(frame);
+  }
+</script>
+
+<style>
+  .tpg { margin-top: 1rem; padding: .9rem; border-radius: 22px; border: 2px solid #0078d4; background: var(--card); box-shadow: 0 24px 50px -34px #0078d4; }
+  .tpg-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+  .tpg-play, .tpg-events { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .tpg-btn { padding: .45rem .8rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); font-weight: 700; font-size: .84rem; }
+  .tpg-btn:hover { border-color: #0078d4; }
+  .tpg-main { background: #0078d4; border-color: #0078d4; color: #fff; }
+  .tpg-red { border-color: #e5484d; color: #c50f1f; } .tpg-amber { border-color: #d68a00; color: #8a5a00; }
+  :global([data-theme='dark']) .tpg-red { color: #ff9a9e; } :global([data-theme='dark']) .tpg-amber { color: #ffd75e; }
+  .tpg-speed { display: flex; align-items: center; gap: .3rem; font-size: .84rem; font-weight: 700; }
+  .tpg-speed select { padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--card-line); background: var(--card); }
+  .tpg-main-grid { display: grid; gap: .8rem; margin-top: .8rem; }
+  @media (min-width: 980px) { .tpg-main-grid { grid-template-columns: 1fr 17rem; } .tpg-compact .tpg-main-grid { grid-template-columns: 1fr; } }
+  .tpg-stage { position: relative; }
+  .tpg-stage canvas { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--card-line); }
+  .tpg-banner { position: absolute; left: 50%; top: .6rem; transform: translateX(-50%); max-width: 92%; padding: .35rem .8rem; border-radius: 999px; background: #107c10; color: #fff; font-size: .8rem; font-weight: 800; text-align: center; box-shadow: 0 8px 20px -10px rgb(0 0 0 / .5); }
+  .tpg-banner[data-bad='true'] { background: #e5484d; }
+  .tpg-legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .74rem; color: var(--text-muted); }
+  .tpg-legend i { display: inline-block; width: 12px; height: 9px; margin-right: .3rem; border-radius: 3px; vertical-align: middle; }
+  .lg-car { background: #0078d4; } .lg-ring { border: 2px solid #0078d4; border-radius: 99px !important; width: 11px !important; height: 11px !important; } .lg-rider { background: #ff8c00; border-radius: 99px !important; } .lg-dead { background: #8a8886; } .lg-dup { background: #e5484d; height: 3px !important; }
+  .tpg-side { display: grid; gap: .6rem; align-content: start; }
+  @media (min-width: 640px) and (max-width: 979px) { .tpg-side { grid-template-columns: 1fr 1fr; } }
+  .tpg-set { margin: 0; padding: .6rem .7rem; border-radius: 14px; border: 1px solid var(--card-line); background: var(--pastel-grey); }
+  .tpg-set legend { padding: 0 .3rem; font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .tpg-sl { display: grid; grid-template-columns: 1fr auto; gap: 0 .4rem; margin-top: .35rem; font-size: .8rem; font-weight: 700; }
+  .tpg-sl input { grid-column: 1 / -1; accent-color: #0078d4; }
+  .tpg-sl output { color: var(--accent-deep); font-variant-numeric: tabular-nums; }
+  .tpg-sw { display: flex; align-items: flex-start; gap: .5rem; margin-top: .4rem; padding: .35rem .45rem; border-radius: 10px; font-size: .82rem; font-weight: 700; cursor: pointer; }
+  .tpg-sw:hover { background: var(--card); }
+  .tpg-sw input { margin-top: .15rem; width: 1rem; height: 1rem; accent-color: #107c10; }
+  .tpg-sw-bad input { accent-color: #e5484d; }
+  .tpg-sw small { display: block; font-weight: 500; font-size: .7rem; color: var(--text-muted); }
+  .tpg-sw:has(input:not(:checked)):not(.tpg-sw-bad) { color: #c50f1f; }
+  :global([data-theme='dark']) .tpg-sw:has(input:not(:checked)):not(.tpg-sw-bad) { color: #ff9a9e; }
+  .tpg-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.2rem, 1fr)); gap: .45rem; margin-top: .8rem; }
+  .tpg-m { display: flex; flex-direction: column; padding: .5rem .65rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); transition: background .3s, border-color .3s; }
+  .tpg-m small { font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .tpg-m b { font-size: 1.25rem; font-weight: 900; color: #0078d4; font-variant-numeric: tabular-nums; }
+  .tpg-m span { font-size: .68rem; color: var(--text-muted); }
+  .tpg-m canvas { width: 100%; height: 22px; }
+  .tpg-m[data-bad='true'] { border-color: #e5484d; background: #fde7e9; } .tpg-m[data-bad='true'] b { color: #c50f1f; }
+  :global([data-theme='dark']) .tpg-m[data-bad='true'] { background: #3a1418; }
+  .tpg-bottom { display: grid; gap: .8rem; margin-top: .8rem; }
+  @media (min-width: 860px) { .tpg-bottom { grid-template-columns: 1fr 1fr; } }
+  .tpg-log { display: grid; gap: .25rem; align-content: start; min-height: 9rem; margin: 0; padding: .6rem; border-radius: 14px; background: #0b1424; color: #d6e2f0; font-size: .76rem; list-style: none; font-family: ui-monospace, monospace; }
+  .tpg-log :global(li) { animation: tpg-in .3s; } .tpg-log :global(li span) { color: #6c8199; margin-right: .3rem; }
+  .tpg-log :global(li[data-tone='bad']) { color: #ff9a9e; } .tpg-log :global(li[data-tone='fix']) { color: #8fe39a; } .tpg-log :global(li[data-tone='ok']) { color: #9fd0f5; }
+  @keyframes tpg-in { from { opacity: 0; transform: translateX(-6px); } }
+  .tpg-missions { padding: .6rem .8rem; border-radius: 14px; background: var(--pastel-yellow); }
+  .tpg-mh { margin: 0 0 .3rem; font-weight: 900; } .tpg-mh span { float: right; font-size: .8rem; }
+  .tpg-missions ol { display: grid; gap: .3rem; margin: 0; padding-left: 1.2rem; font-size: .8rem; line-height: 1.4; }
+  .tpg-missions li[data-done] { color: #107c10; text-decoration: line-through; text-decoration-color: rgb(16 124 16 / .5); }
+  .tpg-missions li[data-done]::marker { content: '✅ '; }
+  [hidden] { display: none !important; }
+</style>
