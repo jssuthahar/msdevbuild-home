@@ -6,6 +6,7 @@
  */
 import SiteBell from '@msdevbuild/config/components/SiteBell.astro';
 import AccountMenu from '@msdevbuild/config/components/AccountMenu.astro';
+import NetworkBar from '@msdevbuild/config/components/NetworkBar.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import { NAV, SITE } from '../config';
 
@@ -49,6 +50,7 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
     </a>
 
     <div class="ml-auto flex shrink-0 items-center gap-1">
+      <NetworkBar site="home" />
       {learn ? <span class="lc-xp" data-lc-xp hidden></span> : <SiteBell site={SITE.id} />}
       <ThemeToggle />
       {!learn && (

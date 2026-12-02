@@ -77,4 +77,6 @@ export const ADS = {
 export const isAdFreePath = (path: string) => ADS.adFreePaths.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
 
 /** Google Analytics 4 for this site, from the shared list (@msdevbuild/config ANALYTICS). Live host only. */
-export const GA_ID = ANALYTICS.home;
+// Owner's decision (2 Dec 2026): msdevbuild.com reports into the same GA4 property as Azure.
+// Tell the sites apart in GA with the "Hostname" dimension (www.msdevbuild.com vs azure.msdevbuild.com).
+export const GA_ID = ANALYTICS.azure;
