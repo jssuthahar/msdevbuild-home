@@ -1,0 +1,105 @@
+---
+/**
+ * Data protection notice for msdevbuild.com: controller, legal bases, rights (GDPR / UK GDPR,
+ * Malaysia PDPA 2010, India DPDP Act 2023), transfers, security and how requests are handled.
+ * Companion to /privacy/ (what data, why). Ad-free (config.ts adFreePaths).
+ */
+import LegalPage from '../components/LegalPage.astro';
+import { BRAND } from '@msdevbuild/config';
+const contact = `${BRAND.blog}/contact/`;
+const toc: [string, string][] = [
+  ['commitment', 'Our commitment'], ['controller', 'Who is responsible'], ['principles', 'How we handle data'],
+  ['bases', 'Why we are allowed to use it'], ['rights', 'Your rights'], ['how', 'How to use your rights'],
+  ['transfers', 'Where data is stored'], ['security', 'How we protect it'], ['breach', 'If something goes wrong'],
+  ['professionals', 'For professionals and employers'], ['complaints', 'Complaints'],
+];
+---
+<LegalPage
+  title="Data Protection"
+  heading="Data Protection"
+  description="How MSDEVBUILD protects personal data: minimal collection, legal bases, your rights under GDPR, Malaysia PDPA and India DPDP, and how to ask."
+  updated="2026-12-02"
+  path="/data-protection/"
+  toc={toc}
+>
+  <h2 id="commitment">Our commitment</h2>
+  <p>MSDEVBUILD exists to help students and industry professionals build real skills for their careers. People learn best when they trust a platform, so we collect as little personal data as possible, keep most of it on your own device, and never sell it. This page explains how we protect the data we do hold and how you control it. What we collect is listed in the <a href="/privacy/">Privacy Policy</a>.</p>
+
+  <h2 id="controller">Who is responsible</h2>
+  <p>The data controller for www.msdevbuild.com is <strong>MSDEVBUILD</strong>, run by {BRAND.author} in {BRAND.authorLocation}. Contact us about data protection through the <a href={contact}>contact page</a>.</p>
+
+  <h2 id="principles">How we handle data</h2>
+  <ul>
+    <li><strong>Minimal by design.</strong> You can learn, run code, take quizzes and track progress without giving us any personal data. Python code and Ask Nimbus run in your browser.</li>
+    <li><strong>Purpose-limited.</strong> Account data is used only for sign-in, your profile, achievements and certificates. It is not used for marketing emails and not sold or rented.</li>
+    <li><strong>Private by default.</strong> Your profile is private. Nothing becomes public until you publish it, and you choose every field shown.</li>
+    <li><strong>Accurate and in your hands.</strong> You can correct your profile yourself at any time.</li>
+    <li><strong>Kept only as long as needed.</strong> Browser data stays until you clear it; account data until you ask us to delete it.</li>
+  </ul>
+
+  <h2 id="bases">Why we are allowed to use it</h2>
+  <div class="lg-table-wrap">
+    <table>
+      <thead><tr><th>Use</th><th>Legal basis</th></tr></thead>
+      <tbody>
+        <tr><td>Signing you in, your private profile, achievements and certificates</td><td>Providing the service you asked for (contract)</td></tr>
+        <tr><td>Publishing your public profile</td><td>Your consent, which you withdraw by taking the profile down</td></tr>
+        <tr><td>Personalised ads in the EEA, UK and Switzerland</td><td>Your consent, collected by Google's consent message</td></tr>
+        <tr><td>Usage statistics, anonymous promotion counts, keeping the service secure</td><td>Legitimate interests in running and improving a free service (never when your browser sends Do Not Track or Global Privacy Control)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Under Malaysia's Personal Data Protection Act 2010 and India's Digital Personal Data Protection Act 2023, we process personal data with your consent or for the purpose you provided it, and only for that purpose.</p>
+
+  <h2 id="rights">Your rights</h2>
+  <p>Wherever you live, you can ask us to:</p>
+  <ul>
+    <li><strong>Access</strong>: tell you what personal data we hold about you and give you a copy.</li>
+    <li><strong>Correct</strong>: fix data that is wrong or incomplete (you can also edit your profile yourself).</li>
+    <li><strong>Delete</strong>: delete your account, private profile and public profile.</li>
+    <li><strong>Port</strong>: give you your profile data in a common, machine-readable format (JSON).</li>
+    <li><strong>Object or restrict</strong>: stop a use based on legitimate interests.</li>
+    <li><strong>Withdraw consent</strong>: take your public profile down, or change your ad choices, at any time.</li>
+    <li><strong>Nominate</strong> (India): name someone to use your rights if you cannot.</li>
+  </ul>
+  <p>These rights reflect the EU and UK GDPR, the Malaysia PDPA 2010 and the India DPDP Act 2023. Using them is free.</p>
+
+  <h2 id="how">How to use your rights</h2>
+  <h3>Do it yourself, straight away</h3>
+  <ul>
+    <li><strong>Edit or take down your public profile</strong>: <a href="/profile/">My profile</a>.</li>
+    <li><strong>Delete your learning progress, notes and settings</strong>: clear site data for msdevbuild.com in your browser.</li>
+    <li><strong>Stop analytics</strong>: turn on Do Not Track or Global Privacy Control in your browser.</li>
+    <li><strong>Change ad personalisation</strong>: <a href="https://adssettings.google.com/" rel="noopener">Google Ad Settings</a>.</li>
+  </ul>
+  <h3>Ask us</h3>
+  <p>For a copy of your data, corrections we have to make, or deleting your account, write to us through the <a href={contact}>contact page</a> and start your message with "Data request". Send it from, or mention, the email address of your MSDEVBUILD account so we can find it; we may ask you to confirm the request from that address. We reply within <strong>30 days</strong>.</p>
+
+  <h2 id="transfers">Where data is stored</h2>
+  <p>Account and profile data is stored in Google Cloud (Firebase) and may be processed in countries other than your own, including the United States. Google provides these services under its data processing terms, which include safeguards such as Standard Contractual Clauses for transfers from the EEA and UK. Data kept in your browser never leaves your device.</p>
+
+  <h2 id="security">How we protect it</h2>
+  <ul>
+    <li>All traffic uses HTTPS.</li>
+    <li>We never handle passwords: sign-in is done by Google.</li>
+    <li>Database rules allow only you (and the administrator, for support) to read your private profile, and only you to change it. These rules are tested automatically.</li>
+    <li>Public profiles are a separate copy that holds only the fields you chose to publish.</li>
+    <li>Certificate links carry a checksum, so edited certificates are flagged as not verified.</li>
+    <li>We collect no payment details. Support through Buy me a coffee is handled entirely by that service.</li>
+  </ul>
+
+  <h2 id="breach">If something goes wrong</h2>
+  <p>If a personal data breach is likely to affect you, we will tell you and the relevant authority without undue delay and within the time the law requires (for example, 72 hours under the GDPR), explaining what happened and what we are doing about it.</p>
+
+  <h2 id="professionals">For professionals and employers</h2>
+  <p>Many learners use MSDEVBUILD alongside their job. A few points that matter at work:</p>
+  <ul>
+    <li>Do not paste confidential company code, customer data or credentials into the Python editor or notes. They stay in your browser, but treat any shared or work computer with care.</li>
+    <li>Your profile shows only what you publish. Employers and recruiters see the public page, never your private profile or email.</li>
+    <li>Certificates are MSDEVBUILD course certificates. Anyone can check a certificate link for edits; it is not an official vendor certification.</li>
+  </ul>
+
+  <h2 id="complaints">Complaints</h2>
+  <p>Please <a href={contact}>contact us</a> first so we can put things right. You also have the right to complain to a data protection authority, such as the Personal Data Protection Commissioner (Malaysia), your local supervisory authority in the EU, the Information Commissioner's Office (UK), or the Data Protection Board of India.</p>
+  <p class="lg-note">This page explains how MSDEVBUILD handles data in plain language. It is not legal advice.</p>
+</LegalPage>

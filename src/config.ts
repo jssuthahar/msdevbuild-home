@@ -21,7 +21,7 @@ export const NAV = [
   { label: 'Python', href: '/python/' },
   { label: 'System Design', href: '/system-design/' },
   { label: 'Community', href: '/u/' },
-  { label: 'Azure Academy', href: BRAND.azure, external: true },
+  { label: 'Azure', href: BRAND.azure, external: true },
   { label: 'Blog', href: BRAND.blog, external: true },
   { label: 'My profile', href: '/profile/' },
 ] as const;
@@ -41,10 +41,10 @@ export const BLOG_FEED = `${BRAND.blog}/rss.xml`;
 export const FIREBASE_API_KEY = (import.meta.env.PUBLIC_FIREBASE_API_KEY ?? '') as string;
 
 /**
- * Google AdSense: same publisher account as the blog and Azure Academy (approval is
+ * Google AdSense: same publisher account as the blog and Azure (approval is
  * account-level and covers msdevbuild.com and its subdomains; ownership via /ads.txt).
  *
- * Rules (same as Azure Academy): ads load only on the live host; personal and
+ * Rules (same as Azure): ads load only on the live host; personal and
  * user-generated pages stay ad-free; ads never sit inside a form, the chatbot or
  * a card grid, and always carry an "Advertisement" label. ?ads=debug on any page
  * shows grey boxes where units go, with no request to Google.
@@ -72,7 +72,7 @@ export const ADS = {
    * mostly placeholders as thin content, which risks a policy strike on the whole account.
    * Remove it once topic pages are published.
    */
-  adFreePaths: ['/profile/', '/u/', '/privacy/', '/404', '/system-design/', '/python/playground/', '/python/exam/', '/python/labs/', '/python/certificate/'],
+  adFreePaths: ['/profile/', '/u/', '/privacy/', '/data-protection/', '/sitemap/', '/404', '/system-design/', '/python/playground/', '/python/exam/', '/python/labs/', '/python/certificate/'],
 } as const;
 export const isAdFreePath = (path: string) => ADS.adFreePaths.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
 

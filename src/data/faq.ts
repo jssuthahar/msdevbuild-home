@@ -19,15 +19,15 @@ export const FAQ: Faq[] = [
   {
     id: 'what',
     q: 'What is MSDEVBUILD?',
-    a: 'MSDEVBUILD (Multi-Stack Dev Build) is a free learning platform by Suthahar Jegatheesan for cloud, AI, mobile and system design. It has three parts: this home site with System Design and your profile, Azure Academy for certification practice, and the blog for real engineering stories.',
+    a: 'MSDEVBUILD (Multi-Stack Dev Build) is a free learning platform by Suthahar Jegatheesan for cloud, AI, mobile and system design. It has three parts: this home site with System Design and your profile, Azure for certification practice, and the blog for real engineering stories.',
     keys: ['what is', 'msdevbuild', 'about', 'who', 'platform'],
   },
   {
     id: 'python',
     q: 'Can I learn Python on MSDEVBUILD?',
-    a: 'Yes. Python Academy teaches Python free from zero to job-ready: every lesson runs real Python in your browser and animates what the code does, then you solve a challenge and take a quiz. Roadmaps cover AI, development, data, automation and cloud, and there is a path for children aged 8 to 14.',
+    a: 'Yes. MSDEVBUILD teaches Python free from zero to job-ready: every lesson runs real Python in your browser and animates what the code does, then you solve a challenge and take a quiz. Roadmaps cover AI, development, data, automation and cloud, and there is a path for children aged 8 to 14.',
     keys: ['python', 'learn python', 'coding', 'programming', 'kids', 'children'],
-    link: { label: 'Open Python Academy', href: '/python/' },
+    link: { label: 'Open Python', href: '/python/' },
   },
   {
     id: 'free',
@@ -38,7 +38,7 @@ export const FAQ: Faq[] = [
   {
     id: 'account',
     q: 'Do I need an account, and does one account work everywhere?',
-    a: 'No account is needed to learn. If you sign in with Google, the same account works on msdevbuild.com, the blog and Azure Academy: sign in on one and you are signed in on all of them.',
+    a: 'No account is needed to learn. If you sign in with Google, the same account works on msdevbuild.com, the blog and Azure: sign in on one and you are signed in on all of them.',
     keys: ['account', 'sign in', 'signin', 'login', 'log in', 'register', 'sign up', 'signup', 'google'],
     link: { label: 'Open my profile', href: '/profile/' },
   },
@@ -87,9 +87,9 @@ export const FAQ: Faq[] = [
   {
     id: 'azure',
     q: 'Can I practise Azure certification exams here?',
-    a: 'Yes. Azure Academy at azure.msdevbuild.com has lessons and practice exams for Azure certifications, starting with AZ-900, and your progress syncs when you are signed in.',
+    a: 'Yes. Azure at azure.msdevbuild.com has lessons and practice exams for Azure certifications, starting with AZ-900, and your progress syncs when you are signed in.',
     keys: ['azure', 'az-900', 'az900', 'az-104', 'certification', 'exam', 'practice', 'microsoft'],
-    link: { label: 'Open Azure Academy', href: 'https://azure.msdevbuild.com/' },
+    link: { label: 'Open Azure', href: 'https://azure.msdevbuild.com/' },
   },
   {
     id: 'blog',

@@ -1,6 +1,6 @@
 ---
 /**
- * Python Academy examination: certification (strict) and practice modes.
+ * Python examination: certification (strict) and practice modes.
  * The screen and engine are shared by every MSDEVBUILD exam
  * (@msdevbuild/config: components/exam/ExamRunner.astro + src/exam/); this page
  * supplies the course, its sealed paper URL, the Python highlighter and the
@@ -24,8 +24,8 @@ const cert = spec.modes.cert;
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }, { name: c.code, href: `/python/${c.slug}/` }, { name: 'Examination', href: `/python/exam/${c.slug}/` }];
 ---
 <BaseLayout
-  title={`${c.code} ${c.name} Certification Exam`}
-  description={`${c.code} ${c.name} examination: one question at a time, ${cert.minutes}-minute timer that cannot be paused, mixed question formats and a ${cert.pass}% pass mark.`}
+  title={c.code === 'PY-101' ? `${c.code} ${c.name} Certification Exam` : `${c.code} Certification Exam`}
+  description={`${c.code} ${c.name} exam: one question at a time, a ${cert.minutes}-minute timer that cannot be paused, mixed question formats, ${cert.pass}% to pass.`}
   schema={[breadcrumbSchema(crumbs)]}
   learn={pyLearnChrome(c)}
 >
@@ -40,7 +40,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
     revisionHref={`/python/${c.slug}/{lesson}/`}
     certHref={`/python/certificate/?course=${c.slug}`}
     courseHref={`/python/${c.slug}/`}
-    note={`${DISCLAIMER} Questions are original and written for Python Academy.`}
+    note={`${DISCLAIMER} Questions are original and written for MSDEVBUILD Python.`}
   >
     <Breadcrumbs items={crumbs} />
   </ExamRunner>

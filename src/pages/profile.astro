@@ -34,15 +34,15 @@ const courses = Object.fromEntries([
         <p class="eyebrow text-accent">My profile</p>
         <h1 class="display text-3xl sm:text-4xl">Your professional profile on MSDEVBUILD</h1>
         <p class="max-w-xl text-muted">
-          Build a profile like LinkedIn's, with your experience, skills and your Azure Academy and Python Academy certifications, and share it at
-          <b>msdevbuild.com/u/<i>you</i></b>. One account works here, on the blog and on Azure Academy.
+          Build a profile like LinkedIn's, with your experience, skills and your Azure and Python certifications, and share it at
+          <b>msdevbuild.com/u/<i>you</i></b>. One account works here, on the blog and on Azure.
         </p>
         <button type="button" class="btn btn-primary mt-2" data-account-signin>Sign in with Google</button>
         <p class="prof-none text-sm text-muted">Sign-in is not switched on for this copy of the site.</p>
       </div>
       <ul class="tile justify-center space-y-3 text-sm">
         <li>✓ Free, and optional.</li>
-        <li>✓ Certificates from Azure Academy and Python Academy appear automatically, with links anyone can check.</li>
+        <li>✓ Certificates from Azure and Python appear automatically, with links anyone can check.</li>
         <li>✓ Share on LinkedIn with your own preview card.</li>
         <li>✓ You decide what is public and whether search engines show it.</li>
       </ul>
@@ -122,7 +122,7 @@ const courses = Object.fromEntries([
           <!-- Certifications -->
           <section id="certifications" class="ed-card" aria-labelledby="cert-h">
             <div class="ed-hrow"><h2 id="cert-h" class="ed-h">Licenses &amp; certifications</h2><button type="button" class="ed-add" data-import>↻ Refresh</button></div>
-            <p class="text-sm text-muted">Added automatically: certificates, passed exams and course progress from <a class="text-accent underline" href={BRAND.azure}>Azure Academy</a> and <a class="text-accent underline" href="/python/">Python Academy</a>. Untick anything you don't want to show. These are MSDEVBUILD results, not Microsoft, Python Software Foundation or other vendor certifications.</p>
+            <p class="text-sm text-muted">Added automatically: certificates, passed exams and course progress from <a class="text-accent underline" href={BRAND.azure}>Azure</a> and <a class="text-accent underline" href="/python/">Python</a>. Untick anything you don't want to show. These are MSDEVBUILD results, not Microsoft, Python Software Foundation or other vendor certifications.</p>
             <ul class="ed-certs" data-certs></ul>
             <p class="status" data-status="import" role="status" aria-live="polite"></p>
           </section>
@@ -380,7 +380,7 @@ const courses = Object.fromEntries([
   /* ---------------- certifications ---------------- */
   function paintCerts() {
     const ul = $('[data-certs]');
-    if (!found.length) { ul.innerHTML = '<li class="ed-empty">Nothing yet. Finish a lesson, pass an exam or earn a certificate on Azure Academy or Python Academy and it appears here automatically.</li>'; return; }
+    if (!found.length) { ul.innerHTML = '<li class="ed-empty">Nothing yet. Finish a lesson, pass an exam or earn a certificate on Azure or Python and it appears here automatically.</li>'; return; }
     ul.replaceChildren(...found.map((a) => {
       const li = document.createElement('li');
       const lab = document.createElement('label');
@@ -410,13 +410,13 @@ const courses = Object.fromEntries([
     }));
   }
   /**
-   * Pull in everything earned on Azure Academy (Firestore) and Python Academy (this browser).
+   * Pull in everything earned on Azure (Firestore) and Python (this browser).
    * Runs on every visit; when something new or changed turns up, a published profile is
    * updated straight away, so a new certificate shows on /u/you without pressing anything.
    */
   async function syncAchievements(manual: boolean) {
     if (!me) return;
-    if (manual) status('import', 'Checking Azure Academy and Python Academy…');
+    if (manual) status('import', 'Checking Azure and Python…');
     const shownNow = () => serializeAchievements(found.filter((a) => shown.has(achKey(a))));
     const before = shownNow();
     let azureFailed = false;
@@ -437,7 +437,7 @@ const courses = Object.fromEntries([
     } else if (changed) {
       touch();
     } else if (manual) {
-      status('import', azureFailed ? 'Could not read Azure Academy right now. Python Academy is up to date.' : found.length ? 'Everything is up to date.' : 'Nothing yet. Finish a lesson or pass an exam while signed in.', azureFailed ? 'bad' : '');
+      status('import', azureFailed ? 'Could not read Azure right now. Python is up to date.' : found.length ? 'Everything is up to date.' : 'Nothing yet. Finish a lesson or pass an exam while signed in.', azureFailed ? 'bad' : '');
     }
   }
   $('[data-import]').addEventListener('click', async (e) => {

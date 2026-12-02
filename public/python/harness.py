@@ -1,4 +1,4 @@
-# MSDEVBUILD Python Academy: runs a learner's program and, optionally, the
+# MSDEVBUILD Python: runs a learner's program and, optionally, the
 # lesson's hidden test. One file, two users: the browser worker
 # (public/python/py-worker.js, under Pyodide) and scripts/check-python-lessons.mjs
 # (under the local CPython), so what the checker verifies is what learners get.

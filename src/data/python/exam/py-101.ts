@@ -1,7 +1,7 @@
 /**
  * PY-101 Python Core: certification exam bank.
  *
- * Original questions written for Python Academy. Scenarios, names and numbers
+ * Original questions written for Python. Scenarios, names and numbers
  * are our own; nothing is copied from lesson quizzes, other exams or sites.
  * Every "output" question is executed by scripts/check-python-exam.mjs, so the
  * correct option must be exactly what the code prints.
@@ -10,7 +10,7 @@
  */
 import type { ExamQuestion, ExamSpec } from '@msdevbuild/config/exam/types';
 
-const R = { author: 'Python Academy draft 2026-12-01' };
+const R = { author: 'Python draft 2026-12-01' };
 
 const BANK: ExamQuestion[] = [
   /* ------------------------------------------------ getting-started */

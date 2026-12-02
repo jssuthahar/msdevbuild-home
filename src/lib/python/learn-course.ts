@@ -1,6 +1,6 @@
 /**
  * Python course → the shared learning-screen shape (@msdevbuild/config/learn),
- * the same sidebar, lesson shell, learner card and curriculum Azure Academy uses.
+ * the same sidebar, lesson shell, learner card and curriculum Azure uses.
  */
 import type { LearnCourse, LearnItem } from '@msdevbuild/config/learn';
 import { courseLessons, plain, type PyCourse } from '../../data/python';
@@ -35,7 +35,7 @@ export function pyLearnCourse(c: PyCourse): LearnCourse {
         desc: plain(r.lesson.answer.split(/(?<=\.)\s/)[0]),
         tags: [['🎬', 'Watch it come alive'], ['▶', 'Live code'], ['🎯', 'Challenge'], ['✅', `${r.lesson.quiz.length}-question quiz`]],
       })).concat(
-        // Topics still being written: listed as "coming next", like Azure Academy's unwritten lessons.
+        // Topics still being written: listed as "coming next", like Azure's unwritten lessons.
         (m.outline ?? []).map((t, k): LearnItem => ({ key: `${c.slug}/next-${m.id}-${k}`, title: t })),
       ),
     })),

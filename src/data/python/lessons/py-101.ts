@@ -624,25 +624,25 @@ s.upper()  s.lower()  s.strip()  s.replace(old, new)
 f"text {value} more {number:.2f}"
 `,
     code: py`
-name = "  Python Academy  "
+name = "  Python Lessons  "
 clean = name.strip()
 print(clean)
 print(len(clean))
 print(clean.upper())
 print(clean[0], clean[-1])
 print(clean[0:6])
-print(clean.replace("Academy", "Lab"))
+print(clean.replace("Lessons", "Lab"))
 price = 1499.5
 print(f"{clean} costs ₹{price:,.2f}")
 `,
     expected: py`
-Python Academy
+Python Lessons
 14
-PYTHON ACADEMY
-P y
+PYTHON LESSONS
+P s
 Python
 Python Lab
-Python Academy costs ₹1,499.50
+Python Lessons costs ₹1,499.50
 `,
     realWorld: 'Every invoice, receipt and email template fills names and amounts into fixed text. That is an f-string, or the same idea in another language.',
     challenge: {

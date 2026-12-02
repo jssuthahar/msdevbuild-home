@@ -1,0 +1,80 @@
+---
+/**
+ * /sitemap/: every page of www.msdevbuild.com in one readable list, for people (and crawlers that
+ * prefer HTML). Built from the same data as the pages, so a new lesson or career appears here on
+ * the next build. Machine versions: /sitemap-index.xml, /llms.txt, /llms-full.txt.
+ */
+import LegalPage from '../components/LegalPage.astro';
+import { BRAND } from '@msdevbuild/config';
+import { PY_COURSES, CAREERS, courseLessons } from '../data/python';
+import { SYSTEM_DESIGN } from '../data/system-design';
+import { EXAMS } from '../data/python/exam';
+
+const live = PY_COURSES.filter((c) => c.status === 'live');
+const toc: [string, string][] = [
+  ['main', 'Main pages'], ['python', 'Python'], ...live.map((c): [string, string] => [c.slug, `${c.code} ${c.name}`]),
+  ['careers', 'Python career paths'], ['system-design', 'System Design'], ['sites', 'Other MSDEVBUILD sites'], ['machine', 'For search engines and AI assistants'],
+];
+---
+<LegalPage
+  title="Site Map: Every Page on MSDEVBUILD"
+  heading="Site map"
+  description="Every page on MSDEVBUILD in one list: Python courses and lessons, exams, career paths, System Design, profiles, policies and XML sitemaps."
+  updated="2026-12-02"
+  path="/sitemap/"
+  toc={toc}
+>
+  <h2 id="main">Main pages</h2>
+  <ul>
+    <li><a href="/">Home</a>: free learning for students and industry professionals</li>
+    <li><a href="/courses/">All courses and series</a></li>
+    <li><a href="/profile/">My profile</a> and <a href="/u/">member profiles</a></li>
+    <li><a href="/privacy/">Privacy Policy</a> and <a href="/data-protection/">Data Protection</a></li>
+  </ul>
+
+  <h2 id="python">Python</h2>
+  <ul>
+    <li><a href="/python/">Python home</a></li>
+    <li><a href="/python/roadmaps/">Python roadmaps</a></li>
+    <li><a href="/python/playground/">Python playground (online editor)</a></li>
+    <li><a href="/python/labs/robot-maze/">Robot Maze game lab</a></li>
+    <li><a href="/python/certificate/">Python certificates</a></li>
+  </ul>
+
+  {live.map((c) => (
+    <>
+      <h2 id={c.slug}>{c.icon} {c.code} {c.name}</h2>
+      <p>
+        <a href={`/python/${c.slug}/`}>Course overview</a> · <a href={`/python/${c.slug}/learn/`}>Learning dashboard</a>
+        {EXAMS[c.slug] && <> · <a href={`/python/exam/${c.slug}/`}>Final exam</a></>}
+      </p>
+      {c.modules.filter((m) => m.lessons?.length).map((m, i) => (
+        <>
+          <h3>Module {i + 1}: {m.title}</h3>
+          <ul>{courseLessons(c).filter((r) => r.module.id === m.id).map((r) => <li><a href={r.href}>{r.lesson.title}</a></li>)}</ul>
+        </>
+      ))}
+    </>
+  ))}
+
+  <h2 id="careers">Python career paths</h2>
+  <ul>{CAREERS.map((k) => <li><a href={`/python/careers/${k.slug}/`}>{k.title}</a></li>)}</ul>
+
+  <h2 id="system-design">System Design</h2>
+  <p><a href="/system-design/">System Design hub</a></p>
+  <ul>{SYSTEM_DESIGN.map((g) => <li><a href={`/system-design/#${g.id}`}>{g.title}</a>: {g.topics.length} topics</li>)}</ul>
+
+  <h2 id="sites">Other MSDEVBUILD sites</h2>
+  <ul>
+    <li><a href={`${BRAND.azure}/`}>Azure</a>: Azure certification lessons and practice exams</li>
+    <li><a href={`${BRAND.blog}/`}>Blog</a>: engineering articles and series</li>
+    <li><a href={BRAND.profile}>About {BRAND.author}</a></li>
+  </ul>
+
+  <h2 id="machine">For search engines and AI assistants</h2>
+  <ul>
+    <li><a href="/sitemap-index.xml">XML sitemap</a></li>
+    <li><a href="/llms.txt">llms.txt</a>: a short map of the site for AI assistants</li>
+    <li><a href="/llms-full.txt">llms-full.txt</a>: the full text of every lesson's key content</li>
+  </ul>
+</LegalPage>

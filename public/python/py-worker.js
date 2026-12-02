@@ -1,4 +1,4 @@
-/* MSDEVBUILD Python Academy: real CPython (Pyodide, WebAssembly) in a Web Worker.
+/* MSDEVBUILD Python: real CPython (Pyodide, WebAssembly) in a Web Worker.
  * A worker keeps the page responsive, and the page can terminate it to stop an
  * endless loop (src/lib/python/runner.ts enforces the time limit).
  *

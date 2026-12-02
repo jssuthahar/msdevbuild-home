@@ -3,7 +3,7 @@
  * a badge was given (a certificate link, a score, a skill list). Shown on /u/{name},
  * on its share image, in the LinkedIn post text and in the Person schema (award).
  *
- * Badges never claim more than the data shows: academy badges need an achievement
+ * Badges never claim more than the data shows: course badges need an achievement
  * with a link, experience badges need dated roles.
  */
 import type { PublicProfile } from './public-profile';
@@ -46,13 +46,13 @@ export function badges(p: PublicProfile): Badge[] {
 
   return [
     { id: 'certified', label: 'Certified', glyph: 'CERT', tier: 'gold', earned: certs.length > 0,
-      why: `Holds ${n(certs.length, 'MSDEVBUILD certificate')} with a verifiable link`, how: 'Earn a certificate on Azure Academy or Python Academy', href: PY },
+      why: `Holds ${n(certs.length, 'MSDEVBUILD certificate')} with a verifiable link`, how: 'Earn a certificate on Azure or Python', href: PY },
     { id: 'ace', label: 'Exam ace', glyph: '90+', tier: 'gold', earned: best >= 90,
       why: `Scored ${best}% on an MSDEVBUILD exam`, how: 'Score 90% or more on a final or full mock exam', href: AZ },
     { id: 'azure', label: 'Azure ready', glyph: 'AZ', tier: 'blue', earned: azure.length > 0,
-      why: `Passed ${azure.map((a) => a.code).filter((v, i, l) => l.indexOf(v) === i).join(', ')} on Azure Academy`, how: 'Pass a full mock exam on Azure Academy', href: AZ },
+      why: `Passed ${azure.map((a) => a.code).filter((v, i, l) => l.indexOf(v) === i).join(', ')} on Azure`, how: 'Pass a full mock exam on Azure', href: AZ },
     { id: 'python', label: 'Pythonista', glyph: 'PY', tier: 'blue', earned: py.length > 0,
-      why: `Passed ${py.map((a) => a.code).filter((v, i, l) => l.indexOf(v) === i).join(', ')} on Python Academy`, how: 'Pass the PY-101 final exam on Python Academy', href: PY },
+      why: `Passed ${py.map((a) => a.code).filter((v, i, l) => l.indexOf(v) === i).join(', ')} on Python`, how: 'Pass the PY-101 final exam on Python', href: PY },
     { id: 'finisher', label: 'Course finisher', glyph: '100%', tier: 'silver', earned: finished.length > 0,
       why: `Completed every lesson of ${finished.map((a) => a.code).join(', ')}`, how: 'Finish every lesson in a course', href: PY },
     { id: 'learner', label: 'Lifelong learner', glyph: 'LRN', tier: 'silver', earned: studying >= 2,

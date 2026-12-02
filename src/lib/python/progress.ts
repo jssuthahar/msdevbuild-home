@@ -1,5 +1,5 @@
 /**
- * Python Academy progress, kept in this browser (localStorage). Works signed out,
+ * Python progress, kept in this browser (localStorage). Works signed out,
  * like every MSDEVBUILD site. Every change fires a `pyprogress` event so the
  * sidebar ticks, course progress bars and the hub's "continue" card update live.
  */
@@ -53,7 +53,7 @@ export function streak(p: Progress) {
 
 export const XP = { lesson: 20, challenge: 30, examPass: 100, labLevel: 15 } as const;
 
-/** Python Academy levels, by XP. */
+/** Python levels, by XP. */
 const LEVELS = [
   { xp: 0, icon: '🥚', name: 'Python Hatchling' },
   { xp: 60, icon: '🐍', name: 'Pythonista' },

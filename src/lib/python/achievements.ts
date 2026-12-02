@@ -1,5 +1,5 @@
 /**
- * Python Academy → MSDEVBUILD profile.
+ * Python → MSDEVBUILD profile.
  *
  * Python progress and certificates live in this browser (progress.ts, certificate.ts),
  * on the same origin as /profile, so the profile reads them directly: no import step.

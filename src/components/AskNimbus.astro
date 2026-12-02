@@ -3,10 +3,10 @@
  * Ask Nimbus on msdevbuild.com: the same Nimbus as the blog and Azure
  * (shared NimbusBot from @msdevbuild/config), as a site guide.
  *
- * On a Python lesson it is also the lesson tutor (like Azure Academy's Nimbus): it explains
+ * On a Python lesson it is also the lesson tutor (like Azure's Nimbus): it explains
  * the lesson simply, tells its story, shows the code, quizzes the learner with buttons right
  * in the chat, and runs the example. Lesson content comes from #nim-lesson on the page.
- * Anywhere in Python Academy it knows the learner's progress, next lesson and certificate.
+ * Anywhere in Python it knows the learner's progress, next lesson and certificate.
  *
  * Answers the FAQ first (src/data/faq.ts), then searches this site, every
  * System Design topic and the blog's articles (/search-index.json, loaded on
@@ -222,7 +222,7 @@ const pyMap = journeyMap();
     return t;
   }
 
-  /** The personal home card, like Azure Academy's: greeting, progress ring, streak, next lesson, quick actions. */
+  /** The personal home card, like Azure's: greeting, progress ring, streak, next lesson, quick actions. */
   function homeCard(box: HTMLElement) {
     const u = user();
     const s = pyState();
@@ -355,10 +355,10 @@ const pyMap = journeyMap();
     return false;
   }
 
-  /* ---------------- Python Academy guide */
+  /* ---------------- Python guide */
   function python(q: string): boolean {
     const c = q.replace(/^[^\w]+/u, '').toLowerCase();
-    if (/learn python|^python$/.test(c)) { say('bot', 'Python Academy teaches Python from zero to job-ready, free. Every lesson runs real Python in your browser and animates what the code does.', (b) => { link(b, 'Start Python Core', '/python/py-101/learn/', `${MAP[0]?.modules.reduce((n, m) => n + m.lessons.length, 0) ?? ''} lessons`); link(b, 'Python home', '/python/'); }); return true; }
+    if (/learn python|^python$/.test(c)) { say('bot', 'Python teaches Python from zero to job-ready, free. Every lesson runs real Python in your browser and animates what the code does.', (b) => { link(b, 'Start Python Core', '/python/py-101/learn/', `${MAP[0]?.modules.reduce((n, m) => n + m.lessons.length, 0) ?? ''} lessons`); link(b, 'Python home', '/python/'); }); return true; }
     if (/where do i start|start learning|begin/.test(c)) { say('bot', 'Start with PY-101 Python Core. Lesson 1 takes about ten minutes.', (b) => { link(b, 'Lesson 1: What is Python?', '/python/py-101/what-is-python/'); link(b, 'Course dashboard', '/python/py-101/learn/'); }); return true; }
     if (/remind|reminder|schedule|study time/.test(c)) { remindOffer(); return true; }
     if (/share/.test(c)) { void shareNow(); return true; }
@@ -383,9 +383,12 @@ const pyMap = journeyMap();
       return true;
     }
     if (/certificate/.test(c)) {
-      const cert = loadCert('py-101');
-      if (cert) say('bot', `🏆 You have your certificate, ${cert.name}! ID ${cert.id}.`, (b) => link(b, 'View my certificate', certUrl(cert).replace(location.origin, '')), 'cheer');
-      else say('bot', 'Pass the PY-101 final exam (50 questions, 70% to pass) and your certificate appears straight away, with a PDF and a verify link.', (b) => { link(b, 'Take the final exam', '/python/exam/py-101/'); link(b, 'See the certificate', '/python/certificate/'); });
+      // The current course's certificate (PY-101: 50 questions, PY-401: 25), from the exam card data on the course.
+      const slug = pyState().j?.course.slug ?? 'py-101';
+      const code = slug.toUpperCase();
+      const cert = loadCert(slug);
+      if (cert) say('bot', `🏆 You have your ${code} certificate, ${cert.name}! ID ${cert.id}.`, (b) => link(b, 'View my certificate', certUrl(cert).replace(location.origin, '')), 'cheer');
+      else say('bot', `Pass the ${code} final exam with 70% or more and your certificate appears straight away, with a PDF and a verify link.`, (b) => { link(b, 'Take the final exam', `/python/exam/${slug}/`); link(b, 'See the certificate', `/python/certificate/?course=${slug}`); });
       return true;
     }
     if (/roadmap/.test(c)) { say('bot', 'After Python Core, pick a line: AI, Developer, Data, Automation & Cloud, or Games & Kids.', (b) => link(b, 'Python roadmaps', '/python/roadmaps/')); return true; }
@@ -396,7 +399,7 @@ const pyMap = journeyMap();
   /**
    * The FAQ answers when it covers most of the question: a phrase key ("public
    * profile") or most of the words. "rag azure" is a topic search, not the
-   * Azure Academy FAQ, so one generic word out of two is not enough.
+   * Azure FAQ, so one generic word out of two is not enough.
    */
   function faqMatch(q: string): Faq | null {
     const s = ` ${q.toLowerCase()} `;
@@ -444,7 +447,7 @@ const pyMap = journeyMap();
 
     // Intents that depend on who is asking.
     if (/(create|make|open|new).*(account)|^create an account$|sign ?(in|up)/.test(lower) && !u) {
-      say('bot', 'Sign in with Google. It is free, optional, and the same account works on this site, the blog and Azure Academy.', (b) => {
+      say('bot', 'Sign in with Google. It is free, optional, and the same account works on this site, the blog and Azure.', (b) => {
         const btn = el('button', 'nim-cta', 'Sign in') as HTMLButtonElement;
         btn.type = 'button'; btn.dataset.accountSignin = '';
         b.append(btn);
@@ -540,7 +543,7 @@ const pyMap = journeyMap();
         markGreeted();
         hideBubble();
         const n = firstName();
-        welcomeNote = `🎉 Welcome${n ? `, ${n}` : ''}! You are signed in. The same account works on this site, the blog and Azure Academy.`;
+        welcomeNote = `🎉 Welcome${n ? `, ${n}` : ''}! You are signed in. The same account works on this site, the blog and Azure.`;
         log.replaceChildren();
         if (panel.hidden) open(true); else hello();
         return;
@@ -638,7 +641,7 @@ const pyMap = journeyMap();
   @media (prefers-reduced-motion: reduce) { .nim-panel, .nim-msg, .nim-typing span { animation: none !important; } }
   .nim-note { margin: 0; padding: 0 .8rem .6rem; font-size: .7rem; color: var(--text-muted); text-align: center; }
 
-  /* Home card (Azure Academy style) */
+  /* Home card (Azure style) */
   .nim-wide { max-width: 100%; width: 100%; padding: 0 !important; border: 0 !important; background: none !important; }
   .nim-home { padding: .9rem; border-radius: 1.1rem; border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); background: radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%), var(--bg); }
   .nim-home-top { display: flex; align-items: center; gap: .75rem; }

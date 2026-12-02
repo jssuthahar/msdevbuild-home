@@ -160,7 +160,7 @@ assert __stdout__.strip() == "i 4", "i appears 4 times (s also does, but i comes
     explain: [
       'Create: `python -m venv .venv`. Activate: `source .venv/bin/activate` (macOS/Linux) or `.venv\\Scripts\\activate` (Windows).',
       'Install: `pip install requests==2.32.3`. Save: `pip freeze > requirements.txt`.',
-      'This browser editor cannot run pip, but Python Academy\'s playground can import numpy, pandas and matplotlib directly.',
+      'This browser editor cannot run pip, but the MSDEVBUILD Python playground can import numpy, pandas and matplotlib directly.',
     ],
     syntax: py`
 python -m venv .venv

@@ -1,5 +1,5 @@
 /**
- * JSON-LD for Python Academy pages. Person and Organization are defined once in
+ * JSON-LD for Python pages. Person and Organization are defined once in
  * BaseLayout (#person, #organization); everything here points at those @ids so
  * answer engines attach every lesson to the same MSDEVBUILD / Suthahar entity.
  */

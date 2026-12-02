@@ -32,7 +32,11 @@ await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node
 const data = await import(pathToFileURL(bundle).href);
 
 const problems = [];
-const py = (code, mode) => spawnSync('python3', ['-B', '-c', mode === 'compile' ? `compile(${JSON.stringify(code)}, "q", "exec")` : code], { encoding: 'utf8', timeout: 10_000 });
+// numpy/pandas questions run in the same cached venv as scripts/check-python-lessons.mjs.
+const { homedir } = await import('node:os');
+const VENV = process.env.PY_CHECK_PYTHON ?? join(homedir(), '.cache/msdevbuild/pycheck-venv/bin/python');
+const needsData = (code) => /^\s*(import|from)\s+(numpy|pandas|matplotlib)\b/m.test(code);
+const py = (code, mode) => spawnSync(needsData(code) ? VENV : 'python3', ['-B', '-c', mode === 'compile' ? `compile(${JSON.stringify(code)}, "q", "exec")` : code], { encoding: 'utf8', timeout: 10_000 });
 const hash = (qid, slot, value) => createHash('sha256').update(data.slotInput(qid, slot, value)).digest('hex').slice(0, 24);
 
 for (const [slug, spec] of Object.entries(data.EXAMS)) {

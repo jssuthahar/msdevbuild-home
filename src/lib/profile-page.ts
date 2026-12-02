@@ -9,7 +9,7 @@
  *               visitors and shown as a prompt to the owner, so numbering stays tight.
  *   Footer      links, share, QR, MSDEVBUILD and "Create your professional profile"
  *
- * Every value comes from the profile (publicProfiles) and academy results; nothing about a
+ * Every value comes from the profile (publicProfiles) and course results; nothing about a
  * particular person is written here. Static HTML first (search engines, no-JS, print);
  * pro-client.ts adds motion, sharing and the card download.
  */
@@ -179,8 +179,8 @@ ${highlights.length ? `<h3 class="pf-h3">Career highlights</h3><ol class="pf-hig
 
   // Expertise
   add('skills', 'Expertise', (cats.length || o.owner) && (cats.length ? `
-<div class="pf-skillgrid">${cats.map((g) => `<div class="pf-skillcat"><h3 class="pf-h3">${esc(g.label)}</h3><ul>${g.items.map((s) => `<li${proven.has(s) ? ' class="pf-proven" title="Backed by MSDEVBUILD academy results"' : ''}>${esc(s)}${proven.has(s) ? '<span class="pf-tick" aria-label="verified">✓</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>
-${proven.size ? '<p class="pf-note"><span class="pf-tick">✓</span> Backed by Azure Academy or Python Academy results.</p>' : ''}` : '<p class="pf-empty">Add the skills you want to be found for.</p>'));
+<div class="pf-skillgrid">${cats.map((g) => `<div class="pf-skillcat"><h3 class="pf-h3">${esc(g.label)}</h3><ul>${g.items.map((s) => `<li${proven.has(s) ? ' class="pf-proven" title="Backed by MSDEVBUILD course results"' : ''}>${esc(s)}${proven.has(s) ? '<span class="pf-tick" aria-label="verified">✓</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>
+${proven.size ? '<p class="pf-note"><span class="pf-tick">✓</span> Backed by Azure or Python results.</p>' : ''}` : '<p class="pf-empty">Add the skills you want to be found for.</p>'));
 
   // Experience
   add('experience', 'Experience', (roles.length || o.owner) && (roles.length ? `<ol class="pf-timeline">${roles.map((r) => {
@@ -222,7 +222,7 @@ ${proven.size ? '<p class="pf-note"><span class="pf-tick">✓</span> Backed by A
 <li class="pf-badge${b.earned ? '' : ' pf-locked'}" style="--i:${i}">${b.earned ? '' : `<a href="${esc(b.href)}" class="pf-cover-link" aria-label="How to earn ${esc(b.label)}"></a>`}
   ${medalSvg(b, 52)}<b>${esc(b.label)}</b><small>${esc(b.earned ? b.why : b.how)}</small></li>`;
   add('certifications', 'Credentials', (creds.length || earned.length || o.owner) && `
-${creds.length ? `<ol class="pf-creds">${creds.map(credRow).join('')}</ol><p class="pf-note">Issued by MSDEVBUILD ${[...new Set(creds.map(academyName))].join(' and ')}. Practice and course results, not Microsoft, Python Software Foundation or other vendor certifications.</p>` : o.owner ? '<p class="pf-empty">Pass an exam or earn a certificate on Azure Academy or Python Academy and it shows here.</p>' : ''}
+${creds.length ? `<ol class="pf-creds">${creds.map(credRow).join('')}</ol><p class="pf-note">Issued by MSDEVBUILD ${[...new Set(creds.map(academyName))].join(' and ')}. Practice and course results, not Microsoft, Python Software Foundation or other vendor certifications.</p>` : o.owner ? '<p class="pf-empty">Pass an exam or earn a certificate on Azure or Python and it shows here.</p>' : ''}
 ${earned.length || o.owner ? `<h3 class="pf-h3" id="badges">Badges${earned.length ? ` · ${earned.length}` : ''}</h3><ul class="pf-badges">${earned.map(badgeRow).join('')}${o.owner ? locked.map((b, i) => badgeRow(b, earned.length + i)).join('') : ''}</ul>${o.owner && locked.length ? '<p class="pf-note">Locked badges are only visible to you. Select one to see how to earn it.</p>' : ''}` : ''}`);
 
   // Learning (activity)
@@ -233,7 +233,7 @@ ${earned.length || o.owner ? `<h3 class="pf-h3" id="badges">Badges${earned.lengt
 ${feed[0] ? `<p class="pf-active" data-active="${esc(feed[0].date.slice(0, 10))}"><span class="pf-dot" aria-hidden="true"></span>Last active <time datetime="${esc(feed[0].date.slice(0, 10))}" data-rel>${esc(day(feed[0].date))}</time></p>` : ''}
 ${learning.length ? `<ul class="pf-learning">${learning.map((a) => { const pct = achievementPct(a) ?? 0; return `
 <li><a href="${esc(a.url)}" target="_blank" rel="noopener"><span class="pf-learn-code">${esc(a.code)}</span><span class="pf-learn-body"><b>${esc(a.title.replace(/^[A-Z0-9-]+:\s*/, ''))}</b><small>${esc(a.detail)} · ${esc(academyName(a))}</small><span class="pf-bar"><i style="--p:${pct}%"></i></span></span><span class="pf-learn-pct">${pct}%</span></a></li>`; }).join('')}</ul>` : ''}
-${feed.length ? `<ol class="pf-feed">${feed.map((a) => `<li><time datetime="${esc(a.date.slice(0, 10))}" data-rel>${esc(day(a.date))}</time><p><b>${VERB[a.kind]}</b> ${esc(a.kind === 'learning' ? `${a.code}: ${a.detail}` : a.title.replace(/^Passed the /, ''))}</p></li>`).join('')}</ol>` : ''}` : '<p class="pf-empty">Start a lesson on Azure Academy or Python Academy and your learning shows here.</p>'));
+${feed.length ? `<ol class="pf-feed">${feed.map((a) => `<li><time datetime="${esc(a.date.slice(0, 10))}" data-rel>${esc(day(a.date))}</time><p><b>${VERB[a.kind]}</b> ${esc(a.kind === 'learning' ? `${a.code}: ${a.detail}` : a.title.replace(/^Passed the /, ''))}</p></li>`).join('')}</ol>` : ''}` : '<p class="pf-empty">Start a lesson on Azure or Python and your learning shows here.</p>'));
 
   // Education
   add('education', 'Education', (schools.length || o.owner) && (schools.length ? `<ol class="pf-timeline pf-edu">${schools.map((e) => `

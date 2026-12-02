@@ -1,17 +1,109 @@
 ---
-// One privacy policy for every MSDEVBUILD site, kept on the blog. The shared
-// sign-in dialog links to /privacy/, so this page forwards there.
+/**
+ * Privacy policy for msdevbuild.com (home, System Design, Python, profiles). Written from what the
+ * code actually does; update it whenever a feature starts storing or sending something new.
+ * The shared sign-in dialog links here. Ad-free (config.ts adFreePaths).
+ */
+import LegalPage from '../components/LegalPage.astro';
 import { BRAND } from '@msdevbuild/config';
-const to = `${BRAND.blog}/privacy/`;
+const contact = `${BRAND.blog}/contact/`;
+const toc: [string, string][] = [
+  ['who', 'Who we are'], ['summary', 'The short version'], ['no-account', 'Using the site without an account'],
+  ['account', 'If you sign in'], ['profile', 'Public profiles'], ['exams', 'Exams and certificates'],
+  ['ads', 'Advertising (Google AdSense)'], ['analytics', 'Analytics (Google Analytics)'], ['third-parties', 'Other services we use'],
+  ['cookies', 'Cookies and browser storage'], ['children', 'Children'], ['retention', 'How long we keep data'],
+  ['rights', 'Your choices and rights'], ['changes', 'Changes to this policy'], ['contact', 'Contact'],
+];
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Privacy | MSDEVBUILD</title>
-    <meta http-equiv="refresh" content={`0; url=${to}`} />
-    <link rel="canonical" href={to} />
-    <meta name="robots" content="noindex" />
-  </head>
-  <body><p>The MSDEVBUILD privacy policy is at <a href={to}>{to}</a>.</p></body>
-</html>
+<LegalPage
+  title="Privacy Policy"
+  heading="Privacy Policy"
+  description="How MSDEVBUILD handles your data: what stays in your browser, what an account stores, public profiles, exams, ads and analytics, and how to delete it."
+  updated="2026-12-02"
+  path="/privacy/"
+  toc={toc}
+>
+  <h2 id="who">Who we are</h2>
+  <p>MSDEVBUILD (Multi-Stack Dev Build) is a free learning platform built by {BRAND.author}, {BRAND.authorTitle}, based in {BRAND.authorLocation}. It helps students and industry professionals (developers, testers, analysts, administrators and career changers) learn cloud, AI, mobile, Python and system design skills they can use at work.</p>
+  <p>This policy covers <strong>www.msdevbuild.com</strong>: the home site, System Design, the Python courses, exams and certificates, and member profiles. The blog (blog.msdevbuild.com) and Azure (azure.msdevbuild.com) share the same account but publish their own notices. For how we protect data and how to use your rights, see <a href="/data-protection/">Data Protection</a>.</p>
+
+  <h2 id="summary">The short version</h2>
+  <ul>
+    <li><strong>You do not need an account to learn.</strong> Lessons, the Python editor, quizzes and progress work without one, and your progress stays in your own browser.</li>
+    <li><strong>Your code runs on your device.</strong> Python runs in your browser (WebAssembly). The code you type is not sent to our servers.</li>
+    <li><strong>Ask Nimbus works on your device.</strong> The assistant answers from MSDEVBUILD pages in your browser. What you type to it is not sent to an AI service or stored by us.</li>
+    <li><strong>An account is optional</strong> and uses Google sign-in. We never see or store your Google password.</li>
+    <li><strong>Nothing about you is public unless you publish it.</strong> A public profile shows only the fields you choose, and you can take it down at any time.</li>
+    <li><strong>We do not sell your personal data.</strong> Ads and analytics are provided by Google, as described below.</li>
+  </ul>
+
+  <h2 id="no-account">Using the site without an account</h2>
+  <p>When you learn without signing in, the site keeps these in your browser's local storage, on your device only:</p>
+  <ul>
+    <li>Lesson progress, quiz and challenge results, XP, streak days and the last lesson you opened.</li>
+    <li>Bookmarks, your own lesson notes and reading settings (text size, theme, voice speed).</li>
+    <li>Small flags, such as whether Nimbus already greeted you today.</li>
+  </ul>
+  <p>We cannot see this information. Clearing your browser's site data for msdevbuild.com deletes it. If you add a study reminder, the site creates a calendar file on your device and you add it to your own calendar; we store nothing about it.</p>
+
+  <h2 id="account">If you sign in</h2>
+  <p>Signing in uses Google sign-in through Google Firebase Authentication. We receive your <strong>name, email address and profile photo</strong> from Google, and a user ID.</p>
+  <p>With an account we store, in Google Cloud Firestore:</p>
+  <ul>
+    <li><strong>Your private profile</strong>: the name, headline, bio, country and links you enter. Only you (and the site administrator, for support and abuse handling) can read it.</li>
+    <li><strong>Your learning record</strong> on Azure, which this site reads (it does not change it) to show your achievements on your profile.</li>
+  </ul>
+  <p>We use account data only to provide the features you use: signing you in on every MSDEVBUILD site, your profile, your achievements and your certificates. We do not send marketing email.</p>
+
+  <h2 id="profile">Public profiles</h2>
+  <p>If you choose to publish a profile at msdevbuild.com/u/<em>your-username</em>, the fields you select (for example name, headline, skills, experience and achievements) become visible to anyone and may be indexed by search engines. Your email address is never shown. You can edit your profile or take it down from <a href="/profile/">My profile</a> at any time; taking it down deletes the public copy straight away.</p>
+
+  <h2 id="exams">Exams and certificates</h2>
+  <p>Certification exams need you to be signed in. The exam runs in your browser and your result is kept in your browser. If you pass, you type the name to print on your certificate. A certificate link contains that name, the course, the date and the certificate ID, so anyone you share the link with can see and verify them. Certificate details can appear on your profile, and on your public profile only if you publish it.</p>
+
+  <h2 id="ads">Advertising (Google AdSense)</h2>
+  <p>Lesson pages and some other pages show ads from Google AdSense. Ads are always labelled "Advertisement". Profiles, the playground, exams, labs, certificates and this page are ad-free.</p>
+  <p>Google and its partners may use cookies or similar identifiers to show ads and measure them, based on your visits to this and other websites. In the European Economic Area, the UK and Switzerland, Google shows a consent message first, and personalised ads are only shown if you agree. You can change your choices at any time and manage ad personalisation in <a href="https://adssettings.google.com/" rel="noopener">Google Ad Settings</a>. Learn more about <a href="https://policies.google.com/technologies/ads" rel="noopener">how Google uses data in advertising</a>.</p>
+
+  <h2 id="analytics">Analytics (Google Analytics)</h2>
+  <p>We use Google Analytics 4 to understand which pages are useful (for example, page views and the type of device). It runs only on the live site, and it does not run at all if your browser sends a Do Not Track or Global Privacy Control signal. We do not send your name or email to Google Analytics.</p>
+  <p>We also count promotion views and clicks as anonymous totals (a simple +1, with nothing about you attached), skipped under Do Not Track and Global Privacy Control. If you arrive from a campaign link, your browser remembers the campaign name for 30 days.</p>
+
+  <h2 id="third-parties">Other services we use</h2>
+  <div class="lg-table-wrap">
+    <table>
+      <thead><tr><th>Service</th><th>What for</th><th>What it receives</th></tr></thead>
+      <tbody>
+        <tr><td>Google Firebase (Authentication, Firestore)</td><td>Sign-in, profiles</td><td>Account and profile data described above</td></tr>
+        <tr><td>Google AdSense</td><td>Ads</td><td>Cookies or identifiers, page visited, IP address</td></tr>
+        <tr><td>Google Analytics</td><td>Usage statistics</td><td>Page views, device type, approximate location, IP address</td></tr>
+        <tr><td>jsDelivr CDN</td><td>Loads Python (Pyodide) and packages such as NumPy into your browser</td><td>A normal download request, including your IP address</td></tr>
+        <tr><td>GitHub Pages</td><td>Hosts the website</td><td>Standard web server logs, including IP address</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Links to other sites (documentation, LinkedIn, GitHub) are governed by those sites' own policies.</p>
+
+  <h2 id="cookies">Cookies and browser storage</h2>
+  <p>MSDEVBUILD itself does not set advertising or tracking cookies. It uses browser local storage for the learning features above and for keeping you signed in. Google AdSense and Google Analytics may set their own cookies as described above. You can block or delete cookies and site data in your browser settings; the lessons still work, but your saved progress and sign-in will be lost.</p>
+
+  <h2 id="children">Children</h2>
+  <p>Children can use the lessons without an account, and the kids' courses are designed so that no personal information is needed. Accounts are meant for people aged 13 and over (or the minimum age in your country); younger learners should sign in only with a parent's or guardian's permission and supervision. If you believe a child has given us personal information without permission, <a href={contact}>contact us</a> and we will delete it.</p>
+
+  <h2 id="retention">How long we keep data</h2>
+  <ul>
+    <li><strong>Browser data</strong>: until you clear it.</li>
+    <li><strong>Account and private profile</strong>: until you ask us to delete your account.</li>
+    <li><strong>Public profile</strong>: until you take it down or delete your account.</li>
+    <li><strong>Analytics and advertising data</strong>: kept by Google under its own retention settings.</li>
+  </ul>
+
+  <h2 id="rights">Your choices and rights</h2>
+  <p>You can edit or take down your profile yourself, sign out at any time, and clear your browser data. You can also ask us for a copy of your data, to correct it or to delete your account. See <a href="/data-protection/#rights">Data Protection: your rights</a> for the full list and how we respond.</p>
+
+  <h2 id="changes">Changes to this policy</h2>
+  <p>When a feature starts using data in a new way, we update this page and the "Last updated" date above. Significant changes are also announced on the site.</p>
+
+  <h2 id="contact">Contact</h2>
+  <p>Questions or requests about privacy: use the <a href={contact}>MSDEVBUILD contact page</a> and start your message with "Privacy".</p>
+</LegalPage>

@@ -1,5 +1,5 @@
 /**
- * The learner's journey through Python Academy, for Ask Nimbus and the "Continue learning" cards.
+ * The learner's journey through Python, for Ask Nimbus and the "Continue learning" cards.
  *
  *   Server:  journeyMap() in journey-map.ts: every live course → modules → lessons, as JSON for the page
  *   Client:  journeyState(map, p)    current course and module, progress, next lesson
@@ -65,7 +65,7 @@ export function reminderIcs(hour: number, s: JourneyState, origin = location.ori
   const url = `${origin}${s.next?.u ?? `/python/${s.course.slug}/learn/`}`;
   const esc = (t: string) => t.replace(/[\\;,]/g, (m) => `\\${m}`).replace(/\n/g, '\\n');
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MSDEVBUILD//Python Academy//EN', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MSDEVBUILD//Python//EN', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:python-${s.course.slug}-${hour}@msdevbuild.com`,
     `DTSTAMP:${stamp}`,

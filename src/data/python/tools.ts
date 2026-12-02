@@ -1,4 +1,4 @@
-/** Industry tools Python Academy teaches: what each is, and when and why companies use it. */
+/** Industry tools Python teaches: what each is, and when and why companies use it. */
 export interface PyTool { id: string; name: string; icon: string; what: string; when: string }
 
 export const PY_TOOLS: PyTool[] = [

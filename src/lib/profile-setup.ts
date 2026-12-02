@@ -1,7 +1,7 @@
 /**
  * Guided profile setup on /profile: one friendly question per screen, filled in
  * from what MSDEVBUILD already knows (Google sign-in, the saved private profile,
- * an earlier draft or published profile, Azure Academy and Python Academy results).
+ * an earlier draft or published profile, Azure and Python results).
  *
  * Questions whose answers are already known are skipped by default ("only what's
  * missing"), and every pre-filled answer stays editable. Nothing is saved here:
@@ -261,7 +261,7 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
           (e.target as HTMLInputElement).value = ''; paint(); refresh();
         } });
         paint();
-        return { q: 'Pick your superpowers', hint: achSkills.length ? '🏅 marks skills your Azure Academy or Python Academy results already prove.' : 'Tap everything you are comfortable with. Recruiters search by these.', body: h('div', { class: 'ps-stack' }, grid, h('label', { class: 'ps-field' }, h('span', { class: 'sr-only' }, 'Add a skill'), add), count) };
+        return { q: 'Pick your superpowers', hint: achSkills.length ? '🏅 marks skills your Azure or Python results already prove.' : 'Tap everything you are comfortable with. Recruiters search by these.', body: h('div', { class: 'ps-stack' }, grid, h('label', { class: 'ps-field' }, h('span', { class: 'sr-only' }, 'Add a skill'), add), count) };
       },
     },
     {
@@ -398,7 +398,7 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
     if (a.headline) known.push('Your headline');
     if (roles.length) known.push(`${roles.length} role${roles.length > 1 ? 's' : ''}`);
     if (a.skills.length) known.push(`${a.skills.length} skills`);
-    if (input.achievements.length) known.push(`${input.achievements.length} academy result${input.achievements.length > 1 ? 's' : ''}`);
+    if (input.achievements.length) known.push(`${input.achievements.length} course result${input.achievements.length > 1 ? 's' : ''}`);
     if (a.linkedin || a.github) known.push('Your links');
     next.textContent = missing.length ? `Let's go (${missing.length} quick question${missing.length > 1 ? 's' : ''}) →` : 'Review my answers →';
     return [
@@ -431,7 +431,7 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
             h('div', { class: 'ps-mini-skills' }, ...a.skills.slice(0, 5).map((k) => h('span', {}, k)))))),
       h('ul', { class: 'ps-unlocks ps-unlocks-2' }, ...unlocks(p).map((u) => h('li', { class: u.on ? 'on' : '' }, h('span', { class: 'ps-lock', 'aria-hidden': 'true' }, u.on ? '✓' : '🔒'), h('b', {}, u.label), h('small', {}, u.why)))),
       left.length ? h('p', { class: 'ps-hint ps-center' }, `Next boost: ${left.map((c) => c.label.toLowerCase()).slice(0, 2).join(' and ')}. You can do that on the profile page.`) : null,
-      per ? h('p', { class: 'ps-hint ps-center' }, 'Your next step: ', h('a', { href: per.id === 'student' || per.id === 'ai' || per.id === 'switcher' ? '/python/' : 'https://azure.msdevbuild.com/', class: 'text-accent underline' }, per.id === 'student' || per.id === 'ai' || per.id === 'switcher' ? 'Python Academy is a great next step →' : 'Azure Academy is a great next step →')) : null,
+      per ? h('p', { class: 'ps-hint ps-center' }, 'Your next step: ', h('a', { href: per.id === 'student' || per.id === 'ai' || per.id === 'switcher' ? '/python/' : 'https://azure.msdevbuild.com/', class: 'text-accent underline' }, per.id === 'student' || per.id === 'ai' || per.id === 'switcher' ? 'Python is a great next step →' : 'Azure is a great next step →')) : null,
       h('button', { type: 'button', class: 'ps-skip ps-center', onclick: () => finish(false) }, input.published ? 'Save, I will review first' : 'Save as a private draft for now'),
     ].filter(Boolean) as Node[];
   }
@@ -443,7 +443,7 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
       { label: 'Your own link', why: `msdevbuild.com/u/${a.username || 'you'}`, on: input.published || !!a.username },
       { label: 'Recruiter-ready skills', why: '5+ skills so people find you by what you do', on: !!done('skills') },
       { label: 'A LinkedIn preview card', why: 'Headline and About fill your share card', on: !!(done('headline') && done('about')) },
-      { label: 'Proof of learning', why: input.achievements.length ? 'Academy results are shown automatically' : 'Pass an academy exam to unlock', on: !!done('certs') },
+      { label: 'Proof of learning', why: input.achievements.length ? 'Course results are shown automatically' : 'Pass a course exam to unlock', on: !!done('certs') },
       { label: 'All-star profile', why: s.score === 100 ? 'Every section done' : `${s.checks.filter((c) => !c.done).length} sections to go`, on: s.score === 100 },
     ];
   }

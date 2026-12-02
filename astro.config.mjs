@@ -4,7 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { readFileSync } from 'node:fs';
 
-// Python Academy pages carry their course's content review date (src/data/python/updated.json) as lastmod.
+// Python pages carry their course's content review date (src/data/python/updated.json) as lastmod.
 const PY_DATES = JSON.parse(readFileSync(new URL('./src/data/python/updated.json', import.meta.url), 'utf8'));
 /** @param {string} url */
 const pyLastmod = (url) => PY_DATES[url.match(/\/python\/([a-z]{2}-\d{3})\//)?.[1] ?? 'default'] ?? PY_DATES.default;

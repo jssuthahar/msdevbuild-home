@@ -1,4 +1,4 @@
-/** One Python Academy lesson. Prose fields accept `inline code` and **bold**, nothing else. */
+/** One Python lesson. Prose fields accept `inline code` and **bold**, nothing else. */
 export interface McqQuestion {
   q: string;
   /** Exactly four options. */

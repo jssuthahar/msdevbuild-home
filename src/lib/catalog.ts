@@ -113,19 +113,19 @@ export async function loadCatalog() {
     const live = c.status === 'live';
     items.push({
       id: `course-${c.slug}`, kind: 'course', topic: topicOfCode(c.code), title: c.name, badge: c.code,
-      provider: 'Azure Academy', text: c.blurb, url: live ? c.url : undefined, image: live ? c.image : undefined,
+      provider: 'Azure', text: c.blurb, url: live ? c.url : undefined, image: live ? c.image : undefined,
       icon: c.code.startsWith('GH') ? '⌥' : c.code.startsWith('SC') ? '⛨' : /^(AI|AB)/.test(c.code) ? '✦' : '☁',
       level: c.difficulty, live,
       facts: live ? [...n(c.lessons, 'lessons'), ...n(c.questions, 'questions'), ...n(c.labs, 'labs'), ...n(c.sims3d, '3D scenes')] : [c.next ? 'Up next' : 'Coming soon', c.level],
       keywords: `${c.code} ${c.name} ${c.blurb} ${c.level} microsoft certification exam`.toLowerCase(),
     });
   }
-  // Python Academy (this site): live courses link to their page; planned ones show as coming soon.
+  // Python (this site): live courses link to their page; planned ones show as coming soon.
   for (const c of PY_COURSES) {
     const live = c.status === 'live';
     const lessons = live ? allLessonRefs().filter((r) => r.course.code === c.code).length : 0;
     items.push({
-      id: `py-${c.slug}`, kind: 'course', topic: 'python', title: c.name, badge: c.code, provider: 'Python Academy', text: c.blurb,
+      id: `py-${c.slug}`, kind: 'course', topic: 'python', title: c.name, badge: c.code, provider: 'Python', text: c.blurb,
       url: live ? `/python/${c.slug}/` : undefined, icon: c.icon, level: c.difficulty, live,
       facts: live ? [`${lessons} lessons`, `${questionPool(c).length} questions`, 'Live Python editor'] : ['Coming soon', c.tier],
       keywords: `${c.code} ${c.name} ${c.blurb} python course`.toLowerCase(),
@@ -139,7 +139,7 @@ export async function loadCatalog() {
   }
   for (const p of azure.projects) {
     items.push({
-      id: `project-${p.id}`, kind: 'project', topic: 'azure', title: p.title, provider: 'Azure Academy', text: p.story,
+      id: `project-${p.id}`, kind: 'project', topic: 'azure', title: p.title, provider: 'Azure', text: p.story,
       url: p.url, icon: p.icon, level: p.level === 'Beginner' ? 'Beginner' : 'Intermediate', live: true,
       facts: [`${p.steps} labs`, p.exams.map((e) => e.toUpperCase()).join(', ')], keywords: `${p.title} ${p.story} ${p.outcome} project lab`.toLowerCase(),
     });

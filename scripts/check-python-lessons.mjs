@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * npm run check:python
- * Proves the Python Academy content is true, using the same harness the browser runs
+ * Proves the Python content is true, using the same harness the browser runs
  * (public/python/harness.py) under the local python3:
  *   1. every lesson example prints exactly its `expected` output,
  *   2. every challenge solution passes its test,

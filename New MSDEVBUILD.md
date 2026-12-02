@@ -623,7 +623,7 @@ Proposed primary navigation:
 
 Utility navigation (shared on every subdomain):
 
-- Azure Academy (azure.msdevbuild.com).
+- Azure (azure.msdevbuild.com).
 - Blog (blog.msdevbuild.com).
 - Sign in / Profile.
 
@@ -724,7 +724,7 @@ The home site at [https://www.msdevbuild.com/](https://www.msdevbuild.com/) is t
 | Property         | URL                                                          | Role                                                             |
 | ---------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
 | Home             | [www.msdevbuild.com](https://www.msdevbuild.com/)            | Hub, login, user profile, System Design, Discover, Learn         |
-| Azure Academy    | [azure.msdevbuild.com](https://azure.msdevbuild.com/)        | Dedicated Microsoft and Azure learning                           |
+| Azure    | [azure.msdevbuild.com](https://azure.msdevbuild.com/)        | Dedicated Microsoft and Azure learning                           |
 | Knowledge Hub    | [blog.msdevbuild.com](https://blog.msdevbuild.com/)          | Technical articles, shorts, engineering stories                  |
 
 **Rule:** build it once and reuse it everywhere. Styles, configuration, login and tooling are shared, and are not copied into each site. Each subdomain stays a separate application that deploys on its own. They share the foundation, not the codebase.
@@ -761,7 +761,7 @@ msdevbuild/
     azure/         # azure.msdevbuild.com (existing, migrated last)
 ```
 
-Do not move the blog or Azure Academy into this structure until the home site works on the shared packages. Migrate the existing sites last, one at a time.
+Do not move the blog or Azure into this structure until the home site works on the shared packages. Migrate the existing sites last, one at a time.
 
 ## 8.2 Shared Styles and Design System
 
@@ -769,7 +769,7 @@ Every subdomain must look like one product.
 
 - **Design tokens.** One source for color, typography, spacing, radius, shadow and motion, published as CSS custom properties (for example `--mdb-color-primary`).
 - **Themes.** Light and dark themes from the same tokens. The user's choice is remembered across all subdomains in a cookie scoped to `.msdevbuild.com`.
-- **Shared chrome.** The same header, footer and global navigation on every subdomain. A switcher links Home, Azure Academy and Blog.
+- **Shared chrome.** The same header, footer and global navigation on every subdomain. A switcher links Home, Azure and Blog.
 - **Shared components.** Buttons, cards, tags, callouts, code blocks, diagram frames, profile avatar, and login button.
 - **Versioning.** The UI package is versioned. A change to tokens or chrome is released once and picked up by each site deliberately.
 
@@ -785,7 +785,7 @@ One MSDEVBUILD account works on every subdomain.
 
 - Google.
 - GitHub (also used later for the Projects GitHub integration).
-- Microsoft account (fits the Azure Academy audience).
+- Microsoft account (fits the Azure audience).
 - Email link (passwordless).
 
 **Single sign-on across subdomains.**
@@ -807,15 +807,15 @@ The Firebase client SDK stores its sign-in state per origin, so a login on `www.
 - Firebase web config lives in `packages/config`. Service-account credentials stay in server-side secrets only, never in the repository.
 - Separate Firebase projects for development and production.
 
-## 8.4 Linking Azure Academy and the Blog
+## 8.4 Linking Azure and the Blog
 
 The subdomains stay separate apps. The home site connects them.
 
-**Azure Academy (`azure.msdevbuild.com`)**
+**Azure (`azure.msdevbuild.com`)**
 
 - Shared header, footer, theme and login.
-- Home navigation and Learn pages link to Azure Academy for all Azure content. Do not duplicate it on the home site.
-- Azure Academy progress is written under the same user ID so it appears on the user profile.
+- Home navigation and Learn pages link to Azure for all Azure content. Do not duplicate it on the home site.
+- Azure progress is written under the same user ID so it appears on the user profile.
 - System Design topics link to the matching Azure reference architecture lessons.
 
 **Blog (`blog.msdevbuild.com`)**
@@ -843,7 +843,7 @@ The profile is the user's home across MSDEVBUILD.
 - Links: GitHub, LinkedIn, personal site.
 - Skills and interests (used for recommendations).
 - System Design progress (topics completed, quizzes passed).
-- Azure Academy progress.
+- Azure progress.
 - Blog bookmarks and reading history.
 - Projects and achievements (once those modules exist).
 - Theme and email preferences.
@@ -858,7 +858,7 @@ The profile is the user's home across MSDEVBUILD.
 
 ```
 users/{uid}                      # private: email, settings, preferences
-users/{uid}/progress/{topicId}   # System Design and Azure Academy progress
+users/{uid}/progress/{topicId}   # System Design and Azure progress
 users/{uid}/bookmarks/{postId}   # blog bookmarks
 profiles/{username}              # public projection, written only by the backend
 ```
@@ -891,7 +891,7 @@ Role checks (Mentor, Content Author, Administrator) use Firebase custom claims a
 6. **Case studies.** URL shortener, chat system, news feed, notification service, payment system, video streaming, ride-hailing, file storage, rate limiter, search autocomplete.
 7. **AI system design.** RAG pipelines, LLM gateways, agent architectures, evaluation, cost and latency control, guardrails.
 8. **Mobile and client design.** Offline-first sync, push notifications, MAUI and Flutter app architecture, API design for mobile.
-9. **Azure mapping.** Each pattern mapped to Azure services, linking to Azure Academy.
+9. **Azure mapping.** Each pattern mapped to Azure services, linking to Azure.
 
 **Standard topic page template:**
 
@@ -925,13 +925,13 @@ Role checks (Mentor, Content Author, Administrator) use Firebase custom claims a
 /system-design/{group}  Topic group
 /system-design/{group}/{topic}  Topic page
 /discover, /learn, ...  Existing modules (Section 4)
-→ azure.msdevbuild.com  Azure Academy
+→ azure.msdevbuild.com  Azure
 → blog.msdevbuild.com   Blog and Knowledge Hub
 ```
 
 ## 8.8 Acceptance Criteria
 
-- One brand-token change updates home, blog and Azure Academy after each site upgrades the UI package.
+- One brand-token change updates home, blog and Azure after each site upgrades the UI package.
 - A user signs in once on `www.msdevbuild.com` and is signed in on `blog` and `azure` without a second login.
 - Signing out on any subdomain signs the user out on all of them.
 - `/login?returnTo=` rejects URLs outside `*.msdevbuild.com`.
@@ -943,7 +943,7 @@ Role checks (Mentor, Content Author, Administrator) use Firebase custom claims a
 
 ## 8.9 Implementation Status (1 Dec 2026)
 
-The home site is an Astro site in this repository, built on `@msdevbuild/config`, the shared package the blog and Azure Academy already use. Tokens, glass header, sign-in, one sign-in across sites (`sso.ts`), the bell, live activity and the profile editor are all reused from it, not copied.
+The home site is an Astro site in this repository, built on `@msdevbuild/config`, the shared package the blog and Azure already use. Tokens, glass header, sign-in, one sign-in across sites (`sso.ts`), the bell, live activity and the profile editor are all reused from it, not copied.
 
 | Route | Status |
 | --- | --- |
@@ -1218,7 +1218,7 @@ Priority: Build the core experience.
 - Implement Firebase authentication with single sign-on across subdomains.
 - Build the user profile page.
 - Launch the System Design hub with the Fundamentals and Building Blocks topics.
-- Link Azure Academy and the blog through shared navigation.
+- Link Azure and the blog through shared navigation.
 - Create Discover.
 - Create Learn.
 - Build structured learning paths.

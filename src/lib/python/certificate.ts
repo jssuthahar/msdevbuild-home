@@ -1,5 +1,5 @@
 /**
- * Python Academy course certificates (same approach as Azure Academy's "Ready" certificate).
+ * Python course certificates (same approach as Azure's "Ready" certificate).
  * Issued in the browser after passing a course's final exam, stored in localStorage, and
  * shared as a link whose query string carries the details plus a checksum, so an edited
  * link is detected. There is no server, so this detects edits, not forgery; the page says so.
@@ -61,7 +61,7 @@ export function certFromUrl(search: string): { cert: Cert; valid: boolean } | nu
 export function linkedInAddUrl(c: Cert) {
   const [y, m] = c.date.split('-');
   const q = new URLSearchParams({
-    startTask: 'CERTIFICATION_NAME', name: `${c.code} ${c.title} (Python Academy)`, organizationName: 'MSDEVBUILD',
+    startTask: 'CERTIFICATION_NAME', name: `${c.code} ${c.title} (Python)`, organizationName: 'MSDEVBUILD',
     issueYear: y, issueMonth: String(Number(m)), certUrl: certUrl(c), certId: c.id,
   });
   return `https://www.linkedin.com/profile/add?${q}`;
@@ -76,7 +76,7 @@ export function badgeSvg(c: Pick<Cert, 'code' | 'title'>, size = 600) {
   <defs><linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b2a4a"/><stop offset=".55" stop-color="#0078d4"/><stop offset="1" stop-color="#00b7c3"/></linearGradient></defs>
   <circle cx="300" cy="300" r="282" fill="url(#pbg)"/>
   <circle cx="300" cy="300" r="250" fill="none" stroke="#ffd75e" stroke-width="7" stroke-dasharray="14 10"/>
-  <text x="300" y="190" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="34" font-weight="800" fill="#ffd75e" letter-spacing="5">PYTHON ACADEMY</text>
+  <text x="300" y="190" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="34" font-weight="800" fill="#ffd75e" letter-spacing="5">PYTHON</text>
   <text x="300" y="300" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="104" font-weight="900" fill="#fff">${esc(c.code)}</text>
   <rect x="140" y="335" width="320" height="70" rx="35" fill="#ffd75e"/>
   <text x="300" y="383" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="34" font-weight="900" fill="#1b2a3d" letter-spacing="3">CERTIFIED</text>
@@ -93,7 +93,7 @@ export function certSvg(c: Cert, verifyHost = 'msdevbuild.com/python/certificate
   <rect x="56" y="56" width="1488" height="1018" rx="18" fill="none" stroke="#e0a800" stroke-width="3"/>
   <path d="M30 250 C 420 120, 1180 360, 1570 210 L1570 58 Q1570 30 1542 30 L58 30 Q30 30 30 58 Z" fill="#00b7c3" opacity=".08"/>
   <g transform="translate(1260 100) scale(0.44)">${badgeSvg(c).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>
-  <text x="120" y="170" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="34" font-weight="800" fill="#0078d4" letter-spacing="8">MSDEVBUILD · PYTHON ACADEMY</text>
+  <text x="120" y="170" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="34" font-weight="800" fill="#0078d4" letter-spacing="8">MSDEVBUILD · PYTHON</text>
   <text x="120" y="206" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="24" fill="#4a5163">Multi-Stack Dev Build</text>
   <text x="120" y="295" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="76" font-weight="800" fill="#0b1020">Certificate of Completion</text>
   <text x="120" y="372" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="32" fill="#4a5163">This certifies that</text>
@@ -104,9 +104,9 @@ export function certSvg(c: Cert, verifyHost = 'msdevbuild.com/python/certificate
   <g font-family="Segoe UI, Inter, Arial, sans-serif" fill="#4a5163" font-size="26">
     <text x="120" y="822">COMPLETION DATE</text><text x="120" y="864" font-size="34" fill="#0b1020" font-weight="600">${pretty(c.date)}</text>
     <text x="620" y="822">CERTIFICATE ID</text><text x="620" y="864" font-size="34" fill="#0b1020" font-weight="600">${esc(c.id)}</text>
-    <text x="1120" y="822">ISSUED BY</text><text x="1120" y="864" font-size="34" fill="#0b1020" font-weight="600">Suthahar Jegatheesan</text><text x="1120" y="900" font-size="24">MSDEVBUILD · Python Academy</text>
+    <text x="1120" y="822">ISSUED BY</text><text x="1120" y="864" font-size="34" fill="#0b1020" font-weight="600">Suthahar Jegatheesan</text><text x="1120" y="900" font-size="24">MSDEVBUILD · Python</text>
   </g>
-  <text x="120" y="992" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="21" fill="#6b7280">Course completion certificate from MSDEVBUILD Python Academy, issued after a browser-based final exam.</text>
+  <text x="120" y="992" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="21" fill="#6b7280">Course completion certificate from MSDEVBUILD Python, issued after a browser-based final exam.</text>
   <text x="120" y="1020" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="21" fill="#6b7280">It is not a Python Software Foundation or vendor certification.</text>
   <text x="120" y="1048" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="21" fill="#6b7280">Verify: ${esc(verifyHost)} · ID ${esc(c.id)}</text>
 </svg>`;

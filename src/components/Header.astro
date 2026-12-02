@@ -10,7 +10,7 @@ import ThemeToggle from './ThemeToggle.astro';
 import { NAV, SITE } from '../config';
 
 /**
- * Learning chrome (like Azure Academy's): inside a course, the site menu gives way to the
+ * Learning chrome (like Azure's): inside a course, the site menu gives way to the
  * course's own menu, so a learner only sees what belongs to this course.
  */
 export interface LearnChrome {
@@ -21,7 +21,7 @@ export interface LearnChrome {
   /** Prefix of this course's progress keys, e.g. "py-101". */
   progressKey: string;
   total: number;
-  /** Grouped course menu, like Azure Academy's: single links and ▾ dropdowns. */
+  /** Grouped course menu, like Azure's: single links and ▾ dropdowns. */
   menu: (LearnLink | LearnGroup)[];
   exit: { label: string; href: string };
 }
@@ -134,7 +134,7 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
 </header>
 
 <style>
-  /* Learning chrome (mirrors Azure Academy's learn menu) */
+  /* Learning chrome (mirrors Azure's learn menu) */
   @media (max-width: 640px) { .site-header[data-mode='learn'] .brand-word { display: none; } }
   .lc-xp { padding: .3rem .7rem; border-radius: 999px; background: var(--pastel-yellow); font-size: .8rem; font-weight: 800; white-space: nowrap; }
   .lc-bar { height: 3.25rem; border-top: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
@@ -197,7 +197,7 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
 </style>
 
 <script>
-  // Learning chrome: course progress and level from this browser (Python Academy progress store).
+  // Learning chrome: course progress and level from this browser (Python progress store).
   import { load, levelFor } from '../lib/python/progress';
   const prog = document.querySelector<HTMLElement>('[data-lc-prog]');
   const paintLearn = () => {
@@ -216,7 +216,7 @@ const isActive = (href: string) => (href === '/' ? path === '/' : href.startsWit
   paintLearn();
   addEventListener('pyprogress', paintLearn);
 
-  // Grouped course menus (same behaviour as Azure Academy's): fixed-position so the scrolling bar never clips them.
+  // Grouped course menus (same behaviour as Azure's): fixed-position so the scrolling bar never clips them.
   const groups = [...document.querySelectorAll<HTMLButtonElement>('.lc-group')];
   const menuOf = (b: HTMLButtonElement) => document.getElementById(b.getAttribute('aria-controls')!)!;
   const closeAll = (except?: HTMLButtonElement) => groups.forEach((b) => { if (b !== except) { b.setAttribute('aria-expanded', 'false'); menuOf(b).hidden = true; } });

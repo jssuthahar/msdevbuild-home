@@ -20,12 +20,12 @@ export const GET: APIRoute = async () => {
     { t: 'Community: public profiles', u: '/u/', k: 'Page', x: 'community members public profiles people learners' },
     { t: 'All courses', u: '/courses/', k: 'Page', x: 'courses catalog browse learn certification azure ai github security simulations projects series' },
     { t: 'System Design', u: '/system-design/', k: 'Page', x: 'system design architecture topics' },
-    { t: 'Azure Academy', u: `${BRAND.azure}/`, k: 'Site', x: 'azure academy certification az-900 practice exams lessons' },
+    { t: 'Azure', u: `${BRAND.azure}/`, k: 'Site', x: 'azure academy certification az-900 practice exams lessons' },
     { t: 'Blog', u: `${BRAND.blog}/`, k: 'Site', x: 'blog articles engineering stories dotnet maui flutter azure ai' },
   ];
-  // Python Academy
+  // Python
   out.push(
-    { t: 'Python Academy', u: '/python/', k: 'Python', x: 'python learn python free course beginners kids job ready ai career' },
+    { t: 'Python', u: '/python/', k: 'Python', x: 'python learn python free course beginners kids job ready ai career' },
     { t: 'Python roadmaps', u: '/python/roadmaps/', k: 'Python', x: `python roadmap ${PY_ROADMAPS.map((r) => `${r.name} ${r.tagline}`).join(' ')}`.toLowerCase() },
     { t: 'Python playground (online editor)', u: '/python/playground/', k: 'Python', x: 'python online compiler editor playground run code numpy pandas matplotlib' },
     { t: 'Robot Maze: learn loops by playing', u: '/python/labs/robot-maze/', k: 'Python · Game', x: 'python game kids robot maze loops while for if' },

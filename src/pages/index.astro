@@ -40,7 +40,7 @@ const COMPARE = [
   ['Watch videos', 'Do it: simulations, labs, a practice Cloud Shell'],
   ['Needs a cloud account and a card', 'Runs in your browser, no account needed'],
   ['Generic examples', 'Real production stories and trade-offs'],
-  ['Paid certificate', 'Free, with a practice certificate on Azure Academy'],
+  ['Paid certificate', 'Free, with a practice certificate on Azure'],
 ];
 const fmt = (d: Date | null) => (d && !isNaN(+d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
@@ -54,7 +54,7 @@ const STATS = [
 ];
 const STEPS = [
   { n: '1', title: 'Learn', text: 'Pick a System Design topic or an article. Every one starts from a real problem.', href: '/system-design/', cta: 'Start learning' },
-  { n: '2', title: 'Practise', text: 'Test yourself on Azure Academy with practice exams that track your progress.', href: BRAND.azure, cta: 'Practise Azure' },
+  { n: '2', title: 'Practise', text: 'Test yourself on Azure with practice exams that track your progress.', href: BRAND.azure, cta: 'Practise Azure' },
   { n: '3', title: 'Show it', text: 'Publish your own public profile at msdevbuild.com/u/you and share it on LinkedIn.', href: '/profile/#public', cta: 'Make my page' },
 ];
 const faqSchema = [{
@@ -115,11 +115,11 @@ const faqSchema = [{
     </dl>
   </section>
 
-  <!-- Certification courses (Azure Academy) -->
+  <!-- Certification courses (Azure) -->
   <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6" aria-labelledby="courses-h">
     <div class="section-head border-default">
       <div>
-        <p class="eyebrow text-accent">Azure Academy</p>
+        <p class="eyebrow text-accent">Azure</p>
         <h2 id="courses-h" class="display mt-2 text-3xl">Certification courses</h2>
         <p class="mt-1 text-sm text-muted">Lessons, quizzes, labs, 3D scenes and mock exams for Microsoft Azure, AI and GitHub exams.</p>
       </div>
@@ -275,7 +275,7 @@ const faqSchema = [{
         <p class="eyebrow text-accent">Your professional profile</p>
         <h2 id="com-h" class="display mt-2 text-3xl sm:text-4xl">Claim your own page on MSDEVBUILD</h2>
         <p class="mt-3 text-muted">
-          Experience, skills and your Azure Academy and Python Academy certifications on one page, at a link you choose. Share it on
+          Experience, skills and your Azure and Python certifications on one page, at a link you choose. Share it on
           LinkedIn with its own preview card. You decide what is public and whether search engines show it.
         </p>
         <form class="claim mt-6" data-claim autocomplete="off">
@@ -302,7 +302,7 @@ const faqSchema = [{
           <p class="mini-meta">🇲🇾 Kuala Lumpur, Malaysia</p>
           <p class="mini-open"><b>Open to</b> Cloud engineer roles</p>
           <ul class="mini-skills" aria-label="Skills"><li>Azure</li><li>Bicep</li><li>C#</li><li>Kubernetes</li></ul>
-          <div class="mini-cert"><span aria-hidden="true">🏅</span><span><b>AZ-900 Ready</b><small>Practice certificate · Azure Academy</small></span></div>
+          <div class="mini-cert"><span aria-hidden="true">🏅</span><span><b>AZ-900 Ready</b><small>Practice certificate · Azure</small></span></div>
         </div>
       </figure>
     </div>

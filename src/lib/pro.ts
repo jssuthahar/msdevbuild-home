@@ -6,8 +6,8 @@
  *   live refresh, and the 404 fallback for profiles newer than the last build.
  *   It returns a string with every value escaped, and only https links.
  * - SEO/AEO: summarySentence() and personSchema().
- * - Achievements imported from the owner's Azure Academy data (users/{uid},
- *   owner-only) and from Python Academy in this browser (src/lib/python/achievements.ts). Practice results only, always labelled as such: MSDEVBUILD
+ * - Achievements imported from the owner's Azure data (users/{uid},
+ *   owner-only) and from Python in this browser (src/lib/python/achievements.ts). Practice results only, always labelled as such: MSDEVBUILD
  *   practice certificates are self-assessed and are not Microsoft certifications.
  * - Profile strength and LinkedIn links.
  */
@@ -22,11 +22,11 @@ export const SITE_URL = 'https://www.msdevbuild.com';
 
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 export const httpsOnly = (u: unknown) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
-/** Achievement links may only point at an MSDEVBUILD academy. */
+/** Achievement links may only point at an MSDEVBUILD course site. */
 const academyOnly = (u: unknown) => (typeof u === 'string' && (u.startsWith(`${AZURE}/`) || u.startsWith(`${SITE_URL}/python/`)) && /^[^\s"'<>]+$/.test(u) ? u : '');
-/** Which academy an achievement comes from: Python Academy course slugs start with "py-". */
+/** Which site (Azure or Python) an achievement comes from: Python course slugs start with "py-". */
 export const isPython = (a: { exam: string }) => a.exam.startsWith('py-');
-export const academyName = (a: { exam: string }) => (isPython(a) ? 'Python Academy' : 'Azure Academy');
+export const academyName = (a: { exam: string }) => (isPython(a) ? 'Python' : 'Azure');
 
 /* ------------------------------------------------------------ covers */
 
@@ -195,7 +195,7 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
   };
 }
 
-/** Skills an academy result shows you have. */
+/** Skills a course result shows you have. */
 export function skillsFromAchievements(list: Achievement[]): string[] {
   const out = new Set<string>();
   for (const a of list) {
@@ -238,7 +238,7 @@ export function achievementPct(a: Achievement): number | null {
   return null;
 }
 
-/* ------------------------------------------------- Azure Academy import */
+/* ------------------------------------------------- Azure import */
 
 function fnv(s: string) {
   let h = 0x811c9dc5;
@@ -318,7 +318,7 @@ export function strength(p: PublicProfile) {
     { id: 'experience', label: 'Add a role', done: parseRoles(p.experience).length >= 1, section: 'experience' },
     { id: 'education', label: 'Add education', done: parseSchools(p.education).length >= 1, section: 'education' },
     { id: 'skills', label: 'Add 5+ skills', done: parseSkills(p.skills).length >= 5, section: 'skills' },
-    { id: 'certs', label: 'Earn an academy achievement', done: parseAchievements(p.achievements).length >= 1, section: 'certifications' },
+    { id: 'certs', label: 'Earn an course achievement', done: parseAchievements(p.achievements).length >= 1, section: 'certifications' },
     { id: 'links', label: 'Link LinkedIn or GitHub', done: !!(p.linkedin || p.github), section: 'links' },
   ];
   const score = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);
@@ -330,11 +330,11 @@ export function strength(p: PublicProfile) {
 
 export const linkedInShareUrl = (url: string) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
 
-/** LinkedIn "Add to profile → Licenses & certifications", as on Azure Academy's certificate page. */
+/** LinkedIn "Add to profile → Licenses & certifications", as on Azure's certificate page. */
 export function linkedInAddCertUrl(a: Achievement, courseName: string) {
   const [y, m] = a.date.split('-');
   const q = new URLSearchParams({
-    startTask: 'CERTIFICATION_NAME', name: isPython(a) ? `${a.code} ${courseName} (Python Academy)` : `${a.code} Ready (${courseName.replace(/^Microsoft /, '')} practice)`, organizationName: 'MSDEVBUILD',
+    startTask: 'CERTIFICATION_NAME', name: isPython(a) ? `${a.code} ${courseName} (Python)` : `${a.code} Ready (${courseName.replace(/^Microsoft /, '')} practice)`, organizationName: 'MSDEVBUILD',
     ...(y ? { issueYear: y } : {}), ...(m ? { issueMonth: String(Number(m)) } : {}), certUrl: a.url, ...(a.id ? { certId: a.id } : {}),
   });
   return `https://www.linkedin.com/profile/add?${q}`;

@@ -1,5 +1,5 @@
 /**
- * Python Academy learning paths (msdevbuild.com/python/).
+ * Python learning paths (msdevbuild.com/python/).
  *
  * Course codes (PY-101, AI-501, GD-301 …) and credential names are MSDEVBUILD's own.
  * They are not Microsoft, Python Software Foundation or any other vendor's certifications;
@@ -134,7 +134,7 @@ export const PY_COURSES: PyCourse[] = [
       ],
       after: 'Data Analytics & Dashboards (PY-410) adds SQL and dashboards, AI Data Analytics (AI-410) adds AI tools to your analysis, and Python AI & Machine Learning (AI-501) builds models on the same arrays and tables.',
     },
-    // exam: added with its question bank (src/data/python/exam/) once all six modules are live.
+    exam: { questions: 25, minutes: 30, pass: 70 },
   },
   {
     code: 'GD-301', slug: 'gd-301', name: 'Python Game Development', tier: 'Professional', difficulty: 'Intermediate', status: 'planned',
@@ -252,7 +252,7 @@ export const PY_COURSES: PyCourse[] = [
     credential: 'Python Cloud Developer', icon: '☁️', track: 'cloud', hours: 16,
     blurb: 'Run Python in the cloud: Azure App Service and Functions, storage, Key Vault, the Azure SDK, plus how AWS and Google Cloud compare.',
     audience: 'Developers whose Python has to run in production, not just on a laptop.',
-    prerequisites: ['PY-320 or equivalent', 'AZ-900 on Azure Academy helps'],
+    prerequisites: ['PY-320 or equivalent', 'AZ-900 on Azure helps'],
     objectives: ['Deploy a Python web app to Azure', 'Write serverless functions', 'Use cloud storage and secrets safely', 'Compare the same setup on AWS and Google Cloud'],
     modules: [
       { id: 'deploy', title: 'Deploy', outline: ['App Service', 'Containers', 'Environment settings'] },

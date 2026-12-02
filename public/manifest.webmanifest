@@ -20,14 +20,14 @@
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Python Academy", "short_name": "Python", "description": "Learn Python by running real code", "url": "/python/?source=pwa-shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Python", "short_name": "Python", "description": "Learn Python by running real code", "url": "/python/?source=pwa-shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Courses", "short_name": "Courses", "description": "Every MSDEVBUILD course", "url": "/courses/?source=pwa-shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "System Design", "short_name": "System Design", "description": "System design guides", "url": "/system-design/?source=pwa-shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "My profile", "short_name": "Profile", "description": "Your professional profile and certificates", "url": "/profile/?source=pwa-shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "screenshots": [
     { "src": "/screenshots/home-mobile.png", "sizes": "1170x2532", "type": "image/png", "form_factor": "narrow", "label": "MSDEVBUILD home on a phone" },
-    { "src": "/screenshots/python-mobile.png", "sizes": "1170x2532", "type": "image/png", "form_factor": "narrow", "label": "Python Academy on a phone" },
+    { "src": "/screenshots/python-mobile.png", "sizes": "1170x2532", "type": "image/png", "form_factor": "narrow", "label": "MSDEVBUILD Python on a phone" },
     { "src": "/screenshots/home-desktop.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "MSDEVBUILD home on a desktop" }
   ]
 }

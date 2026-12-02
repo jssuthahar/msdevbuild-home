@@ -1,8 +1,8 @@
 ---
 import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
 /**
- * Course details for a Python Academy path: "understand before you start".
- * Same shared layout as Azure Academy's course pages (CourseDetails from
+ * Course details for a Python path: "understand before you start".
+ * Same shared layout as Azure's course pages (CourseDetails from
  * @msdevbuild/config): dark banner, sticky summary card, then the sections.
  * Discover (/courses/) → this page (understand) → /python/<course>/learn/ (learn).
  */
@@ -78,7 +78,7 @@ const course = pyLearnCourse(c);
 ---
 <BaseLayout title={title} description={description} schema={schema}>
   <CourseDetails
-    eyebrow={`${c.tier} · ${c.code} · Python Academy`}
+    eyebrow={`${c.tier} · ${c.code} · Python`}
     heading={`${c.name}: ${c.page?.heading ?? 'learn Python by running it'}`}
     subtitle={c.blurb}
     breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}

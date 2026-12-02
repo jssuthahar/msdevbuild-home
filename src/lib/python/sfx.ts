@@ -1,5 +1,5 @@
 /**
- * Small sound effects for Python Academy, synthesised with Web Audio (no audio files).
+ * Small sound effects for Python, synthesised with Web Audio (no audio files).
  * Quiet by design; one 🔊/🔇 switch for every scene, remembered in this browser.
  * Browsers only allow sound after the visitor's first tap or key press, so autoplaying
  * scenes stay silent until then.

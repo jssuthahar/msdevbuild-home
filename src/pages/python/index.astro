@@ -2,8 +2,8 @@
 import ContinueCard from '../../components/python/ContinueCard.astro';
 import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
 /**
- * /python/: Python Academy home. Why Python matters now, "find your path" picker,
- * career paths (data/python/careers.ts), how the academy works, every course
+ * /python/: Python home. Why Python matters now, "find your path" picker,
+ * career paths (data/python/careers.ts), how the courses work, every course
  * (live and planned), the tools, a kids' corner and an FAQ.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -63,14 +63,14 @@ const stages = [
 const faq = [
   { q: 'Why learn Python now that AI can write code?', a: 'Because someone still has to read, test and fix what AI writes, and Python is the language AI tools write most. Knowing Python lets you use AI faster and catch its mistakes.' },
   { q: 'Can I get a job with Python?', a: 'Yes. Python is used in software development, automation, data, AI, cloud, DevOps and security roles. Each career path here shows the skills, tools, projects and interview questions for one role.' },
-  { q: 'Is Python Academy free?', a: `Yes. Every lesson, the playground, the game labs and the practice exams are free. ${DISCLAIMER}` },
+  { q: 'Are the Python courses free?', a: `Yes. Every lesson, the playground, the game labs and the practice exams are free. ${DISCLAIMER}` },
   { q: 'Can children learn Python here?', a: 'Yes. The Young Coder path is made for ages 8 to 14, with robot missions, drawings and mini games, and every lesson has an "Explain it like I\'m 10" section.' },
   { q: 'Do I need to install Python?', a: 'No. Python runs in your browser. Install it later, when you start the developer tools course.' },
 ];
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' }];
 const schema = [
   breadcrumbSchema(crumbs),
-  { '@type': 'CollectionPage', name: 'Python Academy', url: abs('/python/'), description: 'Free Python learning from zero to job-ready: interactive lessons, career paths, projects and exams.', hasPart: live.map((c) => ({ '@id': `${abs(`/python/${c.slug}/`)}#course` })) },
+  { '@type': 'CollectionPage', name: 'MSDEVBUILD Python', url: abs('/python/'), description: 'Free Python learning from zero to job-ready: interactive lessons, career paths, projects and exams.', hasPart: live.map((c) => ({ '@id': `${abs(`/python/${c.slug}/`)}#course` })) },
   { '@type': 'ItemList', name: 'Python roadmaps', itemListElement: PY_ROADMAPS.map((r, i) => ({ '@type': 'ListItem', position: i + 1, name: `${r.name} roadmap`, url: abs(`/python/roadmaps/#${r.id}`) })) },
   ...live.map(courseSchema),
   faqSchema(faq),
@@ -80,7 +80,7 @@ const schema = [
   <section class="ph-hero">
     <div class="ph-wrap ph-hero-in">
       <div>
-        <p class="ph-eyebrow">Python Academy · MSDEVBUILD</p>
+        <p class="ph-eyebrow">Python · MSDEVBUILD</p>
         <h1 class="ph-title">Watch Python <span>come alive</span></h1>
         <p class="ph-sub">Every line you write turns into something you can see: variables become jars, loops spin, functions become machines. Learn from zero to job-ready, from a 10-year-old's first program to a career changer's next role.</p>
         <div class="ph-ctas">
@@ -141,7 +141,7 @@ const schema = [
     <div class="ph-sec"><CertPromo course={pyCourse('py-101')!} heading="Finish Python Core, get a certificate" /></div>
 
     <section class="ph-sec" aria-labelledby="how-h">
-      <h2 id="how-h" class="ph-h2">How Python Academy works</h2>
+      <h2 id="how-h" class="ph-h2">How the Python courses work</h2>
       <p class="ph-p">Not articles. Every topic follows the same loop, from your first line to your first job.</p>
       <ol class="ph-stages">
         {stages.map((s, i) => <li><span class="ph-stage-ic" aria-hidden="true">{s.icon}</span><span class="ph-stage-n">Step {i + 1}</span><b>{s.title}</b><span class="text-sm text-muted">{s.text}</span>{!s.live && <span class="ph-soon">Coming soon</span>}</li>)}

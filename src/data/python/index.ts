@@ -1,4 +1,4 @@
-/** Python Academy lookups: courses, their lessons in order, and the exam question pool. */
+/** Python lookups: courses, their lessons in order, and the exam question pool. */
 import { PY_COURSES, type PyCourse, type PyModule } from './courses';
 import { PY101_LESSONS } from './lessons/py-101';
 import { CONTROL_LESSONS } from './lessons/py-101-control';

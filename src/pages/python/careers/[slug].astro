@@ -3,7 +3,7 @@
  * A Python career path: what the job is, a day in it, responsibilities, the skills
  * companies ask for, the course roadmap from zero, tools (when and why), projects,
  * portfolio, interview preparation and the job-readiness assessment.
- * Same CourseDetails layout as the courses and Azure Academy.
+ * Same CourseDetails layout as the courses and Azure.
  */
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.astro';
@@ -51,7 +51,7 @@ const description = kids
 ---
 <BaseLayout title={title} description={description} schema={schema}>
   <CourseDetails
-    eyebrow={kids ? 'Python Academy · For young coders' : 'Python Academy · Career path'}
+    eyebrow={kids ? 'Python · For young coders' : 'Python · Career path'}
     heading={kids ? 'Young Coder: learn Python by playing' : `Become a ${c.title}`}
     subtitle={c.tagline}
     breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}

@@ -1,8 +1,8 @@
-Below is the complete **MSDEVBUILD Product Requirements Document (PRD) and README.md**. It brings together the AI-era learning vision, technology academies, career transformation, learner profiles, examinations, projects, certificates, and your existing websites.
+Below is the complete **MSDEVBUILD Product Requirements Document (PRD) and README.md**. It brings together the AI-era learning vision, technology course areas, career transformation, learner profiles, examinations, projects, certificates, and your existing websites.
 
 You can use this as the master `README.md` in your GitHub repository and as the foundation for development.
 
-# MSDEVBUILD – AI-Era Technology & Engineering Academy
+# MSDEVBUILD – AI-Era Technology & Engineering
 
 **Product Requirements Document (PRD) and Project README**
 
@@ -10,7 +10,7 @@ You can use this as the master `README.md` in your GitHub repository and as the 
 **Vision:** Learn. Think. Build. Lead with AI.\
 **Platform:** AI-Era Technology Learning and Career Transformation Platform\
 **Primary Website:** [https://www.msdevbuild.com/](https://www.msdevbuild.com/)\
-**Azure Academy:** [https://azure.msdevbuild.com/](https://azure.msdevbuild.com/)\
+**Azure:** [https://azure.msdevbuild.com/](https://azure.msdevbuild.com/)\
 **Technical Knowledge Hub:** [https://blog.msdevbuild.com/](https://blog.msdevbuild.com/)\
 **Document Type:** Master Product Requirements Document\
 **Status:** Product Vision and Development Requirements
@@ -39,7 +39,7 @@ The platform will help:
 - Architects and technical leaders preparing for AI-driven enterprise architecture.
 - Experienced professionals upgrading their skills.
 
-The platform will combine structured technology academies, career paths, AI-assisted learning, practical industry projects, assessments, examinations, learner profiles, certificates, and professional portfolios.
+The platform will combine structured technology course areas, career paths, AI-assisted learning, practical industry projects, assessments, examinations, learner profiles, certificates, and professional portfolios.
 
 **Core principle: Do not just teach people to write code. Teach them to understand problems, design solutions, use AI responsibly, verify generated work, and deliver production-ready systems.**
 
@@ -76,7 +76,7 @@ The platform must follow these principles:
 - Practical learning instead of passive content consumption.
 - Career-oriented learning paths.
 - Strong engineering fundamentals.
-- Security and governance integrated into every academy.
+- Security and governance integrated into every course area.
 - Real-world problem-solving.
 - Technology-independent engineering knowledge.
 - Measurable learning outcomes.
@@ -206,9 +206,9 @@ Every learner must be able to start at their current knowledge level.
 
 # 6. Technology Academies
 
-The platform must support multiple academies. Each academy should have its own syllabus, modules, lessons, practical exercises, projects, assessments, and career outcomes.
+The platform must support multiple course areas. Each course area should have its own syllabus, modules, lessons, practical exercises, projects, assessments, and career outcomes.
 
-## 6.1 Python Academy
+## 6.1 Python
 
 Learning path: Beginner to Expert.
 
@@ -257,7 +257,7 @@ Learning path: Beginner to Expert.
 
 Each track must contain beginner, intermediate, advanced, and professional-level learning content where appropriate.
 
-## 6.2 JavaScript and TypeScript Academy
+## 6.2 JavaScript and TypeScript
 
 - JavaScript fundamentals.
 - Browser and runtime fundamentals.
@@ -274,7 +274,7 @@ Each track must contain beginner, intermediate, advanced, and professional-level
 - AI-assisted application development.
 - Full-stack projects.
 
-## 6.4 Flutter and Mobile Development Academy
+## 6.4 Flutter and Mobile Development
 
 - Dart fundamentals.
 - Flutter fundamentals.
@@ -294,7 +294,7 @@ Each track must contain beginner, intermediate, advanced, and professional-level
 - Mobile application security.
 - AI-assisted mobile development.
 
-## 6.5 Database and Data Engineering Academy
+## 6.5 Database and Data Engineering
 
 - Database fundamentals.
 - Relational databases.
@@ -315,7 +315,7 @@ Each track must contain beginner, intermediate, advanced, and professional-level
 - Data security.
 - AI-ready data platforms.
 
-## 6.6 AI and Agent Engineering Academy
+## 6.6 AI and Agent Engineering
 
 - AI fundamentals.
 - Machine learning concepts.
@@ -337,7 +337,7 @@ Each track must contain beginner, intermediate, advanced, and professional-level
 - Enterprise AI applications.
 - AI deployment and monitoring.
 
-## 6.7 Cloud and DevOps Academy
+## 6.7 Cloud and DevOps
 
 - Cloud fundamentals.
 - Microsoft Azure.
@@ -360,7 +360,7 @@ Each track must contain beginner, intermediate, advanced, and professional-level
 - Cloud cost management.
 - Platform engineering.
 
-## 6.8 Cybersecurity Academy
+## 6.8 Cybersecurity
 
 - Security fundamentals.
 - Networking and security.
@@ -380,7 +380,7 @@ Each track must contain beginner, intermediate, advanced, and professional-level
 
 All cybersecurity exercises must be conducted in authorised, isolated learning environments.
 
-## 6.9 Architecture and Engineering Leadership Academy
+## 6.9 Architecture and Engineering Leadership
 
 - Requirements engineering.
 - Business analysis.
@@ -403,7 +403,7 @@ All cybersecurity exercises must be conducted in authorised, isolated learning e
 
 # 7. Common Engineering Foundation
 
-Every academy must include relevant common engineering concepts.
+Every course area must include relevant common engineering concepts.
 
 These topics should not be treated as optional advanced subjects. They are essential to building reliable industry solutions.
 
@@ -548,7 +548,7 @@ Every course and lesson must follow a consistent format.
 
 ### Course Structure
 
-- Academy.
+- Courses.
 - Career track.
 - Learning path.
 - Module.
@@ -680,7 +680,7 @@ Private information must never be published by default:
 The private dashboard should provide:
 
 - Learning progress.
-- Enrolled academies.
+- Enrolled course areas.
 - Current courses.
 - Completed lessons.
 - Upcoming assessments.
@@ -1015,7 +1015,7 @@ Content categories:
 
 Integration requirements:
 
-- Link blog articles to relevant academies.
+- Link blog articles to relevant course areas.
 - Link lessons to relevant technical articles.
 - Display related articles within learning modules.
 - Support tags and categories.
@@ -1024,15 +1024,15 @@ Integration requirements:
 - Support structured data where appropriate.
 - Maintain existing article URLs wherever possible.
 
-Blog content and academy content must be connected without unnecessarily merging the applications.
+Blog content and course area content must be connected without unnecessarily merging the applications.
 
-# 19. Azure Academy Integration
+# 19. Azure Integration
 
 Existing website:
 
 [https://azure.msdevbuild.com/](https://azure.msdevbuild.com/)
 
-Azure Academy must remain the dedicated Microsoft and Azure learning environment.
+Azure must remain the dedicated Microsoft and Azure learning environment.
 
 It should support:
 
@@ -1073,7 +1073,7 @@ An authorised administration portal is required.
 - Exam bookings.
 - Exam results.
 - Certificates issued.
-- Academy performance.
+- Course performance.
 - Project submissions.
 - Content activity.
 
@@ -1088,10 +1088,10 @@ An authorised administration portal is required.
 - Review account activity.
 - Handle privacy requests.
 
-## 20.3 Academy Management
+## 20.3 Course Management
 
-- Create academies.
-- Edit academies.
+- Create course areas.
+- Edit course areas.
 - Manage career tracks.
 - Manage learning paths.
 - Manage courses.
@@ -1128,7 +1128,7 @@ An authorised administration portal is required.
 - Manage homepage content.
 - Manage banners.
 - Manage testimonials.
-- Manage academy promotions.
+- Manage course area promotions.
 - Manage SEO information.
 
 # 21. User Roles and Permissions
@@ -1214,7 +1214,7 @@ The architecture should support independent applications connected through a cen
                           |
       +-------------------+-------------------+
       |                   |                   |
-  Academy Service     Exam Service       Profile Service
+  Course Service      Exam Service       Profile Service
       |                   |                   |
   Course Service      Booking Service    Portfolio Service
       |                   |                   |
@@ -1224,7 +1224,7 @@ The architecture should support independent applications connected through a cen
                           |
            +--------------+--------------+
            |                             |
-     Azure Academy                 Blog Knowledge Hub
+     Azure                 Blog Knowledge Hub
  azure.msdevbuild.com           blog.msdevbuild.com
 ```
 
@@ -1254,7 +1254,7 @@ Do not introduce duplicate databases or identity providers without a clear archi
 - Keep usernames separate from internal identity.
 - Support unique username registration.
 - Support secure authentication.
-- Integrate Azure Academy and Blog through supported identity mechanisms.
+- Integrate Azure and Blog through supported identity mechanisms.
 - Use token-based API authentication.
 - Validate token issuer, audience, expiry, and permissions.
 - Do not trust client-supplied user IDs for authorisation.
@@ -1331,7 +1331,7 @@ Example API groups:
 /api/v1/auth
 /api/v1/users
 /api/v1/profiles
-/api/v1/academies
+/api/v1/course areas
 /api/v1/career-tracks
 /api/v1/learning-paths
 /api/v1/courses
@@ -1459,7 +1459,7 @@ Initial metrics:
 
 - Registered learners.
 - Active learners.
-- Academy enrolments.
+- Course enrolments.
 - Lesson completion.
 - Learning path completion.
 - Assessment performance.
@@ -1526,18 +1526,18 @@ Development should be delivered incrementally.
 
 ## Phase 2 – Learning Passport
 
-- Academy management.
+- Course management.
 - Career tracks.
 - Learning paths.
 - Course enrolment.
 - Lesson progress.
 - Skills profile.
-- Azure Academy integration.
+- Azure integration.
 - Blog integration.
 
 **Deliverable:** One identity and connected learning experience.
 
-## Phase 3 – Python Academy
+## Phase 3 – Python
 
 - Python beginner curriculum.
 - Python installation guides.
@@ -1549,7 +1549,7 @@ Development should be delivered incrementally.
 - Projects.
 - Assessments.
 
-**Deliverable:** First complete end-to-end technology academy.
+**Deliverable:** First complete end-to-end technology course area.
 
 ## Phase 4 – Examination Centre
 
@@ -1599,7 +1599,7 @@ Development should be delivered incrementally.
 - Cybersecurity.
 - Architecture and Engineering Leadership.
 
-**Deliverable:** Multi-academy learning ecosystem.
+**Deliverable:** Multi-course learning ecosystem.
 
 # 31. MVP Scope
 
@@ -1612,8 +1612,8 @@ Prioritise:
 3. Unique usernames.
 4. Public learner profiles.
 5. Private dashboard.
-6. Academy catalogue.
-7. Python Academy foundation.
+6. Course catalogue.
+7. Python foundation.
 8. Course and lesson management.
 9. Learning progress.
 10. Basic assessments.
@@ -1643,7 +1643,7 @@ The initial platform is considered ready when the following scenarios work.
 
 ### Learning
 
-- An administrator can create an academy.
+- An administrator can create an course area.
 - An administrator can create a course.
 - An administrator can create modules and lessons.
 - A learner can enrol in a course.
@@ -1707,7 +1707,7 @@ msdevbuild/
 │   ├── api/
 │   ├── identity/
 │   ├── learning/
-│   ├── academy/
+│   ├── courses/
 │   ├── assessment/
 │   ├── examination/
 │   ├── certificate/
@@ -1736,7 +1736,7 @@ This is a logical structure. The actual repository may use a modular monolith in
 All developers and AI coding agents working on MSDEVBUILD must follow these standards:
 
 1. Review existing source code before making changes.
-2. Do not break existing Azure Academy or Blog functionality.
+2. Do not break existing Azure or Blog functionality.
 3. Reuse existing authentication and infrastructure where appropriate.
 4. Avoid unnecessary rewrites.
 5. Follow clean architecture and modular design principles.
@@ -1799,7 +1799,7 @@ These capabilities must be introduced based on learner needs, technical feasibil
 
 # 37. Final Product Definition
 
-MSDEVBUILD is not simply a Python tutorial website, a coding academy, or an AI coding assistant training website.
+MSDEVBUILD is not simply a Python tutorial website, a coding school, or an AI coding assistant training website.
 
 It is a complete technology learning and career transformation ecosystem.
 
@@ -1840,4 +1840,4 @@ Before coding, use this README as the master requirement and create these five d
 4. `api-specification.md` – API endpoints, request/response contracts and authentication.
 5. `development-roadmap.md` – phase-by-phase implementation tasks and acceptance tests.
 
-**My recommendation:** Build the central MSDEVBUILD identity, Learning Passport and Python Academy first, while preserving your existing Azure Academy and Blog. This establishes the foundation for the larger ecosystem without disrupting what is already working.
+**My recommendation:** Build the central MSDEVBUILD identity, Learning Passport and Python first, while preserving your existing Azure and Blog. This establishes the foundation for the larger ecosystem without disrupting what is already working.
