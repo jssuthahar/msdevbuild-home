@@ -88,7 +88,7 @@ const schema = [breadcrumbSchema(crumbs), {
 }, faqSchema(faq)];
 const course = sdLearnCourse(d);
 ---
-<BaseLayout title={title} description={description} schema={schema}>
+<BaseLayout title={title} description={description} schema={schema} image={P.og?.image} imageAlt={P.og?.alt}>
   <CourseDetails
     eyebrow={`Mobile System Design · ${d.code}`}
     heading={P.heading}

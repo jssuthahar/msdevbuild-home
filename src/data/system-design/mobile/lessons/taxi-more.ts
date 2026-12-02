@@ -167,6 +167,7 @@ export const TAXI_MORE_DEEP: SdLesson[] = [
 export const TAXI_INTERVIEW: SdLesson[] = [
   {
     slug: 'mock-interview',
+    og: { image: '/og/system-design/mobile/taxi-booking/mock-interview/og.png', alt: 'Card: "Design the taxi app in 45 minutes". The interview plan: 5 min requirements, 5 min estimates, 10 min high-level design, 15 min deep dives on location, matching and payments, 5 min failures and trade-offs, 5 min questions.' },
     title: 'Mock interview: design the taxi app in 45 minutes',
     seoTitle: 'Ride-Hailing System Design Interview Guide',
     description: 'A 45-minute plan for the ride-hailing system design interview: requirements, estimates, design, deep dives, failures and trade-offs, with model answers.',

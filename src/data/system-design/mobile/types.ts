@@ -215,4 +215,9 @@ export interface SdLesson {
   faq: { q: string; a: string }[];
   interview: { level: 'beginner' | 'intermediate' | 'advanced'; q: string; a: string }[];
   docs: { label: string; href: string }[];
+  /** 1200×630 share card (site path under public/, ending in /og.png) and its alt text. Default: og-default.png. */
+  og?: ShareCard;
 }
+
+/** A share card: `image` is a site path such as /og/system-design/mobile/<domain>/<lesson>/og.png. */
+export interface ShareCard { image: string; alt: string }

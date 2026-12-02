@@ -67,14 +67,27 @@ export const ADS = {
     multiplex: '4098254574',
   },
   /**
-   * No ads at all on these paths (prefix match): personal, user-generated, legal and error pages.
-   * /system-design/ too, while its topics are still "Coming soon": AdSense treats pages that are
-   * mostly placeholders as thin content, which risks a policy strike on the whole account.
-   * Remove it once topic pages are published.
+   * No ads at all on these paths (prefix match; `*` matches one path segment): personal,
+   * user-generated, legal and error pages, and tools (exams, certificates, playgrounds).
    */
-  adFreePaths: ['/profile/', '/u/', '/privacy/', '/data-protection/', '/sitemap/', '/404', '/system-design/', '/python/playground/', '/python/exam/', '/python/labs/', '/python/certificate/'],
+  adFreePaths: [
+    '/profile/', '/u/', '/privacy/', '/data-protection/', '/sitemap/', '/404',
+    '/python/playground/', '/python/exam/', '/python/labs/', '/python/certificate/',
+    '/system-design/mobile/*/exam/', '/system-design/mobile/*/certificate/', '/system-design/mobile/*/playground/',
+  ],
+  /**
+   * No ads on exactly these pages (not their children). The System Design hubs still list mostly
+   * "Coming soon" topics, and AdSense treats placeholder pages as thin content, which risks a
+   * policy strike on the whole account. Published lessons below them (e.g. MSD-101) show ads.
+   * Remove a hub from here once most of its topics are published.
+   */
+  adFreeExact: ['/system-design/', '/system-design/mobile/'],
 } as const;
-export const isAdFreePath = (path: string) => ADS.adFreePaths.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p));
+const pathRule = (p: string) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}`);
+const AD_FREE_RULES = ADS.adFreePaths.map((p) => ({ prefix: pathRule(p), bare: pathRule(`${p.replace(/\/$/, '')}$`) }));
+export const isAdFreePath = (path: string) =>
+  ADS.adFreeExact.some((p) => path === p || path === p.replace(/\/$/, '')) ||
+  AD_FREE_RULES.some((r) => r.prefix.test(path) || r.bare.test(path));
 
 /** Google Analytics 4 for this site, from the shared list (@msdevbuild/config ANALYTICS). Live host only. */
 // Owner's decision (2 Dec 2026): msdevbuild.com reports into the same GA4 property as Azure.

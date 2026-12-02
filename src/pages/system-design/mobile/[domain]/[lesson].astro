@@ -109,7 +109,7 @@ const tutor = {
   next: next ? { title: next.lesson.title, href: next.href } : null,
 };
 ---
-<BaseLayout title={l.seoTitle} description={l.description} schema={schema} ogType="article" learn={sdLearnChrome(d)}>
+<BaseLayout title={l.seoTitle} description={l.description} schema={schema} ogType="article" image={l.og?.image} imageAlt={l.og?.alt} learn={sdLearnChrome(d)}>
   <LearnShell
     course={sdLearnCourse(d)}
     currentKey={key}

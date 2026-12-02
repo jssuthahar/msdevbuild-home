@@ -27,6 +27,7 @@ export const TAXI_LESSONS: SdLesson[] = [
   /* ------------------------------------------------------------------ 1 */
   {
     slug: 'overall-design',
+    og: { image: '/og/system-design/mobile/taxi-booking/overall-design/og.png', alt: 'Card: "Taxi booking: the big picture". A CityHop phone sends three kinds of traffic: a live GPS stream over WebSocket every 4 s to the live map, where a lost point is fine; a POST /rides command with an Idempotency-Key that creates exactly 1 trip; and push only to wake the app.' },
     title: 'Global taxi booking: the big picture',
     seoTitle: 'Taxi Booking App System Design: Overview',
     description: 'How a global taxi booking app works: requirements with real numbers, the two jobs of the system, and why live data and commands need different roads.',
@@ -186,6 +187,7 @@ export const TAXI_LESSONS: SdLesson[] = [
   /* ------------------------------------------------------------------ 4 */
   {
     slug: 'architecture',
+    og: { image: '/og/system-design/mobile/taxi-booking/architecture/og.png', alt: 'Card: "The full architecture on Azure". Command path: Rider app, Front Door, API Management, Trip service, Cosmos DB and Matching with Azure Maps. Live path: Driver app, Web PubSub, Event Hubs and a Redis geo index with a 30 s expiry.' },
     title: 'The full architecture on Azure',
     seoTitle: 'Taxi Booking App Architecture on Azure',
     description: 'Follow one booking through a taxi app architecture on Azure: Front Door, Web PubSub, Event Hubs, Managed Redis, Cosmos DB and Azure Maps.',

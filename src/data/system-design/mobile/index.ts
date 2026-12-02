@@ -2,13 +2,13 @@
  * Mobile System Design: System Design → Mobile System Design → domain (taxi booking…) → lessons.
  * A domain without `modules` lessons is listed as "coming soon".
  */
-import type { SdLesson, DomainDesign } from './types';
+import type { SdLesson, DomainDesign, ShareCard } from './types';
 import { TAXI_LESSONS } from './lessons/taxi';
 import { TAXI_DEEP_LESSONS } from './lessons/taxi-deep';
 import { TAXI_MORE_DEEP, TAXI_INTERVIEW } from './lessons/taxi-more';
 import { TAXI_DESIGN } from './taxi-design';
 
-export type { SdLesson, DomainDesign, SimId } from './types';
+export type { SdLesson, DomainDesign, SimId, ShareCard } from './types';
 export { APP_NAME } from './app-name';
 
 export interface SdModule { id: string; title: string; lessons: SdLesson[]; outline?: string[] }
@@ -27,7 +27,7 @@ export interface SdDomain {
   /** Has a certification exam (bank in exam/, keyed by slug). Kept as a flag so pages need not import banks. */
   exam?: { questions: number; minutes: number; pass: number };
   /** Course details page. */
-  page?: { heading: string; subtitle: string; objectives: string[]; hours: number; updated: string };
+  page?: { heading: string; subtitle: string; objectives: string[]; hours: number; updated: string; og?: ShareCard };
 }
 
 export const MOBILE_DOMAINS: SdDomain[] = [
@@ -52,6 +52,10 @@ export const MOBILE_DOMAINS: SdDomain[] = [
       ],
       hours: 3,
       updated: '2026-12-02',
+      og: {
+        image: '/og/system-design/mobile/taxi-booking/og.png',
+        alt: 'Mobile System Design MSD-101 card: "Design a global taxi booking app". A CityHop phone map with a route and a "Book ride" button, and chips for 14 lessons, a live simulator on Azure, and an exam and certificate.',
+      },
     },
     modules: [
       { id: 'global-design', title: 'Global taxi booking design', lessons: TAXI_LESSONS },

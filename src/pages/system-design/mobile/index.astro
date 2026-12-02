@@ -22,6 +22,11 @@ const schema = [breadcrumbSchema(crumbs), {
   isPartOf: { '@type': 'CollectionPage', name: 'System Design', url: abs('/system-design/') },
   hasPart: live.map((d) => ({ '@type': 'Course', '@id': `${abs(domainHref(d))}#course`, name: `${d.code} ${d.page?.heading ?? d.title}`, description: d.line, url: abs(domainHref(d)) })),
 }, faqSchema(faq)];
+// 1200×630 share card (source: scripts/og/mobile-system-design.mjs).
+const og = {
+  image: '/og/system-design/mobile/og.png',
+  alt: 'Mobile System Design card: "Real apps, designed on Azure. AI writes the code. You design the system." Six app tiles: MSD-101 Taxi booking (live), and Food delivery, E-wallet and QR, Chat app, Shopping app and Short video (coming soon).',
+};
 const STEPS = [
   ['🎬', 'Watch', 'An animated flow shows one request travel the system.'],
   ['🧩', 'Build', 'Put the Azure services in the diagram yourself.'],
@@ -30,7 +35,7 @@ const STEPS = [
   ['🏆', 'Certify', 'Pass the domain exam.'],
 ];
 ---
-<BaseLayout title="Mobile System Design: Real Apps on Azure" description={description} schema={schema}>
+<BaseLayout title="Mobile System Design: Real Apps on Azure" description={description} schema={schema} image={og.image} imageAlt={og.alt}>
   <section class="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:px-6">
     <Breadcrumbs items={crumbs} />
     <div class="msd-hero">

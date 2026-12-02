@@ -10,6 +10,7 @@ export const TAXI_DEEP_LESSONS: SdLesson[] = [
   /* --------------------------------------------------------------- live location */
   {
     slug: 'live-location',
+    og: { image: '/og/system-design/mobile/taxi-booking/live-location/og.png', alt: 'Card: "Live driver location at scale". 1M drivers send a point every 4 s into Event Hubs at 250k events a second, then a Redis geo index keeps only the latest point with a 30 s expiry; GEOSEARCH 3 km finds about 10 free drivers in a few milliseconds.' },
     title: 'Live driver location at scale',
     seoTitle: 'Live Location Tracking System Design',
     description: 'Design live GPS tracking for 1M drivers: WebSocket ingest, Event Hubs, Redis geo index, battery-aware intervals and offline buffering on Azure.',
@@ -63,6 +64,7 @@ export const TAXI_DEEP_LESSONS: SdLesson[] = [
   /* ------------------------------------------------------------------- payments */
   {
     slug: 'payments',
+    og: { image: '/og/system-design/mobile/taxi-booking/payments/og.png', alt: 'Card: "Payments without double charges". Two POST /payments requests with the same Idempotency-Key reach one ledger row per trip: 201 Charged $18.40 once, the retry gets 200 Same charge, and "Charged twice: $36.80" is crossed out.' },
     title: 'Payments without double charges',
     seoTitle: 'Payment System Design: Charge Only Once',
     description: 'Charge exactly once: idempotency keys, Service Bus duplicate detection, a unique-key ledger, signed webhooks and safe retries, simulated on Azure.',
