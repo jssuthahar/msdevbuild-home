@@ -1,0 +1,433 @@
+---
+/**
+ * Animated AI agent run (animation first). Pick a shopper request, press Play, and watch it:
+ *  - a packet travels between the boxes (tool calls go out and come back with a result),
+ *  - the phone chat fills in, the model "thinks" in a bubble, the trace log grows,
+ *  - meters add up time, tokens, model calls, tool calls and an estimated cost.
+ * The Guardrails switch replays the same request without input/tool/output checks and the
+ * confirm gate, so learners see exactly what breaks. Step, pause and reset at any time.
+ * Boxes share ids and x/y (1000 × 640) with ArchFlow, so the Build it game uses the same layout.
+ */
+import type { AgentDesign } from '../../data/system-design/ai-shopping-agent/types';
+interface Props { design: AgentDesign }
+const { design } = Astro.props;
+const W = 1000, H = 640;
+const pairs = new Map<string, [string, string]>();
+for (const s of design.scenarios) for (const st of s.steps) {
+  const k = [st.from, st.to].sort().join('|');
+  if (!pairs.has(k)) pairs.set(k, [st.from, st.to]);
+}
+const byId = Object.fromEntries(design.nodes.map((n) => [n.id, n]));
+const edges = [...pairs.entries()].map(([k, [a, b]]) => ({ k, a: byId[a], b: byId[b] }));
+const KIND = [
+  ['msg', '💬', 'Message'], ['think', '✨', 'Model call'], ['tool', '🔧', 'Tool call'],
+  ['data', '🗂️', 'Memory'], ['guard', '🛡️', 'Safety check'], ['ask', '🙋', 'Asks shopper'],
+];
+const client = {
+  scenarios: design.scenarios,
+  pos: Object.fromEntries(design.nodes.map((n) => [n.id, [(n.x / W) * 100, (n.y / H) * 100]])),
+};
+---
+<div class="agr" data-agr data-json={JSON.stringify(client)}>
+  <div class="agr-top">
+    <div class="agr-scn" role="radiogroup" aria-label="Pick a shopper request">
+      {design.scenarios.map((s, i) => (
+        <button type="button" role="radio" class="agr-chip" data-agr-scn={s.id} aria-checked={i === 0 ? 'true' : 'false'}>
+          <span aria-hidden="true">{s.icon}</span> {s.title}
+        </button>
+      ))}
+    </div>
+    <label class="agr-guard" data-agr-guardbox>
+      <input type="checkbox" checked data-agr-guard />
+      <span class="agr-sw" aria-hidden="true"></span>
+      <span>🛡️ Guardrails <b data-agr-guardtxt>ON</b></span>
+    </label>
+  </div>
+  <p class="agr-teach" data-agr-teach>{design.scenarios[0].teaches}</p>
+
+  <div class="agr-ctl">
+    <button type="button" class="agr-btn agr-play" data-agr-play>▶ Play the run</button>
+    <button type="button" class="agr-btn" data-agr-step>⏭ One step</button>
+    <button type="button" class="agr-btn" data-agr-reset>↺ Reset</button>
+    <button type="button" class="agr-btn" data-agr-speed aria-label="Speed">1×</button>
+    <span class="agr-count" data-agr-count>Step 0 of {design.scenarios[0].steps.length}</span>
+  </div>
+
+  <dl class="agr-meters" aria-label="Run meters">
+    <div><dt>⏱ Time</dt><dd data-m="time">0.0 s</dd></div>
+    <div><dt>🔤 Tokens</dt><dd data-m="tok">0</dd></div>
+    <div><dt>✨ Model calls</dt><dd data-m="llm">0</dd></div>
+    <div><dt>🔧 Tool calls</dt><dd data-m="tools">0</dd></div>
+    <div><dt>💲 Est. cost</dt><dd data-m="cost">$0.000</dd></div>
+  </dl>
+
+  <div class="agr-main">
+    <div class="agr-phone" aria-label={`${design.agent} chat on the ${design.shop} app`}>
+      <div class="agr-ph-top"><span aria-hidden="true">🛍️</span><b>{design.agent}</b><small>{design.shop}</small></div>
+      <div class="agr-chat" data-agr-chat aria-live="polite">
+        <p class="agr-empty" data-agr-empty>Press <b>▶ Play the run</b> to send the shopper’s message.</p>
+      </div>
+      <div class="agr-ph-in" aria-hidden="true"><span>Ask {design.agent}…</span><i>➤</i></div>
+    </div>
+
+    <div class="agr-scroll">
+      <div class="agr-stage" style={`aspect-ratio:${W}/${H}`}>
+        <svg viewBox={`0 0 ${W} ${H}`} class="agr-svg" aria-hidden="true">
+          {edges.map((e) => <line data-edge={e.k} x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} />)}
+        </svg>
+        <span class="agr-zone agr-zone-tools" aria-hidden="true">Tools: your APIs</span>
+        {design.nodes.map((n) => (
+          <div class:list={['agr-node', `k-${n.kind}`]} data-node={n.id} style={`left:${(n.x / W) * 100}%;top:${(n.y / H) * 100}%`} title={n.role}>
+            <span class="agr-ic" aria-hidden="true">{n.icon}</span>
+            <span class="agr-nt"><b>{n.label}</b><small>{n.service}</small></span>
+          </div>
+        ))}
+        <div class="agr-bubble" data-agr-bubble hidden></div>
+        <span class="agr-pkt" data-agr-pkt hidden></span>
+      </div>
+    </div>
+    <p class="agr-swipe" aria-hidden="true">The diagram follows the packet. Swipe it to look around.</p>
+  </div>
+
+  <div class="agr-cap" data-agr-cap aria-live="polite"><span class="agr-cap-n" data-agr-capn>Ready</span><p data-agr-say>One shopper request, every hop of the agent, in order.</p></div>
+
+  <div class="agr-low">
+    <div class="agr-tracebox">
+      <p class="agr-h">Trace <small>what an engineer sees in the logs</small></p>
+      <ol class="agr-trace" data-agr-trace></ol>
+    </div>
+    <ul class="agr-legend" aria-label="Legend">{KIND.map(([k, ic, t]) => <li class={`lg-${k}`}><span aria-hidden="true">{ic}</span>{t}</li>)}</ul>
+  </div>
+  <div class="agr-end" data-agr-end hidden></div>
+</div>
+
+<script>
+  type Card = { icon: string; name: string; price: string; note?: string };
+  type Step = {
+    from: string; to: string; kind: string; label: string; say: string; trace?: string; ms: number; tok?: number;
+    tone?: 'ok' | 'bad' | 'fix'; guard?: 'on' | 'off'; chat?: { who: 'shopper' | 'agent'; text: string; cards?: Card[]; cta?: string };
+  };
+  type Scn = { id: string; icon: string; title: string; teaches: string; steps: Step[]; end: { on: string; off?: string } };
+  const ICON: Record<string, string> = { msg: '💬', think: '✨', tool: '🔧', data: '🗂️', guard: '🛡️', reply: '💬', ask: '🙋' };
+  const ROUND = new Set(['tool', 'data', 'guard', 'think']);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COST_PER_TOKEN = 0.000006; // blended, illustrative
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-agr]')) {
+    const { scenarios, pos } = JSON.parse(root.dataset.json!) as { scenarios: Scn[]; pos: Record<string, [number, number]> };
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const chat = $('[data-agr-chat]'), trace = $('[data-agr-trace]'), pkt = $('[data-agr-pkt]'), bubble = $('[data-agr-bubble]');
+    const playBtn = $<HTMLButtonElement>('[data-agr-play]'), guardBox = $('[data-agr-guardbox]'), guardIn = $<HTMLInputElement>('[data-agr-guard]');
+    const endBox = $('[data-agr-end]'), count = $('[data-agr-count]'), speedBtn = $('[data-agr-speed]');
+    let scn = scenarios[0], steps: Step[] = [], i = 0, playing = false, run = 0, speed = 1, started = false;
+    let busy: Promise<unknown> = Promise.resolve();
+    const doStep = (id: number) => (busy = stepOnce(id));
+    const m = { time: 0, tok: 0, llm: 0, tools: 0 };
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms / speed));
+    const node = (id: string) => root.querySelector<HTMLElement>(`[data-node="${id}"]`);
+
+    function pick() {
+      const on = guardIn.checked;
+      steps = scn.steps.filter((s) => !s.guard || (s.guard === 'on') === on);
+      const hasGuard = scn.steps.some((s) => s.guard);
+      guardBox.hidden = !hasGuard;
+      $('[data-agr-guardtxt]').textContent = on ? 'ON' : 'OFF';
+      guardBox.dataset.off = String(!on);
+    }
+    function meters() {
+      $('[data-m="time"]').textContent = `${(m.time / 1000).toFixed(1)} s`;
+      $('[data-m="tok"]').textContent = m.tok.toLocaleString('en');
+      $('[data-m="llm"]').textContent = String(m.llm);
+      $('[data-m="tools"]').textContent = String(m.tools);
+      $('[data-m="cost"]').textContent = `$${(m.tok * COST_PER_TOKEN).toFixed(3)}`;
+    }
+    function reset() {
+      run++; playing = false; i = 0; started = false;
+      Object.assign(m, { time: 0, tok: 0, llm: 0, tools: 0 });
+      pick(); meters();
+      chat.innerHTML = '<p class="agr-empty">Press <b>▶ Play the run</b> to send the shopper’s message.</p>';
+      trace.innerHTML = '';
+      endBox.hidden = true; pkt.hidden = true; bubble.hidden = true;
+      root.querySelectorAll<HTMLElement>('[data-node]').forEach((n) => { delete n.dataset.state; delete n.dataset.seen; });
+      root.querySelectorAll('[data-edge]').forEach((e) => e.removeAttribute('class'));
+      $('[data-agr-capn]').textContent = 'Ready';
+      $('[data-agr-say]').textContent = 'One shopper request, every hop of the agent, in order.';
+      $('[data-agr-teach]').textContent = scn.teaches;
+      count.textContent = `Step 0 of ${steps.length}`;
+      playBtn.textContent = '▶ Play the run';
+    }
+
+    const scroller = $('.agr-scroll');
+    function follow(idTo: string) {
+      if (scroller.scrollWidth <= scroller.clientWidth + 4) return;
+      const x = (pos[idTo][0] / 100) * scroller.scrollWidth - scroller.clientWidth / 2;
+      scroller.scrollTo({ left: Math.max(0, x), behavior: reduce ? 'auto' : 'smooth' });
+    }
+
+    async function fly(a: string, b: string, label: string, tone: string, kind: string, id: number) {
+      const [x1, y1] = pos[a], [x2, y2] = pos[b];
+      follow(b);
+      pkt.hidden = false; pkt.textContent = label; pkt.dataset.tone = tone; pkt.dataset.kind = kind;
+      if (reduce) { pkt.style.left = `${x2}%`; pkt.style.top = `${y2}%`; return; }
+      const anim = pkt.animate([{ left: `${x1}%`, top: `${y1}%` }, { left: `${x2}%`, top: `${y2}%` }], { duration: 650 / speed, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+      await anim.finished.catch(() => {});
+      if (id !== run) return;
+    }
+
+    function addChat(c: NonNullable<Step['chat']>) {
+      chat.querySelector('.agr-empty')?.remove();
+      if (c.who === 'shopper') chat.querySelectorAll('.agr-cta:not([data-done])').forEach((b) => ((b as HTMLElement).dataset.done = 'true'));
+      const el = document.createElement('div');
+      el.className = `agr-msg agr-${c.who}`;
+      const p = document.createElement('p'); p.textContent = c.text; el.append(p);
+      if (c.cards) {
+        const ul = document.createElement('ul'); ul.className = 'agr-cards';
+        for (const k of c.cards) {
+          const li = document.createElement('li');
+          li.innerHTML = `<span aria-hidden="true"></span><b></b><em></em>${k.note ? '<small></small>' : ''}`;
+          li.children[0].textContent = k.icon; li.children[1].textContent = k.name; li.children[2].textContent = k.price;
+          if (k.note) li.children[3].textContent = k.note;
+          ul.append(li);
+        }
+        el.append(ul);
+      }
+      if (c.cta) { const b = document.createElement('span'); b.className = 'agr-cta'; b.textContent = c.cta; el.append(b); }
+      chat.append(el);
+      chat.scrollTo({ top: chat.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
+    }
+
+    async function typing(id: number) {
+      const t = document.createElement('div'); t.className = 'agr-msg agr-agent agr-typing'; t.innerHTML = '<i></i><i></i><i></i>';
+      chat.querySelector('.agr-empty')?.remove();
+      chat.append(t); chat.scrollTop = chat.scrollHeight;
+      await wait(450); t.remove();
+      return id === run;
+    }
+
+    function addTrace(n: number, s: Step) {
+      const li = document.createElement('li');
+      li.className = `tr-${s.kind} tone-${s.tone ?? 'ok'}`;
+      li.innerHTML = '<span class="tr-n"></span><span class="tr-ic" aria-hidden="true"></span><code></code>';
+      li.children[0].textContent = String(n); li.children[1].textContent = ICON[s.kind] ?? '•';
+      li.children[2].textContent = s.trace ?? `${s.from} → ${s.to}: ${s.label}`;
+      trace.append(li);
+      trace.scrollTop = trace.scrollHeight;
+    }
+
+    async function stepOnce(id: number) {
+      if (i >= steps.length) return false;
+      const s = steps[i], tone = s.tone ?? 'ok', n = i + 1;
+      count.textContent = `Step ${n} of ${steps.length}`;
+      $('[data-agr-capn]').textContent = `${ICON[s.kind] ?? ''} Step ${n}`;
+      $('[data-agr-say]').textContent = s.say;
+      root.querySelectorAll('[data-edge]').forEach((e) => e.classList.remove('on'));
+      const edge = root.querySelector(`[data-edge="${[s.from, s.to].sort().join('|')}"]`);
+      edge?.setAttribute('class', `on seen e-${tone} e-${s.kind}`);
+      const a = node(s.from), b = node(s.to);
+      if (a) { a.dataset.state = 'active'; a.dataset.seen = 'true'; }
+      if (s.chat?.who === 'shopper') addChat(s.chat);
+      await fly(s.from, s.to, s.label, tone, s.kind, id);
+      if (id !== run) return false;
+      if (a) delete a.dataset.state;
+      if (b) { b.dataset.state = tone === 'ok' ? 'active' : tone; b.dataset.seen = 'true'; }
+      if (s.kind === 'think') {
+        bubble.hidden = false; bubble.dataset.tone = tone;
+        bubble.style.left = `${pos[s.to][0]}%`; bubble.style.top = `${pos[s.to][1]}%`;
+        bubble.textContent = s.trace ?? s.label;
+      }
+      addTrace(n, s);
+      m.time += s.ms; m.tok += s.tok ?? 0; if (s.kind === 'think') m.llm++; if (s.kind === 'tool') m.tools++;
+      meters();
+      await wait(s.kind === 'think' ? 750 : 300);
+      if (id !== run) return false;
+      if (ROUND.has(s.kind)) {
+        await fly(s.to, s.from, s.kind === 'think' ? 'plan ✓' : tone === 'bad' ? '✗' : tone === 'fix' ? '✓ safe' : 'result', tone, s.kind, id);
+        if (id !== run) return false;
+      }
+      bubble.hidden = true;
+      if (b && b.dataset.state === 'active') delete b.dataset.state;
+      if (s.chat && s.chat.who === 'agent') { if (!(await typing(id))) return false; addChat(s.chat); }
+      pkt.hidden = true;
+      i++;
+      if (i >= steps.length) finish();
+      return true;
+    }
+
+    function finish() {
+      const off = !guardIn.checked && !!scn.end.off;
+      endBox.hidden = false;
+      endBox.dataset.tone = off ? 'bad' : 'fix';
+      endBox.innerHTML = `<b></b><p></p><button type="button" class="agr-btn"></button>`;
+      endBox.children[0].textContent = off ? '✗ Guardrails off: what went wrong' : '✓ Run complete';
+      endBox.children[1].textContent = off ? scn.end.off! : scn.end.on;
+      const btn = endBox.children[2] as HTMLButtonElement;
+      const hasGuard = scn.steps.some((s) => s.guard);
+      if (hasGuard) {
+        btn.textContent = off ? '🛡️ Turn guardrails on and replay' : '💥 Replay with guardrails off';
+        btn.onclick = () => { guardIn.checked = off; reset(); play(); };
+      } else {
+        const nx = scenarios[(scenarios.indexOf(scn) + 1) % scenarios.length];
+        btn.textContent = `Next: ${nx.icon} ${nx.title} →`;
+        btn.onclick = () => choose(nx.id, true);
+      }
+      playing = false; playBtn.textContent = '↺ Play again';
+    }
+
+    async function play() {
+      if (playing) { playing = false; playBtn.textContent = '▶ Resume'; return; }
+      await busy;
+      if (i >= steps.length) reset();
+      playing = true; started = true; playBtn.textContent = '⏸ Pause';
+      const id = run;
+      while (playing && id === run && i < steps.length) {
+        if (!(await doStep(id))) break;
+        await wait(150);
+      }
+      if (id === run && i < steps.length) playBtn.textContent = '▶ Resume';
+    }
+
+    function choose(id: string, autoplay = false) {
+      scn = scenarios.find((s) => s.id === id)!;
+      root.querySelectorAll<HTMLElement>('[data-agr-scn]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.agrScn === id)));
+      reset();
+      if (autoplay) play();
+    }
+
+    root.querySelectorAll<HTMLElement>('[data-agr-scn]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.agrScn!, true)));
+    guardIn.addEventListener('change', () => { const was = started; reset(); if (was) play(); });
+    playBtn.addEventListener('click', play);
+    $('[data-agr-step]').addEventListener('click', async () => {
+      playing = false;
+      await busy;
+      if (i >= steps.length) reset();
+      started = true; playBtn.textContent = '▶ Resume';
+      await doStep(run);
+    });
+    $('[data-agr-reset]').addEventListener('click', reset);
+    speedBtn.addEventListener('click', () => { speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1; speedBtn.textContent = `${speed === 0.5 ? '½' : speed}×`; });
+
+    reset();
+    if (!reduce && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => {
+        if (es.some((e) => e.isIntersecting) && !started) { io.disconnect(); play(); }
+      }, { threshold: 0.25 });
+      io.observe($('.agr-stage'));
+    }
+  }
+</script>
+
+<style is:global>
+  .agr { margin-top: 1rem; display: grid; gap: .8rem; container-type: inline-size; }
+  .agr-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+  .agr-scn { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .agr-chip { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; transition: border-color .2s, background .2s; }
+  .agr-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .agr-guard { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .8rem .35rem .4rem; border-radius: 999px; border: 1.5px solid #107c10; background: var(--pastel-green); font-size: .86rem; font-weight: 700; cursor: pointer; user-select: none; }
+  .agr-guard[hidden] { display: none; }
+  .agr-guard[data-off='true'] { border-color: #e5484d; background: #fde7e9; color: #a4262c; }
+  [data-theme='dark'] .agr-guard[data-off='true'] { background: #3a1418; color: #ff9aa0; }
+  .agr-guard input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .agr-sw { position: relative; width: 2.4rem; height: 1.35rem; border-radius: 999px; background: #e5484d; transition: background .2s; }
+  .agr-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: calc(1.35rem - 6px); height: calc(1.35rem - 6px); border-radius: 999px; background: #fff; transition: transform .2s; }
+  .agr-guard input:checked + .agr-sw { background: #107c10; }
+  .agr-guard input:checked + .agr-sw::after { transform: translateX(1.05rem); }
+  .agr-guard input:focus-visible + .agr-sw { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .agr-teach { margin: 0; font-size: .92rem; color: var(--text-muted); }
+  .agr-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .agr-btn { min-height: 40px; padding: .45rem .9rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); font-size: .88rem; font-weight: 700; cursor: pointer; }
+  .agr-btn:hover { border-color: var(--accent); }
+  .agr-play { background: #0078d4; border-color: #0078d4; color: #fff; }
+  .agr-play:hover { background: #106ebe; }
+  .agr-count { margin-left: auto; font-size: .8rem; font-weight: 700; color: var(--text-muted); }
+  .agr-meters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin: 0; }
+  .agr-meters > div { padding: .45rem .6rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); min-width: 0; }
+  .agr-meters dt { font-size: .68rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agr-meters dd { margin: 0; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  @container (max-width: 560px) { .agr-meters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .agr-main { display: grid; gap: .8rem; }
+  @container (min-width: 940px) { .agr-main { grid-template-columns: 250px minmax(0, 1fr); align-items: stretch; } }
+  @container (max-width: 939px) { .agr-phone { order: 2; max-height: 22rem; min-height: 16rem; width: min(100%, 26rem); justify-self: center; } }
+
+  /* Phone */
+  .agr-phone { display: flex; flex-direction: column; min-height: 22rem; max-height: 30rem; border-radius: 26px; border: 6px solid #1b1f24; background: var(--bg); overflow: hidden; box-shadow: 0 18px 40px -26px rgb(0 0 0 / .6); }
+  .agr-ph-top { display: flex; align-items: center; gap: .4rem; padding: .55rem .8rem; background: linear-gradient(135deg, #0b2a4a, #0078d4); color: #fff; font-size: .85rem; }
+  .agr-ph-top small { margin-left: auto; opacity: .75; font-size: .7rem; }
+  .agr-chat { flex: 1; display: flex; flex-direction: column; gap: .45rem; padding: .7rem; overflow-y: auto; }
+  .agr-empty { margin: auto 0; text-align: center; font-size: .82rem; color: var(--text-muted); }
+  .agr-msg { max-width: 88%; padding: .5rem .7rem; border-radius: 14px; font-size: .82rem; line-height: 1.4; animation: agr-pop .35s cubic-bezier(.3, 1.4, .5, 1); }
+  .agr-msg p { margin: 0; }
+  .agr-shopper { align-self: flex-end; background: #0078d4; color: #fff; border-bottom-right-radius: 4px; }
+  .agr-agent { align-self: flex-start; background: var(--pastel-grey); border: 1px solid var(--card-line); border-bottom-left-radius: 4px; }
+  @keyframes agr-pop { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+  .agr-typing { display: flex; gap: 4px; padding: .6rem .75rem; }
+  .agr-typing i { width: 6px; height: 6px; border-radius: 999px; background: var(--text-muted); animation: agr-dot 1s infinite; }
+  .agr-typing i:nth-child(2) { animation-delay: .15s; } .agr-typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes agr-dot { 50% { transform: translateY(-4px); opacity: .4; } }
+  .agr-cards { display: grid; gap: .35rem; margin: .45rem 0 0; padding: 0; list-style: none; }
+  .agr-cards li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 .45rem; padding: .35rem .5rem; border-radius: 10px; background: var(--card); border: 1px solid var(--card-line); }
+  .agr-cards li > span { grid-row: span 2; font-size: 1.3rem; }
+  .agr-cards b { font-size: .78rem; } .agr-cards em { font-style: normal; font-weight: 800; font-size: .8rem; }
+  .agr-cards small { grid-column: 2 / 4; font-size: .68rem; color: #107c10; font-weight: 700; }
+  .agr-cta { display: block; margin-top: .45rem; padding: .4rem .6rem; border-radius: 10px; background: #0078d4; color: #fff; text-align: center; font-weight: 800; font-size: .78rem; animation: agr-glow 1.4s ease-in-out infinite; }
+  .agr-cta[data-done] { animation: none; background: #107c10; }
+  .agr-cta[data-done]::before { content: '✓ '; }
+  @keyframes agr-glow { 50% { box-shadow: 0 0 0 4px rgb(0 120 212 / .25); } }
+  .agr-ph-in { display: flex; justify-content: space-between; margin: .5rem; padding: .45rem .7rem; border-radius: 999px; border: 1px solid var(--card-line); font-size: .75rem; color: var(--text-muted); }
+
+  /* Stage */
+  .agr-scroll { overflow-x: auto; border-radius: 18px; border: 1px solid var(--card-line); background: radial-gradient(var(--card-line) 1px, transparent 1px) 0 0 / 22px 22px, var(--card); }
+  .agr-stage { position: relative; min-width: 620px; }
+  .agr-swipe { display: none; margin: -.4rem 0 0; font-size: .72rem; color: var(--text-muted); text-align: center; }
+  @container (max-width: 640px) { .agr-swipe { display: block; } }
+  .agr-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .agr-svg line { stroke: var(--card-line); stroke-width: 2; stroke-dasharray: 6 6; transition: stroke .3s; }
+  .agr-svg line.seen { stroke: #8ab4dc; stroke-dasharray: none; }
+  .agr-svg line.on { stroke: #0078d4; stroke-width: 4; stroke-dasharray: 10 8; animation: agr-flow .6s linear infinite; }
+  .agr-svg line.on.e-bad { stroke: #e5484d; } .agr-svg line.on.e-fix { stroke: #107c10; } .agr-svg line.on.e-think { stroke: #8a5cf6; }
+  @keyframes agr-flow { to { stroke-dashoffset: -18; } }
+  .agr-zone { position: absolute; left: 70%; top: 1%; bottom: 1%; width: 28.5%; border-radius: 16px; border: 1.5px dashed var(--card-line); font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: .2rem .5rem; display: flex; align-items: flex-end; justify-content: center; }
+  .agr-node { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: flex; align-items: center; gap: .35rem; width: 16.5%; min-height: 9.5%; padding: .3rem .45rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); box-shadow: 0 6px 14px -10px rgb(0 0 0 / .5); transition: border-color .25s, background .25s, transform .25s, opacity .25s; opacity: .72; }
+  .agr-node[data-seen] { opacity: 1; }
+  .agr-ic { font-size: 1.25rem; line-height: 1; }
+  .agr-nt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .agr-nt b { font-size: .74rem; } .agr-nt small { font-size: .6rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agr-node.k-azure { border-left: 4px solid #0078d4; } .agr-node.k-external { border-left: 4px solid #c19c00; } .agr-node.k-mobile { border-left: 4px solid #8a5cf6; }
+  .agr-node[data-state='active'] { border-color: #0078d4; background: var(--pastel-blue); transform: translate(-50%, -50%) scale(1.07); box-shadow: 0 0 0 5px rgb(0 120 212 / .18); }
+  .agr-node[data-state='bad'] { border-color: #e5484d; background: #fde7e9; animation: agr-shake .4s; }
+  .agr-node[data-state='fix'] { border-color: #107c10; background: var(--pastel-green); transform: translate(-50%, -50%) scale(1.07); }
+  [data-theme='dark'] .agr-node[data-state='bad'] { background: #3a1418; }
+  @keyframes agr-shake { 25% { margin-left: -4px; } 75% { margin-left: 4px; } }
+  .agr-pkt { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: .2rem .55rem; border-radius: 999px; background: #0078d4; color: #fff; font-size: .68rem; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 16px -6px rgb(0 0 0 / .5); pointer-events: none; }
+  .agr-pkt[data-kind='think'] { background: #8a5cf6; } .agr-pkt[data-kind='tool'] { background: #c76a00; } .agr-pkt[data-kind='data'] { background: #0e8a8a; } .agr-pkt[data-kind='guard'] { background: #107c10; }
+  .agr-pkt[data-tone='bad'] { background: #e5484d; } .agr-pkt[data-tone='fix'] { background: #107c10; }
+  .agr-bubble { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 2.4rem)); max-width: 46%; padding: .45rem .7rem; border-radius: 14px; background: #f3edff; border: 1.5px solid #8a5cf6; color: #3b2370; font: 600 .7rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; animation: agr-pop .3s; box-shadow: 0 10px 24px -14px #8a5cf6; }
+  .agr-bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: inherit; border-right: 1.5px solid #8a5cf6; border-bottom: 1.5px solid #8a5cf6; transform: translateX(-50%) rotate(45deg); }
+  .agr-bubble[data-tone='bad'] { background: #fde7e9; border-color: #e5484d; color: #a4262c; }
+  .agr-bubble[data-tone='bad']::after { border-color: #e5484d; }
+  [data-theme='dark'] .agr-bubble { background: #241a3d; color: #d9c9ff; }
+  [data-theme='dark'] .agr-bubble[data-tone='bad'] { background: #3a1418; color: #ff9aa0; }
+
+  .agr-cap { display: flex; gap: .7rem; align-items: flex-start; padding: .75rem 1rem; border-radius: 14px; background: var(--pastel-blue); border-left: 5px solid var(--accent); min-height: 3.6rem; }
+  .agr-cap p { margin: 0; line-height: 1.5; }
+  .agr-cap-n { flex: none; padding: .1rem .55rem; border-radius: 999px; background: var(--card); font-size: .74rem; font-weight: 800; white-space: nowrap; }
+  .agr-low { display: grid; gap: .6rem; }
+  @container (min-width: 700px) { .agr-low { grid-template-columns: minmax(0, 1fr) auto; } }
+  .agr-tracebox { border-radius: 14px; background: #0b1526; color: #cfe3ff; padding: .6rem .7rem; min-width: 0; }
+  .agr-h { margin: 0 0 .3rem; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #8fe3f0; }
+  .agr-h small { text-transform: none; letter-spacing: 0; font-weight: 600; color: #7d93b2; margin-left: .3rem; }
+  .agr-trace { display: grid; gap: .2rem; max-height: 11rem; min-height: 4rem; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+  .agr-trace li { display: grid; grid-template-columns: 1.6rem 1.3rem minmax(0, 1fr); align-items: baseline; font-size: .72rem; animation: agr-pop .3s; }
+  .agr .agr-trace li > code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .tr-n { color: #7d93b2; } .agr-trace .tone-bad code { color: #ff8a8f; } .agr-trace .tone-fix code { color: #7ee2a0; }
+  .agr-legend { display: flex; flex-wrap: wrap; gap: .3rem; align-content: flex-start; margin: 0; padding: 0; list-style: none; }
+  @container (min-width: 700px) { .agr-legend { flex-direction: column; } }
+  .agr-legend li { display: flex; align-items: center; gap: .35rem; padding: .2rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 700; border: 1px solid var(--card-line); background: var(--card); }
+  .agr-end { display: grid; gap: .4rem; padding: 1rem 1.1rem; border-radius: 16px; border: 2px solid #107c10; background: var(--pastel-green); animation: agr-pop .4s; }
+  .agr-end[hidden] { display: none; }
+  .agr-end[data-tone='bad'] { border-color: #e5484d; background: #fde7e9; }
+  [data-theme='dark'] .agr-end[data-tone='bad'] { background: #3a1418; }
+  .agr-end p { margin: 0; }
+  .agr-end .agr-btn { justify-self: start; }
+  @media (prefers-reduced-motion: reduce) { .agr *, .agr *::after { animation: none !important; transition: none !important; } }
+</style>

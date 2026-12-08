@@ -1,0 +1,181 @@
+---
+/**
+ * Course details for ASA-101 AI Shopping Agent System Design (same shared CourseDetails layout as
+ * Azure, Python and Mobile System Design). Animation first: the agent run plays right on this page.
+ * This page (understand) → /learn/ (dashboard) → lessons.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.astro';
+import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
+import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
+import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
+import AdSlot from '../../../components/AdSlot.astro';
+import AgentRun from '../../../components/sysdesign/AgentRun.astro';
+import { domainHref, domainLessons, hubOf } from '../../../data/system-design/mobile';
+import { AI_SHOPPING_AGENT as d, AGENT_DESIGN as D } from '../../../data/system-design/ai-shopping-agent';
+import { sdLearnCourse } from '../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
+
+const x = domainHref(d);
+const lessons = domainLessons(d);
+const P = d.page!;
+const planned = d.modules.reduce((n, m) => n + (m.outline?.length ?? 0), 0);
+const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
+const updatedText = new Date(P.updated).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const first = lessons[0];
+
+const includes: [string, string][] = [
+  ['🤖', `Animated agent runs: ${D.scenarios.length} shopper requests, every hop`],
+  ['🛡️', 'Guardrails switch: replay any run without them and watch it fail'],
+  ['📊', 'Live meters: time, tokens, model calls, tool calls, cost'],
+  ['🧾', 'A real trace log for every step'],
+  ['🔧', `Tool-call pipeline: ${D.toolCases.length} calls through schema, policy and API`],
+  ['🧩', `${D.patterns.length} agent patterns, each as a short animation`],
+  ['🧱', 'Build-it game: place the Azure services'],
+  ['🤔', 'Design picker: chatbot, one agent or many?'],
+  ['✅', 'A quiz after every lesson, with the reason behind each answer'],
+  ['🏅', 'XP, levels and a learning streak'],
+];
+const ways: [string, string, string][] = [
+  ['🎬', 'Watch the agent', 'A shopper request plays hop by hop: gateway, safety, model, tools, memory and back to the phone.'],
+  ['💥', 'Break it', 'Turn the guardrails off and replay. Fake coupons, wrong orders, invented stock: see what each check prevents.'],
+  ['🧾', 'Read the trace', 'Every step writes the log line an engineer would see: the tool call, its inputs and its result.'],
+  ['🧩', 'Learn the patterns', 'The agent loop, typed tools, grounding, human in the loop, guardrails and memory, one animation each.'],
+  ['🧱', 'Build it', 'Six boxes are empty. Put the right Azure service in each, then check.'],
+  ['✅', 'Quizzes', 'Five questions per lesson, each with the reason behind the answer.'],
+];
+const audience = [
+  { icon: '👩‍💻', title: 'Developers adding AI', text: 'You can call a model API. Now you need an agent that uses real data and does not embarrass you in production.' },
+  { icon: '🏛️', title: 'Architects', text: 'You have to choose the boxes, the guardrails and the trade-offs, and explain them to your team.' },
+  { icon: '🎤', title: 'Interview candidates', text: '“Design an AI shopping assistant” is the new “design a URL shortener”.' },
+  { icon: '☁', title: 'Azure AI learners', text: 'AI-103 or AI-900 learners who want to see Foundry, AI Search and Content Safety work together.' },
+];
+const faq = [
+  { q: `Is ${d.code} free?`, a: 'Yes. Every lesson, animation and quiz is free and runs in your browser. No account is needed.' },
+  { q: 'Do I need to know machine learning?', a: 'No. This is system design: the boxes around the model, the tools, the data and the safety checks. If you have built a web or mobile app, you can follow it.' },
+  { q: 'Does it call a real AI model?', a: 'No. Every run is scripted so it plays the same way each time and costs nothing. Each lesson links to the Microsoft Learn pages for the real services.' },
+  { q: 'Is the shop a real company?', a: `No. ${D.shop} and its assistant ${D.agent} are invented. The patterns are the ones real AI shopping assistants use.` },
+  { q: 'Is this the same as the AI-103 exam?', a: 'No. It is a hands-on design course that uses the same Azure services. It pairs well with AI-103 study, but it is not exam preparation.' },
+];
+const title = 'AI Shopping Agent System Design Course';
+const description = `Free AI shopping agent system design course: animated agent runs, tools, grounding, memory, guardrails and a confirm gate, all mapped to Azure.`;
+const hub = hubOf(d);
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: hub.crumb, href: hub.href }, { name: d.code, href: x }];
+const schema = [breadcrumbSchema(crumbs), {
+  '@type': 'Course', '@id': `${abs(x)}#course`, name: `${d.code} ${P.heading}`, courseCode: d.code, description, url: abs(x),
+  provider: { '@id': abs('/#organization') }, creator: { '@id': abs('/#person') }, isAccessibleForFree: true, inLanguage: 'en', teaches: P.objectives,
+  educationalLevel: 'Intermediate', timeRequired: `PT${P.hours}H`, dateModified: P.updated,
+  about: ['AI agent system design', 'AI shopping assistant architecture', 'Microsoft Foundry Agent Service'],
+  syllabusSections: d.modules.map((m) => ({ '@type': 'Syllabus', name: m.title, description: [...m.lessons.map((l) => l.title), ...(m.outline ?? [])].join(', ') })),
+  hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: `PT${P.hours}H`, inLanguage: 'en' },
+  hasPart: lessons.map((r, i) => ({ '@type': 'LearningResource', position: i + 1, name: r.lesson.title, url: abs(r.href) })),
+  offers: { '@type': 'Offer', category: 'Free', price: 0, priceCurrency: 'USD' },
+}, faqSchema(faq)];
+const course = sdLearnCourse(d);
+---
+<BaseLayout title={title} description={description} schema={schema}>
+  <CourseDetails
+    eyebrow={`AI System Design · ${d.code}`}
+    heading={P.heading}
+    subtitle={P.subtitle}
+    breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}
+  >
+    <Fragment slot="hero">
+      <ul class="cd-badges">
+        <li class="cd-badge cd-badge-free">Free</li>
+        <li class="cd-badge">Intermediate</li>
+        <li class="cd-badge">Animation first</li>
+        <li class="cd-badge">{lessons.length} live · {planned} coming</li>
+        <li class="cd-badge">No Azure account needed</li>
+      </ul>
+      <p class="cd-by">Updated {updatedText} · Microsoft Foundry · English · by Suthahar Jegatheesan</p>
+    </Fragment>
+
+    <Fragment slot="card">
+      <div class="cd-banner">
+        <span class="sd-icon" aria-hidden="true">{d.icon}</span>
+        <span class="cd-banner-code">{d.code}</span>
+        <span class="cd-banner-name">{d.title}</span>
+      </div>
+      <div class="cd-card-in">
+        <p class="cd-price">Free <span>· every lesson, animation and quiz</span></p>
+        <a href={`${x}learn/`} class="btn btn-accent cd-card-btn" data-start-learning>Start learning</a>
+        <a href={first.href} class="btn btn-outline cd-card-btn mt-2">Open lesson 1</a>
+        <div class="cd-progress" data-cd-progress hidden>
+          <div class="flex justify-between text-sm"><span>Your progress</span><strong data-cd-pct>0%</strong></div>
+          <div class="bar mt-1.5"><span data-cd-bar style="width:0%"></span></div>
+        </div>
+        <h2 class="cd-inc-h">This course includes</h2>
+        <ul class="cd-inc">{includes.map(([ic, t]) => <li><span aria-hidden="true">{ic}</span>{t}</li>)}</ul>
+        <h2 class="cd-inc-h">At a glance</h2>
+        <dl class="cd-facts">
+          <div><dt>Level</dt><dd>Intermediate</dd></div>
+          <div><dt>Time</dt><dd>≈ {P.hours} hours</dd></div>
+          <div><dt>Cloud</dt><dd>Microsoft Azure</dd></div>
+          <div><dt>Prerequisites</dt><dd>Built one web or mobile app</dd></div>
+        </dl>
+        <p class="cd-note">AI writes the code. You design the system.</p>
+      </div>
+    </Fragment>
+
+    <section class="cd-sec" aria-labelledby="try-h">
+      <h2 id="try-h" class="cd-h2">Watch an AI agent shop</h2>
+      <p class="cd-p">This is the design you will learn, running. Press play, then flip <strong>Guardrails</strong> off and replay the same request.</p>
+      <AgentRun design={D} />
+    </section>
+
+    <ProfilePromo href="/profile/" topic={d.code} />
+    <section class="cd-sec" aria-labelledby="learn-h">
+      <div class="cd-learn">
+        <h2 id="learn-h" class="cd-h2">What you'll learn</h2>
+        <ul class="cd-learn-list">{P.objectives.map((o) => <li><span aria-hidden="true">✓</span>{o}</li>)}</ul>
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="who-h">
+      <h2 id="who-h" class="cd-h2">Who this course is for</h2>
+      <div class="cd-who">
+        {audience.map((a) => <div class="cd-who-card"><span class="text-3xl" aria-hidden="true">{a.icon}</span><h3 class="mt-2 font-semibold">{a.title}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{a.text}</p></div>)}
+      </div>
+    </section>
+
+    <section id="curriculum" class="cd-sec scroll-mt-28" aria-labelledby="cur-h">
+      <h2 id="cur-h" class="cd-h2">Course curriculum</h2>
+      <p class="cd-p">Every lesson opens with an agent run to watch and break, then the story, the explanation, a pro tip and a quiz. Lessons without a link are being built.</p>
+      <div class="mt-4"><Curriculum course={course} summary={`${d.modules.length} modules · ${lessons.length} live lesson${lessons.length === 1 ? '' : 's'} · ${planned} coming · ${questions} practice questions`} unit="modules" /></div>
+    </section>
+
+    <div class="cd-sec"><AdSlot unit="display" /></div>
+
+    <section id="features" class="cd-sec scroll-mt-28" aria-labelledby="feat-h">
+      <h2 id="feat-h" class="cd-h2">How you'll learn</h2>
+      <p class="cd-p">Watch first, read second. Everything runs in your browser.</p>
+      <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {ways.map(([ic, t, dsc]) => <div class="card p-5"><span class="text-3xl" aria-hidden="true">{ic}</span><h3 class="mt-2 text-lg font-semibold">{t}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{dsc}</p></div>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="cd-h2">Frequently asked questions</h2>
+      <div class="faq mt-4">
+        {faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="ready-h">
+      <div class="cd-ready">
+        <span class="text-5xl" aria-hidden="true">{d.icon}</span>
+        <div class="min-w-0 flex-1">
+          <h2 id="ready-h" class="text-2xl font-bold">Ready when you are</h2>
+          <p class="mt-1 text-muted">Lesson 1 takes about {first.lesson.minutes} minutes. Your progress is saved in this browser as you go.</p>
+        </div>
+        <a href={`${x}learn/`} class="btn btn-accent cd-card-btn sm:w-auto" data-start-learning>Start learning</a>
+      </div>
+    </section>
+  </CourseDetails>
+  <PyLearnProgress />
+</BaseLayout>
+
+<style>
+  .sd-icon { grid-row: span 2; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: rgb(255 255 255 / .18); font-size: 1.9rem; }
+</style>

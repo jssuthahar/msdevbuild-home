@@ -9,6 +9,7 @@ import { BRAND } from '@msdevbuild/config';
 import { PY_COURSES, CAREERS, courseLessons } from '../data/python';
 import { SYSTEM_DESIGN } from '../data/system-design';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { AI_SHOPPING_AGENT as ASA } from '../data/system-design/ai-shopping-agent';
 import { EXAMS } from '../data/python/exam';
 
 const live = PY_COURSES.filter((c) => c.status === 'live');
@@ -77,6 +78,9 @@ const toc: [string, string][] = [
       </>
     );
   })}
+
+  <p><b>{ASA.code} {ASA.title}</b>: <a href={domainHref(ASA)}>Course overview</a> · <a href={`${domainHref(ASA)}learn/`}>Learning dashboard</a></p>
+  <ul>{domainLessons(ASA).map((r) => <li><a href={r.href}>{r.lesson.title}</a></li>)}</ul>
 
   <h2 id="sites">Other MSDEVBUILD sites</h2>
   <ul>

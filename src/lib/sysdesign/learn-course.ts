@@ -5,7 +5,7 @@
  * so lessons count toward the same XP and streak.
  */
 import type { LearnCourse, LearnItem } from '@msdevbuild/config/learn';
-import { domainHref, domainLessons, type SdDomain } from '../../data/system-design/mobile';
+import { domainHref, domainLessons, hubOf, type SdDomain } from '../../data/system-design/mobile';
 
 export function sdLearnCourse(d: SdDomain): LearnCourse {
   const x = domainHref(d);
@@ -22,8 +22,9 @@ export function sdLearnCourse(d: SdDomain): LearnCourse {
     tools: [
       { icon: '📊', label: 'Learning dashboard', href: `${x}learn/` },
       ...(d.design ? [{ icon: '🎮', label: 'City playground', href: `${x}playground/` }] : []),
+      ...(d.tools ?? []),
       ...(d.exam ? [{ icon: '⏱', label: 'Final exam', href: `${x}exam/` }, { icon: '🏆', label: 'Certificate', href: `${x}certificate/` }] : []),
-      { icon: '📱', label: 'Mobile System Design', href: '/system-design/mobile/' },
+      { icon: d.hub ? '🏛️' : '📱', label: hubOf(d).label, href: hubOf(d).href },
     ],
     sections: d.modules.map((m, i) => ({
       id: m.id,
@@ -62,10 +63,10 @@ export function sdLearnChrome(d: SdDomain) {
       ...(d.exam ? [{ icon: '⏱', label: 'Final exam', href: `${x}exam/` }] : []),
       { icon: '📚', label: 'Resources', items: [
         ...(d.exam ? [{ icon: '🏆', label: 'Certificate', href: `${x}certificate/`, desc: 'Pass the final exam, download a verifiable certificate' }] : []),
-        { icon: '📱', label: 'Mobile System Design', href: '/system-design/mobile/', desc: 'All domains' },
+        { icon: d.hub ? '🏛️' : '📱', label: hubOf(d).label, href: hubOf(d).href, desc: d.hub ? 'All topics' : 'All domains' },
         { icon: '🏛️', label: 'System Design hub', href: '/system-design/', desc: 'Fundamentals, patterns, case studies' },
       ] },
     ],
-    exit: { label: 'Exit to System Design', href: '/system-design/mobile/' },
+    exit: { label: 'Exit to System Design', href: hubOf(d).href },
   };
 }

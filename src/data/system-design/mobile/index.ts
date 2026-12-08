@@ -26,6 +26,12 @@ export interface SdDomain {
   design?: DomainDesign;
   /** Has a certification exam (bank in exam/, keyed by slug). Kept as a flag so pages need not import banks. */
   exam?: { questions: number; minutes: number; pass: number };
+  /** Site path when the course lives outside /system-design/mobile/ (e.g. '/system-design/ai-shopping-agent/'). */
+  base?: string;
+  /** The parent hub for breadcrumbs, menus and "exit" links. Default: Mobile System Design. */
+  hub?: { label: string; crumb: string; href: string };
+  /** Extra links for the course sidebar's tools list. */
+  tools?: { icon: string; label: string; href: string }[];
   /** Course details page. */
   page?: { heading: string; subtitle: string; objectives: string[]; hours: number; updated: string; og?: ShareCard };
 }
@@ -72,7 +78,9 @@ export const MOBILE_DOMAINS: SdDomain[] = [
 
 export interface SdLessonRef { domain: SdDomain; module: SdModule; lesson: SdLesson; index: number; href: string }
 
-export const domainHref = (d: SdDomain) => `/system-design/mobile/${d.slug}/`;
+export const domainHref = (d: SdDomain) => d.base ?? `/system-design/mobile/${d.slug}/`;
+export const MOBILE_HUB = { label: 'Mobile System Design', crumb: 'Mobile', href: '/system-design/mobile/' };
+export const hubOf = (d: SdDomain) => d.hub ?? MOBILE_HUB;
 /** The domain name in title case for <title> tags ("Taxi booking" → "Taxi Booking"); small words stay lower case. */
 export const domainName = (d: SdDomain) => d.title.split(' ').map((w, i) => (i > 0 && /^(and|or|of|the)$/.test(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ');
 export const isLive = (d: SdDomain) => d.modules.some((m) => m.lessons.length);

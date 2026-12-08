@@ -148,7 +148,8 @@ export type SimId =
   | 'flow' | 'patterns' | 'build'
   | 'breaks'
   | 'assistant' | 'ai-review'
-  | 'lab' | 'reuse';
+  | 'lab' | 'reuse'
+  | 'agent-run' | 'tool-call' | 'tool-list' | 'pick-tools';
 
 /**
  * Everything a domain design is made of (diagram, patterns, failures, apps, countries, AI…).

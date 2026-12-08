@@ -116,6 +116,7 @@ export const SYSTEM_DESIGN: TopicGroup[] = [
     topics: [
       { title: 'RAG pipelines', level: 'Intermediate' },
       { title: 'LLM gateway', level: 'Intermediate' },
+      { title: 'AI shopping agent: the full design', level: 'Intermediate', href: '/system-design/ai-shopping-agent/' },
       { title: 'Agent architectures', level: 'Advanced' },
       { title: 'Evaluation and guardrails', level: 'Advanced' },
       { title: 'Cost and latency control', level: 'Intermediate' },
