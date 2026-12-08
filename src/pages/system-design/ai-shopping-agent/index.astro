@@ -19,13 +19,16 @@ import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
 const x = domainHref(d);
 const lessons = domainLessons(d);
 const P = d.page!;
-const planned = d.modules.reduce((n, m) => n + (m.outline?.length ?? 0), 0);
 const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
 const updatedText = new Date(P.updated).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const first = lessons[0];
 
 const includes: [string, string][] = [
   ['🤖', `Animated agent runs: ${D.scenarios.length} shopper requests, every hop`],
+  ['☁', 'Simulate on Azure: build it in a mock portal, run it, break it (5 labs)'],
+  ['🔎', 'Hybrid search animation: keyword + vector + RRF + ranker'],
+  ['💲', 'Cost & capacity simulator with a live quota gauge'],
+  ['🧪', 'Evaluation board: catch a regression before release'],
   ['🛡️', 'Guardrails switch: replay any run without them and watch it fail'],
   ['📊', 'Live meters: time, tokens, model calls, tool calls, cost'],
   ['🧾', 'A real trace log for every step'],
@@ -85,7 +88,8 @@ const course = sdLearnCourse(d);
         <li class="cd-badge cd-badge-free">Free</li>
         <li class="cd-badge">Intermediate</li>
         <li class="cd-badge">Animation first</li>
-        <li class="cd-badge">{lessons.length} live · {planned} coming</li>
+        <li class="cd-badge">{lessons.length} lessons</li>
+        <li class="cd-badge">5 Azure simulations</li>
         <li class="cd-badge">No Azure account needed</li>
       </ul>
       <p class="cd-by">Updated {updatedText} · Microsoft Foundry · English · by Suthahar Jegatheesan</p>
@@ -121,7 +125,7 @@ const course = sdLearnCourse(d);
     <section class="cd-sec" aria-labelledby="try-h">
       <h2 id="try-h" class="cd-h2">Watch an AI agent shop</h2>
       <p class="cd-p">This is the design you will learn, running. Press play, then flip <strong>Guardrails</strong> off and replay the same request.</p>
-      <AgentRun design={D} />
+      <AgentRun design={D} only={['shoes', 'jailbreak', 'injection', 'cache']} />
     </section>
 
     <ProfilePromo href="/profile/" topic={d.code} />
@@ -141,8 +145,8 @@ const course = sdLearnCourse(d);
 
     <section id="curriculum" class="cd-sec scroll-mt-28" aria-labelledby="cur-h">
       <h2 id="cur-h" class="cd-h2">Course curriculum</h2>
-      <p class="cd-p">Every lesson opens with an agent run to watch and break, then the story, the explanation, a pro tip and a quiz. Lessons without a link are being built.</p>
-      <div class="mt-4"><Curriculum course={course} summary={`${d.modules.length} modules · ${lessons.length} live lesson${lessons.length === 1 ? '' : 's'} · ${planned} coming · ${questions} practice questions`} unit="modules" /></div>
+      <p class="cd-p">Every lesson opens with an agent run to watch and break, then the story, the explanation, a pro tip and a quiz. </p>
+      <div class="mt-4"><Curriculum course={course} summary={`${d.modules.length} modules · ${lessons.length} lessons · ${questions} practice questions`} unit="modules" /></div>
     </section>
 
     <div class="cd-sec"><AdSlot unit="display" /></div>

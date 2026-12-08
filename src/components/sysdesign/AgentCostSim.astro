@@ -1,0 +1,139 @@
+---
+/**
+ * Cost and capacity simulator for an AI agent. Drag sliders (or pick a preset) and watch tokens
+ * per minute at peak fill a quota gauge, daily cost count up, cache hits split the traffic, and
+ * latency per chat grow with model calls. Illustrative numbers only.
+ */
+import type { CostInputs } from '../../data/system-design/ai-shopping-agent/types';
+interface Props { preset?: Partial<CostInputs> }
+const base: CostInputs = { shoppers: 20000, chats: 2, calls: 3, tokens: 1500, cache: 0, price: 5, peak: 15, ...Astro.props.preset };
+const SL: [keyof CostInputs, string, number, number, number, string][] = [
+  ['shoppers', '🧑 Shoppers / day', 1000, 500000, 1000, ''],
+  ['chats', '💬 Chats / shopper', 1, 6, 1, ''],
+  ['calls', '✨ Model calls / chat', 1, 10, 1, ''],
+  ['tokens', '🔤 Tokens / call', 300, 8000, 100, ''],
+  ['cache', '⚡ Cache hit rate', 0, 80, 5, '%'],
+  ['price', '💲 $ per 1M tokens', 0.5, 15, 0.5, ''],
+];
+const PRESETS: [string, string, Partial<CostInputs>][] = [
+  ['🚀', 'Launch week', { shoppers: 20000, chats: 2, calls: 3, tokens: 1500, cache: 0, price: 5 }],
+  ['🛍️', 'Black Friday', { shoppers: 300000, chats: 3, calls: 4, tokens: 2500, cache: 0, price: 5 }],
+  ['🧠', 'Optimised', { shoppers: 300000, chats: 3, calls: 2, tokens: 1200, cache: 40, price: 2 }],
+];
+---
+<div class="acs" data-acs data-base={JSON.stringify(base)} data-presets={JSON.stringify(PRESETS.map((p) => p[2]))}>
+  <div class="acs-presets">{PRESETS.map(([ic, t], i) => <button type="button" class="acs-pre" data-pre={i}><span aria-hidden="true">{ic}</span> {t}</button>)}</div>
+  <div class="acs-grid">
+    <div class="acs-sliders">
+      {SL.map(([k, l, min, max, step, u]) => (
+        <label class="acs-sl"><span>{l} <b data-v={k}></b>{u}</span><input type="range" min={min} max={max} step={step} value={base[k]} data-k={k} /></label>
+      ))}
+    </div>
+    <div class="acs-out">
+      <div class="acs-big"><small>Cost per day</small><b data-o="day">$0</b><em data-o="month">$0 / month</em></div>
+      <div class="acs-gauge">
+        <small>Tokens per minute at peak <b data-o="tpm"></b></small>
+        <div class="acs-bar"><span data-o="tpmbar"></span><i style="left:60%" title="quota 450k"></i></div>
+        <p class="acs-warn" data-o="warn"></p>
+      </div>
+      <div class="acs-split">
+        <small>Chats per day <b data-o="chatsN"></b></small>
+        <div class="acs-bar acs-bar2"><span class="acs-cached" data-o="cached"></span><span class="acs-model" data-o="model"></span></div>
+        <p class="acs-leg"><span class="acs-dot c"></span>cache hit <span class="acs-dot m"></span>model</p>
+      </div>
+      <div class="acs-lat"><small>Wait per chat ≈ <b data-o="lat"></b></small><div class="acs-steps" data-o="steps"></div></div>
+    </div>
+  </div>
+  <p class="acs-note">Illustrative numbers for comparing designs, not a price quote.</p>
+</div>
+
+<script>
+  type C = { shoppers: number; chats: number; calls: number; tokens: number; cache: number; price: number; peak: number };
+  const QUOTA = 450000;
+  const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`);
+  const money = (n: number) => `$${n >= 1000 ? Math.round(n).toLocaleString('en') : n.toFixed(n < 10 ? 2 : 0)}`;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-acs]')) {
+    const c: C = JSON.parse(root.dataset.base!);
+    const presets: Partial<C>[] = JSON.parse(root.dataset.presets!);
+    const o = (k: string) => root.querySelector<HTMLElement>(`[data-o="${k}"]`)!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-k]')];
+    let shown = 0, raf = 0;
+    function render() {
+      inputs.forEach((i) => { root.querySelector<HTMLElement>(`[data-v="${i.dataset.k}"]`)!.textContent = i.dataset.k === 'shoppers' ? fmt(+i.value) : i.value; });
+      const chats = c.shoppers * c.chats;
+      const modelChats = chats * (1 - c.cache / 100);
+      const tokDay = modelChats * c.calls * c.tokens;
+      const day = (tokDay / 1e6) * c.price;
+      const tpm = (tokDay * (c.peak / 100)) / 60;
+      const target = day;
+      cancelAnimationFrame(raf);
+      const from = shown, t0 = performance.now();
+      const tick = (t: number) => {
+        const k = Math.min(1, (t - t0) / 600); shown = from + (target - from) * (1 - (1 - k) ** 3);
+        o('day').textContent = money(shown); o('month').textContent = `${money(shown * 30)} / month`;
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      o('tpm').textContent = fmt(tpm);
+      const pct = Math.min(100, (tpm / QUOTA) * 60);
+      const bar = o('tpmbar'); bar.style.width = `${pct}%`; bar.dataset.over = String(tpm > QUOTA);
+      o('warn').textContent = tpm > QUOTA ? `⚠ ${Math.round(tpm / QUOTA * 10) / 10}× over quota: shoppers get 429 errors at peak.` : '✓ Fits the quota at peak.';
+      o('warn').dataset.over = String(tpm > QUOTA);
+      o('chatsN').textContent = fmt(chats);
+      o('cached').style.width = `${c.cache}%`; o('model').style.width = `${100 - c.cache}%`;
+      const lat = c.calls * 0.8 + 0.4;
+      o('lat').textContent = `${lat.toFixed(1)} s`; o('lat').dataset.slow = String(lat > 4);
+      o('steps').innerHTML = Array.from({ length: c.calls }, (_, n) => `<i style="animation-delay:${n * 80}ms">✨</i>`).join('<span>→</span>');
+      root.querySelector<HTMLElement>('.acs-big')!.dataset.hot = String(day > 1000);
+    }
+    inputs.forEach((i) => i.addEventListener('input', () => { (c as Record<string, number>)[i.dataset.k!] = +i.value; render(); }));
+    root.querySelectorAll<HTMLElement>('[data-pre]').forEach((b) => b.addEventListener('click', () => {
+      Object.assign(c, presets[+b.dataset.pre!]);
+      inputs.forEach((i) => (i.value = String((c as Record<string, number>)[i.dataset.k!])));
+      root.querySelectorAll('[data-pre]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      render();
+    }));
+    render();
+  }
+</script>
+
+<style>
+  .acs { margin-top: 1rem; display: grid; gap: .8rem; container-type: inline-size; }
+  .acs-presets { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .acs-pre { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .acs-pre[aria-pressed='true'] { border-color: var(--accent); background: var(--pastel-blue); }
+  .acs-grid { display: grid; gap: .8rem; }
+  @container (min-width: 640px) { .acs-grid { grid-template-columns: 1fr 1.1fr; } }
+  .acs-sliders { display: grid; gap: .55rem; padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .acs-sl { display: grid; gap: .2rem; font-size: .82rem; font-weight: 600; }
+  .acs-sl b { color: var(--accent-deep); }
+  .acs-sl input { width: 100%; accent-color: #0078d4; }
+  .acs-out { display: grid; gap: .6rem; }
+  .acs-out > div { padding: .7rem .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .acs-out small { font-size: .74rem; font-weight: 700; color: var(--text-muted); }
+  .acs-big { display: grid; text-align: center; background: linear-gradient(150deg, var(--pastel-green), var(--card)) !important; transition: background .4s; }
+  .acs-big[data-hot='true'] { background: linear-gradient(150deg, #fde7e9, var(--card)) !important; }
+  :global([data-theme='dark']) .acs-big[data-hot='true'] { background: linear-gradient(150deg, #3a1418, var(--card)) !important; }
+  .acs-big b { font-size: 2.2rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .acs-big em { font-style: normal; font-size: .82rem; color: var(--text-muted); }
+  .acs-bar { position: relative; height: .9rem; margin-top: .35rem; border-radius: 999px; background: var(--pastel-grey); overflow: visible; display: flex; }
+  .acs-bar > span { display: block; height: 100%; border-radius: 999px; background: #0078d4; transition: width .6s cubic-bezier(.3, 1.2, .5, 1), background .3s; }
+  .acs-bar > span[data-over='true'] { background: #e5484d; animation: acs-pulse 1s ease-in-out infinite; }
+  @keyframes acs-pulse { 50% { opacity: .6; } }
+  .acs-bar i { position: absolute; top: -.3rem; bottom: -.3rem; width: 2px; background: #c19c00; font-style: normal; }
+  .acs-bar i::after { content: attr(title); position: absolute; top: 1.3rem; left: -1.2rem; font-size: .62rem; font-weight: 800; color: #8a5a00; white-space: nowrap; }
+  .acs-warn { margin: 1rem 0 0; font-size: .78rem; font-weight: 700; color: #107c10; }
+  .acs-warn[data-over='true'] { color: #d13438; }
+  .acs-bar2 { overflow: hidden; }
+  .acs-bar2 span { border-radius: 0; }
+  .acs-cached { background: #107c10 !important; } .acs-model { background: #8a5cf6 !important; }
+  .acs-leg { margin: .35rem 0 0; display: flex; align-items: center; gap: .3rem; font-size: .7rem; color: var(--text-muted); }
+  .acs-dot { width: .6rem; height: .6rem; border-radius: 999px; } .acs-dot.c { background: #107c10; } .acs-dot.m { background: #8a5cf6; margin-left: .5rem; }
+  .acs-lat b[data-slow='true'] { color: #d13438; }
+  .acs-steps { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; margin-top: .35rem; }
+  .acs-steps :global(i) { font-style: normal; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 8px; background: #f3edff; border: 1px solid #8a5cf6; animation: acs-in .35s cubic-bezier(.3, 1.5, .5, 1) both; }
+  .acs-steps :global(span) { color: var(--text-muted); font-size: .7rem; }
+  @keyframes acs-in { from { opacity: 0; transform: scale(.4); } }
+  .acs-note { margin: 0; font-size: .72rem; color: var(--text-muted); }
+  @media (prefers-reduced-motion: reduce) { .acs *, .acs :global(*) { animation: none !important; transition: none !important; } }
+</style>

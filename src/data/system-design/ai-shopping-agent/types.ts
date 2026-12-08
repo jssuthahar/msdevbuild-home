@@ -3,7 +3,7 @@
  * One scenario = one shopper request played step by step: a packet travels between boxes,
  * the chat on the phone fills in, the trace log grows and the meters add up.
  */
-import type { ArchNode, ArchStep, Pattern, DesignOption } from '../mobile/types';
+import type { ArchNode, ArchStep, Pattern, DesignOption, SdLesson } from '../mobile/types';
 
 /**
  * msg = a chat message or API call, think = a model call, tool = the agent calls a tool,
@@ -146,4 +146,35 @@ export interface SearchCase {
   /** Answer from model memory (grounding off), and what is wrong with it. */
   memory: string;
   wrong: string[];
+}
+
+/**
+ * An ASA-101 lesson: the standard SdLesson plus which animations its Try it tabs show.
+ * runs = AgentRun scenario ids (default: all), patternSet = PatternGallery cards (default: the core six),
+ * picker = the "Choose a design" question (default: chatbot / one agent / many), cost = AgentCostSim preset.
+ */
+export interface AiLessonExtra {
+  runs?: string[];
+  patternSet?: Pattern[];
+  picker?: { question: string; options: DesignOption[]; recommended: string };
+  cost?: Partial<CostInputs>;
+}
+export type AiLesson = SdLesson & AiLessonExtra;
+
+/** Inputs of the cost and capacity simulator (AgentCostSim). */
+export interface CostInputs {
+  shoppers: number;      // shoppers using the agent per day
+  chats: number;         // chats per shopper per day
+  calls: number;         // model calls per chat
+  tokens: number;        // tokens per model call
+  cache: number;         // % of chats answered from semantic cache
+  price: number;         // USD per 1M tokens (blended)
+  peak: number;          // peak hour share of daily traffic, %
+}
+
+/** One question in the evaluation board (EvalBoard): how version A and B score on it. */
+export interface EvalRow {
+  q: string;
+  a: { grounded: boolean; tool: boolean; note: string };
+  b: { grounded: boolean; tool: boolean; note: string };
 }

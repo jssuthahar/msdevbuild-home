@@ -74,6 +74,7 @@ export const ADS = {
     '/profile/', '/u/', '/privacy/', '/data-protection/', '/sitemap/', '/404',
     '/python/playground/', '/python/exam/', '/python/labs/', '/python/certificate/',
     '/system-design/mobile/*/exam/', '/system-design/mobile/*/certificate/', '/system-design/mobile/*/playground/',
+    '/system-design/ai-shopping-agent/exam/', '/system-design/ai-shopping-agent/certificate/',
   ],
   /**
    * No ads on exactly these pages (not their children). The System Design hubs still list mostly
@@ -81,7 +82,7 @@ export const ADS = {
    * policy strike on the whole account. Published lessons below them (e.g. MSD-101) show ads.
    * Remove a hub from here once most of its topics are published.
    */
-  adFreeExact: ['/system-design/', '/system-design/mobile/'],
+  adFreeExact: ['/system-design/', '/system-design/mobile/', '/system-design/ai/'],
 } as const;
 const pathRule = (p: string) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}`);
 const AD_FREE_RULES = ADS.adFreePaths.map((p) => ({ prefix: pathRule(p), bare: pathRule(`${p.replace(/\/$/, '')}$`) }));

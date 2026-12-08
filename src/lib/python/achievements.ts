@@ -40,7 +40,7 @@ export function pythonAchievements(): Achievement[] {
   }
   // Mobile System Design domains: same store, same certificate flow.
   for (const t of SD_TRACKS) {
-    const home = `${SITE_URL}/system-design/mobile/${t.slug}/`;
+    const home = `${SITE_URL}${t.base}`;
     const cert = loadCert(t.slug);
     if (cert) out.push({ kind: 'cert', exam: t.slug, code: t.code, id: cert.id, date: cert.date, title: `${t.code} ${t.name}: course certificate`, detail: `Final exam ${cert.percent}%`, url: certUrl(cert, SITE_URL) });
     else {

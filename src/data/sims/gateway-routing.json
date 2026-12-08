@@ -1,0 +1,68 @@
+{
+  "id": "gateway-routing",
+  "title": "Routing, spillover and failover on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Nestly reserved one PTU deployment for steady traffic. Peaks must spill over, a region outage must not stop the shop, and new model versions must roll out safely.",
+    "functional": ["Use reserved capacity first", "Spill to pay-as-you-go when full", "Fail over to a second region", "Roll out new model versions gradually"],
+    "nonFunctional": [{ "label": "Errors at peak", "target": "< 0.1%" }, { "label": "Region outage impact", "target": "< 1 min" }, { "label": "First token (streaming)", "target": "< 500 ms" }, { "label": "Bad version exposure", "target": "≤ 5%" }]
+  },
+  "services": [
+    { "id": "app", "name": "Apps", "icon": "🧩", "service": "Any client", "role": "Call one model alias.", "why": "No backend details in apps.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "apim", "name": "AI gateway", "icon": "🔀", "service": "Azure API Management", "role": "Backend pool with priority and weight.", "why": "Routing is configuration.", "x": 330, "y": 300 },
+    { "id": "ptu", "name": "PTU East US 2", "icon": "🏎️", "service": "Azure OpenAI (provisioned)", "role": "Priority 1.", "why": "Reserved, predictable.", "x": 660, "y": 110 },
+    { "id": "east", "name": "PAYG East US 2", "icon": "☁️", "service": "Azure OpenAI (standard)", "role": "Priority 2.", "why": "Elastic spillover.", "x": 660, "y": 300 },
+    { "id": "sweden", "name": "PAYG Sweden Central", "icon": "☁️", "service": "Azure OpenAI (standard)", "role": "Priority 3, other region.", "why": "Survives a region outage.", "x": 660, "y": 490 },
+    { "id": "eval", "name": "Evaluations", "icon": "🧪", "service": "Foundry evaluations", "role": "Scores the canary.", "why": "Ramp only when scores hold.", "x": 900, "y": 300 }
+  ],
+  "links": [{ "from": "app", "to": "apim" }, { "from": "apim", "to": "ptu" }, { "from": "apim", "to": "east" }, { "from": "apim", "to": "sweden" }, { "from": "ptu", "to": "eval" }],
+  "build": [
+    { "service": "apim", "blade": "Backend pool: chat-default", "deploySecs": 3, "fields": [
+      { "key": "pool", "label": "Pool", "type": "select", "default": "PTU → PAYG East → PAYG Sweden", "options": ["PTU → PAYG East → PAYG Sweden", "PTU only"], "why": "Priority order with spillover and a second region." },
+      { "key": "breaker", "label": "Circuit breaker on 429/5xx", "type": "toggle", "default": true, "why": "Stop sending to a failing backend." },
+      { "key": "retryAfter", "label": "Honour Retry-After", "type": "toggle", "default": true, "why": "No hammering a busy backend." },
+      { "key": "stream", "label": "Stream responses (SSE)", "type": "toggle", "default": true, "why": "First token fast." } ] },
+    { "service": "eval", "blade": "Rollout gate", "deploySecs": 2, "fields": [
+      { "key": "canary", "label": "New version", "type": "select", "default": "Canary 5% + eval gate", "options": ["Canary 5% + eval gate", "Switch all at once"], "why": "Limit the blast radius." } ] }
+  ],
+  "meters": [{ "id": "errors", "label": "Errors", "unit": "per 1,000" }],
+  "run": {
+    "request": "Peak hour: 1,000 requests",
+    "hops": [
+      { "from": "app", "to": "apim", "label": "chat-default", "ms": 10, "cost": 0.01, "note": "Alias, not a deployment name." },
+      { "from": "apim", "to": "ptu", "label": "Priority 1", "ms": 600, "cost": 0.5, "note": "PTU takes what it can." },
+      { "from": "apim", "to": "east", "label": "Spill (PTU 429)", "ms": 900, "cost": 3.0, "note": "Overflow to pay-as-you-go." },
+      { "from": "apim", "to": "app", "label": "Streamed answer", "ms": 300, "cost": 0.01, "note": "First token in ~300 ms." }
+    ]
+  },
+  "toggles": [
+    { "id": "peak", "label": "Peak exceeds the PTU", "icon": "📈", "kind": "failure",
+      "effect": { "type": "block", "at": 1, "status": 429, "tone": "red", "sound": "error", "message": "PTU full: 30% of users get 429." },
+      "guard": { "field": "apim.pool", "equals": "PTU → PAYG East → PAYG Sweden", "effect": { "type": "slow", "at": 2, "addMs": 200, "tone": "green", "sound": "coin", "message": "Spilled to PAYG East. Nobody noticed." } } },
+    { "id": "region", "label": "East US 2 goes down", "icon": "🌩️", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 30000, "tone": "red", "sound": "error", "message": "Requests keep going to a dead region and time out." },
+      "guard": { "field": "apim.breaker", "equals": true, "effect": { "type": "reroute", "at": 2, "rerouteTo": "sweden", "tone": "amber", "sound": "whoosh", "message": "Circuit open: traffic to Sweden Central." } } },
+    { "id": "hammer", "label": "Backend returns 429 with Retry-After", "icon": "🔁", "kind": "failure",
+      "effect": { "type": "slow", "at": 1, "addMs": 5000, "tone": "red", "sound": "error", "message": "Immediate retries make it worse: a retry storm." },
+      "guard": { "field": "apim.retryAfter", "equals": true, "effect": { "type": "slow", "at": 1, "addMs": 400, "tone": "green", "sound": "coin", "message": "Waited, or tried the next backend." } } },
+    { "id": "slow", "label": "Long answers feel slow", "icon": "🐢", "kind": "feature",
+      "effect": { "type": "slow", "at": 3, "addMs": 6000, "tone": "amber", "sound": "error", "message": "Users stare at a spinner for 6 s." },
+      "guard": { "field": "apim.stream", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Text appears in 300 ms and keeps flowing." } } },
+    { "id": "version", "label": "New model version regresses", "icon": "🆕", "kind": "failure",
+      "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "red", "sound": "error", "message": "All 40 apps broke at once." },
+      "guard": { "field": "eval.canary", "equals": "Canary 5% + eval gate", "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "5% saw it, eval gate stopped the ramp, rolled back." } } }
+  ],
+  "breaks": [
+    { "toggle": "peak", "userSees": "429 at peak", "why": "No spillover", "fix": "Priority backend pool" },
+    { "toggle": "region", "userSees": "Timeouts", "why": "No circuit breaker", "fix": "Breaker + second region" },
+    { "toggle": "hammer", "userSees": "Worse outages", "why": "Retry storm", "fix": "Honour Retry-After" },
+    { "toggle": "slow", "userSees": "Feels broken", "why": "No streaming", "fix": "Stream through the gateway" },
+    { "toggle": "version", "userSees": "Everything breaks", "why": "Big-bang upgrade", "fix": "Alias + canary + eval gate" }
+  ],
+  "deploy": {
+    "costWarning": "PTU is billed hourly whether used or not. Use pay-as-you-go deployments to learn.",
+    "steps": ["Create two model deployments in two regions.", "Add an API Management backend pool with priorities.", "Add a circuit breaker rule.", "Point apps at one alias.", "Delete the resource group when done."],
+    "links": [{ "label": "AI gateway capabilities", "href": "https://learn.microsoft.com/azure/api-management/genai-gateway-capabilities" }, { "label": "Backends and load balancing in API Management", "href": "https://learn.microsoft.com/azure/api-management/backends" }]
+  }
+}

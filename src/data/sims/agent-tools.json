@@ -1,0 +1,130 @@
+{
+  "id": "agent-tools",
+  "title": "Safe tool calls on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "“Add the 500 g coffee to my cart.” The model writes a tool call. Your system decides whether it runs.",
+    "functional": [
+      "Turn the model's tool call into a real cart change",
+      "Reject bad values before they reach an API",
+      "Prices come from the server, never the model",
+      "Money tools wait for the shopper"
+    ],
+    "nonFunctional": [
+      { "label": "Bad calls reaching APIs", "target": "0" },
+      { "label": "Model-set prices", "target": "0" },
+      { "label": "Extra latency", "target": "< 50 ms" },
+      { "label": "Calls traced", "target": "100%" }
+    ]
+  },
+  "services": [
+    { "id": "shopper", "name": "Shopper app", "icon": "📱", "service": "Web / iOS / Android", "role": "Sends the request, shows the result.", "why": "The shopper's token travels with every call.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "agent", "name": "Shopping agent", "icon": "🧠", "service": "Foundry Agent Service", "role": "Turns the model's call into a request.", "why": "Returns errors to the model so it can fix itself.", "x": 330, "y": 300 },
+    { "id": "model", "name": "Language model", "icon": "✨", "service": "Azure OpenAI in Foundry", "role": "Writes the tool call as JSON.", "why": "Strict mode keeps the shape right.", "x": 330, "y": 90 },
+    { "id": "gw", "name": "Tool gateway", "icon": "📋", "service": "Azure API Management", "role": "Validates JSON, checks risk, forwards.", "why": "The checkpoint between 'model wants' and 'system does'.", "x": 600, "y": 300 },
+    { "id": "entra", "name": "Shopper identity", "icon": "🔑", "service": "Microsoft Entra External ID", "role": "On-behalf-of token for the shopper.", "why": "The tool can only touch this shopper's cart.", "x": 600, "y": 500 },
+    { "id": "cart", "name": "Cart API", "icon": "🛒", "service": "Azure Container Apps", "role": "Adds items, sets the price.", "why": "The server owns price and total.", "x": 860, "y": 180, "kind": "external" },
+    { "id": "orders", "name": "Orders API", "icon": "💳", "service": "Azure Container Apps", "role": "Places orders.", "why": "Reached only after approval.", "x": 860, "y": 420, "kind": "external" }
+  ],
+  "links": [
+    { "from": "shopper", "to": "agent" },
+    { "from": "agent", "to": "model" },
+    { "from": "agent", "to": "gw" },
+    { "from": "gw", "to": "entra" },
+    { "from": "gw", "to": "cart" },
+    { "from": "gw", "to": "orders" }
+  ],
+  "build": [
+    {
+      "service": "model", "blade": "Deploy model with function calling", "deploySecs": 2,
+      "fields": [
+        { "key": "strict", "label": "Strict mode (structured outputs)", "type": "toggle", "default": true, "why": "Every field present, no extra fields." }
+      ]
+    },
+    {
+      "service": "gw", "blade": "Add tool APIs to API Management", "deploySecs": 3,
+      "fields": [
+        { "key": "validate", "label": "validate-content: JSON schema", "type": "toggle", "default": true, "why": "Ranges like qty 1–5 are checked here; strict mode does not check them." },
+        { "key": "auth", "label": "Call APIs with", "type": "select", "default": "Shopper's token", "options": ["Shopper's token", "Service master key"], "why": "Least privilege: one shopper, one cart." }
+      ]
+    },
+    {
+      "service": "agent", "blade": "Configure agent tools", "deploySecs": 2,
+      "fields": [
+        { "key": "errors", "label": "Return tool errors to the model", "type": "toggle", "default": true, "why": "An empty result looks like success." },
+        { "key": "approval", "label": "Money tools need approval", "type": "toggle", "default": true, "why": "place_order waits for the shopper." }
+      ]
+    },
+    {
+      "service": "cart", "blade": "Create Container App: cart-api", "deploySecs": 2,
+      "fields": [
+        { "key": "serverPrice", "label": "Ignore price sent by caller", "type": "toggle", "default": true, "why": "Price is looked up on the server." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "items", "label": "Items in cart", "unit": "bags" },
+    { "id": "retries", "label": "Model retries", "unit": "calls" }
+  ],
+  "run": {
+    "request": "“Add the 500 g coffee to my cart.”",
+    "hops": [
+      { "from": "shopper", "to": "agent", "label": "Chat", "ms": 40, "cost": 0.01, "note": "Request arrives with the shopper's token." },
+      { "from": "agent", "to": "model", "label": "Plan", "ms": 600, "cost": 1.5, "note": "The model chooses add_to_cart." },
+      { "from": "agent", "to": "gw", "label": "add_to_cart {qty: 1}", "ms": 10, "cost": 0.01, "note": "JSON arrives at the checkpoint." },
+      { "from": "gw", "to": "entra", "label": "On-behalf-of", "ms": 25, "cost": 0.01, "note": "Token scoped to this shopper." },
+      { "from": "gw", "to": "cart", "label": "POST /cart", "ms": 60, "cost": 0.02, "values": { "items": 1 }, "note": "Server sets $15.50." },
+      { "from": "agent", "to": "model", "label": "Result", "ms": 500, "cost": 1.0, "note": "The model reports the real cart." },
+      { "from": "agent", "to": "shopper", "label": "1 bag · $15.50", "ms": 30, "cost": 0.01, "note": "Done." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "qty", "label": "Model writes qty: 500", "icon": "🔢", "kind": "failure",
+      "effect": { "type": "duplicate", "at": 4, "tone": "red", "sound": "error", "message": "500 bags in the cart: $7,750." },
+      "guard": { "field": "gw.validate", "equals": true, "effect": { "type": "block", "at": 2, "status": 400, "tone": "green", "sound": "coin", "message": "400: qty must be 1–5. The model retried with qty 1." } }
+    },
+    {
+      "id": "price", "label": "Model sends price: 49.00", "icon": "🏷️", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "The $99 shoes sold for $49." },
+      "guard": { "field": "cart.serverPrice", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "green", "sound": "coin", "message": "Price ignored. The server charged the real $84.15." } }
+    },
+    {
+      "id": "ghost", "label": "Made-up SKU, 404 swallowed", "icon": "👻", "kind": "failure",
+      "effect": { "type": "skip", "at": 4, "skip": [5], "tone": "red", "sound": "error", "message": "The 404 was hidden. The model said 'Added!' to an empty cart." },
+      "guard": { "field": "agent.errors", "equals": true, "effect": { "type": "slow", "at": 5, "addMs": 700, "tone": "amber", "sound": "whoosh", "message": "404 sent back. The model searched and found the real product." } }
+    },
+    {
+      "id": "pay", "label": "Model calls place_order", "icon": "💳", "kind": "failure",
+      "effect": { "type": "reroute", "at": 4, "rerouteTo": "orders", "tone": "red", "sound": "error", "message": "Charged without a click." },
+      "guard": { "field": "agent.approval", "equals": true, "effect": { "type": "block", "at": 2, "status": 202, "tone": "green", "sound": "coin", "message": "Paused for approval. The Confirm card is on the shopper's screen." } }
+    },
+    {
+      "id": "key", "label": "Tool uses a master key", "icon": "🗝️", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "One injected prompt could edit any shopper's cart." },
+      "guard": { "field": "gw.auth", "equals": "Shopper's token", "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Scoped token: this cart only." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "qty", "userSees": "A $7,750 cart", "why": "Nobody checked the number", "fix": "Validate ranges at the gateway" },
+    { "toggle": "price", "userSees": "Made-up discounts", "why": "The API trusted the caller's price", "fix": "Server owns price" },
+    { "toggle": "ghost", "userSees": "“Added!” but empty cart", "why": "Error swallowed", "fix": "Return errors to the model" },
+    { "toggle": "pay", "userSees": "Surprise charge", "why": "No approval step", "fix": "Approval on money tools" },
+    { "toggle": "key", "userSees": "Other carts changed", "why": "Over-powered credentials", "fix": "On-behalf-of shopper token" }
+  ],
+  "deploy": {
+    "costWarning": "Use a test catalogue and payment test mode. Delete the resource group when done.",
+    "steps": [
+      "Define tools with strict JSON schemas.",
+      "Expose the cart API through API Management with validate-content.",
+      "Call APIs with an on-behalf-of token for the shopper.",
+      "Mark place_order as approval-required in the agent.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Structured outputs and strict function calling", "href": "https://learn.microsoft.com/azure/foundry/openai/how-to/structured-outputs" },
+      { "label": "Tool approval", "href": "https://learn.microsoft.com/agent-framework/agents/tools/tool-approval" }
+    ]
+  }
+}

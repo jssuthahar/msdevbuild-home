@@ -1,0 +1,126 @@
+{
+  "id": "product-search",
+  "title": "Grounded product search on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "“Waterproof hiking boots under $150, I have wide feet.” The agent must answer only with real products at today's price.",
+    "functional": [
+      "Find products by meaning and by exact code",
+      "Filter by price, category and stock",
+      "Confirm price and stock live before answering",
+      "Cite every product in the answer"
+    ],
+    "nonFunctional": [
+      { "label": "Made-up products", "target": "0" },
+      { "label": "Search latency", "target": "p95 < 300 ms" },
+      { "label": "New products searchable", "target": "< 5 min" },
+      { "label": "Price accuracy", "target": "100%" }
+    ]
+  },
+  "services": [
+    { "id": "shopper", "name": "Shopper app", "icon": "📱", "service": "Web / iOS / Android", "role": "Asks, sees cited answers.", "why": "Citations let the shopper tap the real product.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "agent", "name": "Shopping agent", "icon": "🧠", "service": "Foundry Agent Service", "role": "Search first, answer second.", "why": "No result, no claim.", "x": 330, "y": 300 },
+    { "id": "model", "name": "Language model", "icon": "✨", "service": "Azure OpenAI in Foundry", "role": "Rewrites the query, writes the answer.", "why": "Turns 'under $150' into a filter.", "x": 330, "y": 90 },
+    { "id": "embed", "name": "Embeddings", "icon": "🧭", "service": "Azure OpenAI embeddings", "role": "Turns text into vectors.", "why": "'Wide feet' lands near 'roomy fit'.", "x": 600, "y": 90 },
+    { "id": "search", "name": "Product search", "icon": "🔎", "service": "Azure AI Search", "role": "Hybrid + semantic ranker.", "why": "Keyword for codes, vectors for meaning.", "x": 600, "y": 300 },
+    { "id": "catalog", "name": "Catalogue", "icon": "🗄️", "service": "Azure Cosmos DB + indexer", "role": "Source of product data.", "why": "The indexer keeps search in sync.", "x": 860, "y": 300 },
+    { "id": "prices", "name": "Live prices & stock", "icon": "🏷️", "service": "Azure Container Apps", "role": "Today's price and stock.", "why": "The index can be minutes old.", "x": 600, "y": 500, "kind": "external" }
+  ],
+  "links": [
+    { "from": "shopper", "to": "agent" },
+    { "from": "agent", "to": "model" },
+    { "from": "agent", "to": "embed" },
+    { "from": "agent", "to": "search" },
+    { "from": "catalog", "to": "search", "label": "indexer" },
+    { "from": "agent", "to": "prices" }
+  ],
+  "build": [
+    {
+      "service": "search", "blade": "Create AI Search index: products", "deploySecs": 3,
+      "fields": [
+        { "key": "mode", "label": "Query mode", "type": "select", "default": "Hybrid", "options": ["Hybrid", "Vector only", "Keyword only"], "why": "Hybrid runs both and merges with RRF." },
+        { "key": "semantic", "label": "Semantic ranker", "type": "toggle", "default": true, "why": "Re-orders the top results by meaning." },
+        { "key": "filterable", "label": "price, category, inStock filterable", "type": "toggle", "default": true, "why": "Filters run inside the query." }
+      ]
+    },
+    {
+      "service": "catalog", "blade": "Create indexer: catalogue → products", "deploySecs": 2,
+      "fields": [
+        { "key": "schedule", "label": "Indexer schedule", "type": "select", "default": "Every 5 min", "options": ["Every 5 min", "Daily"], "why": "New products become searchable sooner." }
+      ]
+    },
+    {
+      "service": "agent", "blade": "Configure grounding rules", "deploySecs": 2,
+      "fields": [
+        { "key": "live", "label": "Check price & stock live for top 3", "type": "toggle", "default": true, "why": "The answer states today's price." },
+        { "key": "noResult", "label": "If nothing fits, say so", "type": "toggle", "default": true, "why": "Stops the model filling gaps from memory." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "results", "label": "Results to the model", "unit": "products" },
+    { "id": "tokens", "label": "Model tokens", "unit": "per answer" }
+  ],
+  "run": {
+    "request": "“Waterproof hiking boots under $150, wide feet.”",
+    "hops": [
+      { "from": "shopper", "to": "agent", "label": "Question", "ms": 40, "cost": 0.01, "note": "Plain words in." },
+      { "from": "agent", "to": "model", "label": "Rewrite", "ms": 400, "cost": 0.8, "values": { "tokens": 300 }, "note": "Text + filters: boots, ≤ 150, in stock." },
+      { "from": "agent", "to": "embed", "label": "Embed query", "ms": 60, "cost": 0.02, "note": "1,536 numbers." },
+      { "from": "agent", "to": "search", "label": "Hybrid query", "ms": 180, "cost": 0.3, "values": { "results": 3 }, "note": "BM25 + vector, RRF, semantic ranker." },
+      { "from": "agent", "to": "prices", "label": "Live check ×3", "ms": 90, "cost": 0.03, "note": "$149, $145, $99. All in stock." },
+      { "from": "agent", "to": "model", "label": "Answer from [1–3]", "ms": 900, "cost": 2.5, "values": { "tokens": 1200 }, "note": "Every claim cites a result." },
+      { "from": "agent", "to": "shopper", "label": "3 cited boots", "ms": 30, "cost": 0.01, "note": "Tap a citation, open the product." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "code", "label": "Shopper types a code: HR-500G", "icon": "🔤", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Vector search returned Ridge Dark 500 g. Wrong coffee." },
+      "guard": { "field": "search.mode", "equals": "Hybrid", "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Keyword lane matched the exact code. Hill Roast 500 g, first." } }
+    },
+    {
+      "id": "meaning", "label": "“Keep my coffee hot on the train”", "icon": "☕", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Top result: a plain ceramic mug. Right words, wrong product." },
+      "guard": { "field": "search.semantic", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 40, "tone": "green", "sound": "coin", "message": "Semantic ranker moved the insulated mug to #1." } }
+    },
+    {
+      "id": "sale", "label": "Flash sale changes prices", "icon": "⚡", "kind": "failure",
+      "effect": { "type": "skip", "at": 4, "skip": [4], "tone": "red", "sound": "error", "message": "Answer quoted the indexed $139. Checkout says $149." },
+      "guard": { "field": "agent.live", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "green", "sound": "coin", "message": "Live check: today's price in the answer." } }
+    },
+    {
+      "id": "new", "label": "Product added 10 min ago", "icon": "🆕", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Not in the index until tomorrow. Shoppers can't find it." },
+      "guard": { "field": "catalog.schedule", "equals": "Every 5 min", "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Indexed 5 minutes ago. Found." } }
+    },
+    {
+      "id": "empty", "label": "Nothing matches", "icon": "🕳️", "kind": "failure",
+      "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "red", "sound": "error", "message": "The model filled the gap: 'TrailMax Pro Wide, $129'. Doesn't exist." },
+      "guard": { "field": "agent.noResult", "equals": true, "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "green", "sound": "coin", "message": "“Nothing fits all three. Closest: …” Honest." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "code", "userSees": "Wrong product", "why": "Embeddings are fuzzy on codes", "fix": "Hybrid search" },
+    { "toggle": "meaning", "userSees": "Literal but useless", "why": "Ranking by words only", "fix": "Semantic ranker" },
+    { "toggle": "sale", "userSees": "Price changes at checkout", "why": "Index is not live", "fix": "Live price check for top results" },
+    { "toggle": "new", "userSees": "Missing products", "why": "Slow indexer", "fix": "Frequent or push indexing" },
+    { "toggle": "empty", "userSees": "Invented products", "why": "No 'nothing found' rule", "fix": "Say so when nothing fits" }
+  ],
+  "deploy": {
+    "costWarning": "Semantic ranker and embeddings are billed per use. Use the free tier and a small catalogue.",
+    "steps": [
+      "Create an AI Search index with text, vector and filterable fields.",
+      "Add an indexer from your catalogue with integrated vectorization.",
+      "Run hybrid queries with the semantic ranker.",
+      "Give the agent search as a tool and check prices live.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Hybrid search", "href": "https://learn.microsoft.com/azure/search/hybrid-search-overview" },
+      { "label": "Semantic ranking", "href": "https://learn.microsoft.com/azure/search/semantic-search-overview" },
+      { "label": "Vector search", "href": "https://learn.microsoft.com/azure/search/vector-search-overview" }
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "id": "gateway-core",
+  "title": "AI gateway on Azure: identity, limits, metrics",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Five Nestly teams call Azure OpenAI. Nobody should hold a model key, no team may starve another, and finance wants cost per team.",
+    "functional": ["One endpoint for every app", "Per-app token limits and monthly quotas", "No model keys in apps", "Token metrics per team"],
+    "nonFunctional": [{ "label": "Gateway overhead", "target": "< 20 ms" }, { "label": "Keys in app configs", "target": "0" }, { "label": "Noisy-neighbour outages", "target": "0" }, { "label": "Cost visible per team", "target": "daily" }]
+  },
+  "services": [
+    { "id": "app", "name": "Shop agent", "icon": "🛍️", "service": "Container Apps", "role": "Calls the gateway with its identity.", "why": "No model key in the app.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "entra", "name": "Identity", "icon": "🔑", "service": "Microsoft Entra ID", "role": "Issues tokens per app.", "why": "Scoped, revocable access.", "x": 300, "y": 90 },
+    { "id": "apim", "name": "AI gateway", "icon": "🚪", "service": "Azure API Management", "role": "Validates, limits, routes, measures.", "why": "One place for every rule.", "x": 300, "y": 300 },
+    { "id": "aoai", "name": "Model", "icon": "✨", "service": "Azure OpenAI in Foundry", "role": "Answers.", "why": "Reached only via managed identity.", "x": 620, "y": 300 },
+    { "id": "appi", "name": "Token metrics", "icon": "📈", "service": "Application Insights", "role": "Tokens by app and team.", "why": "Chargeback and alerts.", "x": 620, "y": 510 },
+    { "id": "kv", "name": "Secrets", "icon": "🗝️", "service": "Azure Key Vault", "role": "Holds anything that must stay secret.", "why": "Nothing in code.", "x": 880, "y": 300 }
+  ],
+  "links": [{ "from": "app", "to": "apim" }, { "from": "app", "to": "entra" }, { "from": "apim", "to": "aoai" }, { "from": "apim", "to": "appi" }, { "from": "apim", "to": "kv" }],
+  "build": [
+    { "service": "apim", "blade": "Create API Management: AI gateway", "deploySecs": 3, "fields": [
+      { "key": "auth", "label": "validate-jwt (Entra token)", "type": "toggle", "default": true, "why": "Unknown callers get 401." },
+      { "key": "limit", "label": "llm-token-limit per app", "type": "select", "default": "10k TPM per app", "options": ["10k TPM per app", "None"], "why": "One app can't drain the shared quota." },
+      { "key": "quota", "label": "Monthly token quota per team", "type": "toggle", "default": true, "why": "Budgets, not surprises." },
+      { "key": "metrics", "label": "llm-emit-token-metric with team dimension", "type": "toggle", "default": true, "why": "Who spent what." } ] },
+    { "service": "aoai", "blade": "Model access", "deploySecs": 2, "fields": [
+      { "key": "mi", "label": "Gateway uses managed identity", "type": "toggle", "default": true, "why": "No API key to leak." } ] }
+  ],
+  "meters": [{ "id": "tokens", "label": "Tokens", "unit": "per request" }],
+  "run": {
+    "request": "Shop agent asks for 3 product picks",
+    "hops": [
+      { "from": "app", "to": "entra", "label": "Get token", "ms": 30, "cost": 0.01, "note": "Cached for an hour." },
+      { "from": "app", "to": "apim", "label": "POST /chat", "ms": 10, "cost": 0.01, "note": "One endpoint." },
+      { "from": "apim", "to": "aoai", "label": "Managed identity", "ms": 800, "cost": 3.0, "values": { "tokens": 1500 }, "note": "Limits checked first." },
+      { "from": "apim", "to": "appi", "label": "1,500 tokens · shop", "ms": 2, "cost": 0.01, "note": "Metric with team dimension." },
+      { "from": "apim", "to": "app", "label": "Answer", "ms": 10, "cost": 0.01, "note": "Done." }
+    ]
+  },
+  "toggles": [
+    { "id": "flood", "label": "Batch job sends 20× traffic", "icon": "🌊", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 8000, "tone": "red", "sound": "error", "message": "Shared quota drained: the shop agent times out too." },
+      "guard": { "field": "apim.limit", "equals": "10k TPM per app", "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "Batch gets 429s; the shop agent is untouched." } } },
+    { "id": "stranger", "label": "Unknown caller hits the endpoint", "icon": "🕵️", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "red", "sound": "error", "message": "Anyone with the URL spends your tokens." },
+      "guard": { "field": "apim.auth", "equals": true, "effect": { "type": "block", "at": 1, "status": 401, "tone": "green", "sound": "coin", "message": "401: no valid token." } } },
+    { "id": "keyleak", "label": "A config file leaks", "icon": "📄", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "red", "sound": "error", "message": "The model key was in it. Rotate and pray." },
+      "guard": { "field": "aoai.mi", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "No key to leak: managed identity only." } } },
+    { "id": "finance", "label": "Finance asks: who spent $40k?", "icon": "💸", "kind": "feature",
+      "effect": { "type": "skip", "at": 3, "skip": [3], "tone": "red", "sound": "error", "message": "No per-team data. Long meeting." },
+      "guard": { "field": "apim.metrics", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Dashboard: batch team 61%. Short meeting." } } }
+  ],
+  "breaks": [
+    { "toggle": "flood", "userSees": "Errors in every app", "why": "No per-app limit", "fix": "llm-token-limit per app" },
+    { "toggle": "stranger", "userSees": "Surprise bill", "why": "No auth", "fix": "validate-jwt with Entra" },
+    { "toggle": "keyleak", "userSees": "Leaked access", "why": "Keys in config", "fix": "Managed identity" },
+    { "toggle": "finance", "userSees": "No cost answers", "why": "No metrics", "fix": "Token metrics with dimensions" }
+  ],
+  "deploy": {
+    "costWarning": "Use a Developer or Basic v2 tier for learning and delete it after.",
+    "steps": ["Create API Management and import your Azure OpenAI API.", "Add validate-jwt and llm-token-limit policies.", "Enable managed identity from APIM to the model.", "Add llm-emit-token-metric with an app dimension.", "Delete the resource group when done."],
+    "links": [{ "label": "AI gateway in API Management", "href": "https://learn.microsoft.com/azure/api-management/genai-gateway-capabilities" }, { "label": "llm-token-limit policy", "href": "https://learn.microsoft.com/azure/api-management/llm-token-limit-policy" }, { "label": "llm-emit-token-metric policy", "href": "https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy" }]
+  }
+}

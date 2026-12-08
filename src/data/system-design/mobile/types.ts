@@ -149,7 +149,7 @@ export type SimId =
   | 'breaks'
   | 'assistant' | 'ai-review'
   | 'lab' | 'reuse'
-  | 'agent-run' | 'tool-call' | 'tool-list' | 'pick-tools';
+  | 'agent-run' | 'tool-call' | 'tool-list' | 'pick-tools' | 'grounding' | 'cost' | 'evals';
 
 /**
  * Everything a domain design is made of (diagram, patterns, failures, apps, countries, AI…).

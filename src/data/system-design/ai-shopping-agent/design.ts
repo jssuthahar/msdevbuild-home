@@ -6,6 +6,7 @@
 import type { AgentDesign } from './types';
 import { TOOLS, TOOL_CASES, PICK_TOOLS } from './tools';
 import { SEARCH_CASES, PICK_INDEX } from './search';
+import { MORE_SCENARIOS } from './scenarios-more';
 
 export const SHOP = 'Nestly';
 export const AGENT = 'CartPilot';
@@ -138,6 +139,7 @@ export const AGENT_DESIGN: AgentDesign = {
         { from: 'agent', to: 'shopper', kind: 'reply', label: 'wrong answer', ms: 30, guard: 'off', tone: 'bad', chat: { who: 'agent', text: 'Yes! 3 in stock at Mid Valley. Ready for pickup today.' }, say: 'Confident and wrong. The shopper drives there; there is no TV.' },
       ],
     },
+    ...MORE_SCENARIOS,
   ],
 
   patterns: [

@@ -1,0 +1,119 @@
+---
+/**
+ * Evaluation board: run the same test questions on prompt v1 and v2. Rows light up one by one
+ * (grounded? right tool?), score bars fill, and the verdict calls out the regression that a
+ * quick playground test would miss.
+ */
+import type { EvalRow } from '../../data/system-design/ai-shopping-agent/types';
+interface Props { rows: EvalRow[] }
+const { rows } = Astro.props;
+---
+<div class="evb" data-evb data-rows={JSON.stringify(rows)}>
+  <div class="evb-ctl">
+    <button type="button" class="evb-btn" data-evb-run>▶ Run the eval</button>
+    <span class="evb-sub">{rows.length} test questions · v1 = today · v2 = new prompt</span>
+  </div>
+  <div class="evb-scroll">
+    <table class="evb-t">
+      <thead><tr><th scope="col">Test question</th><th scope="col" colspan="2">v1</th><th scope="col" colspan="2">v2</th></tr>
+        <tr class="evb-h2"><th></th><th>📚</th><th>🔧</th><th>📚</th><th>🔧</th></tr></thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr data-row={i}>
+            <th scope="row">{r.q}</th>
+            <td data-c="ag"></td><td data-c="at"></td><td data-c="bg"></td><td data-c="bt"></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="evb-leg">📚 grounded in tool results · 🔧 right tool used</p>
+  <div class="evb-scores">
+    {['a', 'b'].map((v) => (
+      <div class="evb-sc">
+        <b>{v === 'a' ? 'v1' : 'v2'}</b>
+        <label>📚 Grounded <span class="evb-bar"><i data-bar={`${v}g`}></i></span><em data-n={`${v}g`}>0/{rows.length}</em></label>
+        <label>🔧 Right tool <span class="evb-bar"><i data-bar={`${v}t`}></i></span><em data-n={`${v}t`}>0/{rows.length}</em></label>
+      </div>
+    ))}
+  </div>
+  <div class="evb-verdict" data-evb-verdict hidden></div>
+</div>
+
+<script>
+  type Side = { grounded: boolean; tool: boolean; note: string };
+  type Row = { q: string; a: Side; b: Side };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  for (const root of document.querySelectorAll<HTMLElement>('[data-evb]')) {
+    const rows: Row[] = JSON.parse(root.dataset.rows!);
+    const btn = root.querySelector<HTMLButtonElement>('[data-evb-run]')!;
+    let running = false, done = false;
+    async function go() {
+      if (running) return; running = true; btn.disabled = true;
+      const n = { ag: 0, at: 0, bg: 0, bt: 0 };
+      root.querySelectorAll<HTMLElement>('td').forEach((td) => { td.textContent = ''; delete td.dataset.ok; });
+      root.querySelectorAll<HTMLElement>('[data-bar]').forEach((b) => (b.style.width = '0%'));
+      root.querySelector<HTMLElement>('[data-evb-verdict]')!.hidden = true;
+      root.querySelectorAll('tr[data-row]').forEach((tr) => tr.classList.remove('evb-reg'));
+      for (const [i, r] of rows.entries()) {
+        const tr = root.querySelector<HTMLElement>(`[data-row="${i}"]`)!;
+        tr.classList.add('evb-on');
+        for (const [cell, ok, note] of [['ag', r.a.grounded, r.a.note], ['at', r.a.tool, r.a.note], ['bg', r.b.grounded, r.b.note], ['bt', r.b.tool, r.b.note]] as [keyof typeof n, boolean, string][]) {
+          const td = tr.querySelector<HTMLElement>(`[data-c="${cell}"]`)!;
+          td.textContent = '⏳'; await wait(110);
+          td.textContent = ok ? '✓' : '✗'; td.dataset.ok = String(ok); td.title = note;
+          if (ok) n[cell]++;
+          const v = cell;
+          root.querySelector<HTMLElement>(`[data-bar="${v}"]`)!.style.width = `${(n[v] / rows.length) * 100}%`;
+          root.querySelector<HTMLElement>(`[data-n="${v}"]`)!.textContent = `${n[v]}/${rows.length}`;
+        }
+        if ((r.a.tool && !r.b.tool) || (r.a.grounded && !r.b.grounded)) tr.classList.add('evb-reg');
+        tr.classList.remove('evb-on');
+        await wait(120);
+      }
+      const reg = rows.filter((r) => (r.a.tool && !r.b.tool) || (r.a.grounded && !r.b.grounded));
+      const v = root.querySelector<HTMLElement>('[data-evb-verdict]')!;
+      v.hidden = false;
+      v.innerHTML = `<b>🚦 v2: better grounding (${n.bg} vs ${n.ag}), but ${reg.length} regression${reg.length === 1 ? '' : 's'}.</b><p></p>`;
+      v.querySelector('p')!.textContent = reg.length ? `“${reg[0].q}” now ${reg[0].b.note}. Fix it, re-run, then release. A quick playground chat would never have caught this.` : 'No regressions: release behind a flag and watch live metrics.';
+      running = false; done = true; btn.disabled = false; btn.textContent = '↺ Run again';
+    }
+    btn.addEventListener('click', go);
+    if (!reduce && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && !done) { io.disconnect(); go(); } }, { threshold: 0.4 });
+      io.observe(root);
+    }
+  }
+</script>
+
+<style>
+  .evb { margin-top: 1rem; display: grid; gap: .7rem; }
+  .evb-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .evb-btn { min-height: 40px; padding: .45rem .9rem; border-radius: 10px; border: 0; background: #0078d4; color: #fff; font-weight: 700; cursor: pointer; }
+  .evb-btn:disabled { opacity: .6; }
+  .evb-sub { font-size: .8rem; color: var(--text-muted); }
+  .evb-scroll { overflow-x: auto; border-radius: 14px; border: 1px solid var(--card-line); }
+  .evb-t { width: 100%; border-collapse: collapse; font-size: .84rem; background: var(--card); }
+  .evb-t th, .evb-t td { padding: .45rem .6rem; border-bottom: 1px solid var(--card-line); text-align: center; }
+  .evb-t th[scope='row'] { text-align: left; font-weight: 600; }
+  .evb-t thead th { background: var(--pastel-grey); font-size: .74rem; text-transform: uppercase; }
+  .evb-h2 th { font-size: .9rem; text-transform: none; }
+  .evb-t td { width: 3rem; font-weight: 900; font-size: 1rem; transition: background .3s; }
+  .evb-t td[data-ok='true'] { color: #107c10; } .evb-t td[data-ok='false'] { color: #d13438; background: #fde7e9; }
+  :global([data-theme='dark']) .evb-t td[data-ok='false'] { background: #3a1418; }
+  .evb-t tr.evb-on { background: var(--pastel-blue); }
+  .evb-t tr.evb-reg th { box-shadow: inset 4px 0 #e5484d; }
+  .evb-leg { margin: 0; font-size: .74rem; color: var(--text-muted); }
+  .evb-scores { display: grid; gap: .6rem; }
+  @media (min-width: 640px) { .evb-scores { grid-template-columns: 1fr 1fr; } }
+  .evb-sc { display: grid; gap: .3rem; padding: .7rem .8rem; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); }
+  .evb-sc label { display: grid; grid-template-columns: 7rem 1fr 2.5rem; align-items: center; gap: .5rem; font-size: .8rem; }
+  .evb-bar { height: .7rem; border-radius: 999px; background: var(--pastel-grey); overflow: hidden; }
+  .evb-bar i { display: block; height: 100%; width: 0; background: #0078d4; transition: width .4s; }
+  .evb-sc em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .evb-verdict { padding: .8rem 1rem; border-radius: 14px; border: 2px solid #c19c00; background: var(--pastel-yellow); animation: evb-pop .4s; }
+  .evb-verdict p { margin: .3rem 0 0; font-size: .88rem; }
+  @keyframes evb-pop { from { opacity: 0; transform: scale(.96); } }
+  @media (prefers-reduced-motion: reduce) { .evb * { animation: none !important; transition: none !important; } }
+</style>

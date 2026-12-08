@@ -5,6 +5,7 @@
  * link is detected. There is no server, so this detects edits, not forgery; the page says so.
  */
 import { load, type ExamAttempt } from './progress';
+import { SD_TRACKS } from '../../data/system-design/mobile/tracks';
 
 export interface Cert {
   name: string;
@@ -22,8 +23,12 @@ export function brandFor(course: string) {
   return course.startsWith('py-')
     ? { badge: 'PYTHON', line: 'MSDEVBUILD · PYTHON', by: 'MSDEVBUILD · Python', path: '/python/certificate/', li: 'Python',
         note: ['Course completion certificate from MSDEVBUILD Python, issued after a browser-based final exam.', 'It is not a Python Software Foundation or vendor certification.'] }
-    : { badge: 'SYSTEM DESIGN', line: 'MSDEVBUILD · SYSTEM DESIGN', by: 'MSDEVBUILD · System Design', path: `/system-design/mobile/${course}/certificate/`, li: 'Mobile System Design',
-        note: ['Course completion certificate from MSDEVBUILD Mobile System Design, issued after a browser-based final exam.', 'It is not a Microsoft or vendor certification.'] };
+    : (() => {
+        const t = SD_TRACKS.find((x) => x.slug === course);
+        const li = t?.track ?? 'Mobile System Design';
+        return { badge: 'SYSTEM DESIGN', line: 'MSDEVBUILD · SYSTEM DESIGN', by: 'MSDEVBUILD · System Design', path: `${t?.base ?? `/system-design/mobile/${course}/`}certificate/`, li,
+          note: [`Course completion certificate from MSDEVBUILD ${li}, issued after a browser-based final exam.`, 'It is not a Microsoft or vendor certification.'] };
+      })();
 }
 
 const KEY = (course: string) => `msdb:python:cert:${course}`;

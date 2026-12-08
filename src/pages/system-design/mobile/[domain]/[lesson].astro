@@ -56,6 +56,9 @@ const TAB: Record<SimId, { icon: string; label: string }> = {
   'tool-call': { icon: '🔧', label: 'Watch a tool call' },
   'tool-list': { icon: '🧰', label: 'The tool list' },
   'pick-tools': { icon: '🤔', label: 'How many tools?' },
+  grounding: { icon: '🔎', label: 'Watch the search' },
+  cost: { icon: '💲', label: 'Cost & capacity' },
+  evals: { icon: '🧪', label: 'Evaluate it' },
 };
 const tabs = l.tabs.map((id) => ({ id, ...TAB[id] }));
 ---

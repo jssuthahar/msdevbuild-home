@@ -1,54 +1,70 @@
 ---
 /**
- * An ASA-101 lesson: the shared SdLessonPage, with Try it tabs drawn from AGENT_DESIGN.
- * The animated agent run (AgentRun) is always available as a tab; lessons pick the rest.
+ * An ASA-101 lesson: the shared SdLessonPage, Try it tabs first (animation first, little text).
+ * Each lesson picks its tabs; extra fields on AiLesson choose the agent runs, pattern cards,
+ * design picker, cost preset and Simulate on Azure JSON.
  */
 import SdLessonPage from '../../../components/sysdesign/SdLessonPage.astro';
 import SimTabs from '@msdevbuild/config/components/learn/SimTabs.astro';
+import SimulateOnAzure from '@msdevbuild/config/components/sim/SimulateOnAzure.astro';
+import type { SimLesson } from '@msdevbuild/config/sim';
 import AgentRun from '../../../components/sysdesign/AgentRun.astro';
 import ArchFlow from '../../../components/sysdesign/ArchFlow.astro';
 import PatternGallery from '../../../components/sysdesign/PatternGallery.astro';
 import ToolCallSim from '../../../components/sysdesign/ToolCallSim.astro';
 import ToolList from '../../../components/sysdesign/ToolList.astro';
+import GroundingSim from '../../../components/sysdesign/GroundingSim.astro';
+import AgentCostSim from '../../../components/sysdesign/AgentCostSim.astro';
+import EvalBoard from '../../../components/sysdesign/EvalBoard.astro';
 import TradeoffPicker from '../../../components/sysdesign/TradeoffPicker.astro';
+import AGENT_SIM from '../../../data/sims/ai-shopping-agent.json';
+import TOOLS_SIM from '../../../data/sims/agent-tools.json';
+import SEARCH_SIM from '../../../data/sims/product-search.json';
+import MEMORY_SIM from '../../../data/sims/agent-memory.json';
+import OPS_SIM from '../../../data/sims/agent-ops.json';
 import { domainLessons, type SdLessonRef, type SimId } from '../../../data/system-design/mobile';
-import { AI_SHOPPING_AGENT, AGENT_DESIGN as D } from '../../../data/system-design/ai-shopping-agent';
+import { AI_SHOPPING_AGENT, AGENT_DESIGN as D, type AiLesson } from '../../../data/system-design/ai-shopping-agent';
+import { EVAL_ROWS } from '../../../data/system-design/ai-shopping-agent/lesson-assets';
+
+const SIMS: Record<string, SimLesson> = {
+  'ai-shopping-agent': AGENT_SIM as SimLesson, 'agent-tools': TOOLS_SIM as SimLesson, 'product-search': SEARCH_SIM as SimLesson,
+  'agent-memory': MEMORY_SIM as SimLesson, 'agent-ops': OPS_SIM as SimLesson,
+};
 
 export function getStaticPaths() {
   return domainLessons(AI_SHOPPING_AGENT).map((ref) => ({ params: { lesson: ref.lesson.slug }, props: { ref } }));
 }
 const { ref } = Astro.props as { ref: SdLessonRef };
+const l = ref.lesson as AiLesson;
 const TAB: Partial<Record<SimId, { icon: string; label: string }>> = {
   'agent-run': { icon: '🤖', label: 'Watch the agent' },
+  azure: { icon: '☁', label: 'Simulate on Azure' },
   patterns: { icon: '🧩', label: 'Patterns' },
   build: { icon: '🧱', label: 'Build it' },
   'pick-comm': { icon: '🤔', label: 'Choose a design' },
   'tool-call': { icon: '🔧', label: 'Watch a tool call' },
   'tool-list': { icon: '🧰', label: 'The tool list' },
   'pick-tools': { icon: '🤔', label: 'How many tools?' },
+  grounding: { icon: '🔎', label: 'Watch the search' },
+  cost: { icon: '💲', label: 'Cost & capacity' },
+  evals: { icon: '🧪', label: 'Evaluate it' },
 };
-const tabs = ref.lesson.tabs.filter((id) => TAB[id]).map((id) => ({ id, ...TAB[id]! }));
+const tabs = l.tabs.filter((id) => TAB[id]).map((id) => ({ id, ...TAB[id]! }));
+const pick = l.picker ?? D.pick;
+const sim = SIMS[l.sim ?? 'ai-shopping-agent'];
 ---
 <SdLessonPage ref={ref} tabs={tabs} topic="AI agent system design">
-  <SimTabs slot="tryit" tabs={tabs} title="Try it" intro="Watch the agent work before you read about it. Everything runs on this page.">
-    <Fragment slot="tab-agent-run">
-      <p class="pyl-tab-intro">Pick a shopper request and press play. Then turn <b>Guardrails</b> off and replay the same request.</p>
-      <AgentRun design={D} />
-    </Fragment>
-    <Fragment slot="tab-patterns"><PatternGallery patterns={D.patterns} /></Fragment>
-    <Fragment slot="tab-build">
-      <p class="pyl-tab-intro">Six boxes are empty. Each shows what it must do. Put the right Azure service in each.</p>
-      <ArchFlow nodes={D.nodes} steps={D.steps} mode="build" slots={D.buildSlots} label="Build the AI shopping agent architecture" />
-    </Fragment>
-    <Fragment slot="tab-pick-comm"><TradeoffPicker question={D.pick.question} options={D.pick.options} recommended={D.pick.recommended} /></Fragment>
-    <Fragment slot="tab-tool-call">
-      <p class="pyl-tab-intro">Pick a call and press play. Then turn <b>Tool checks</b> off and replay it.</p>
-      <ToolCallSim cases={D.toolCases} />
-    </Fragment>
-    <Fragment slot="tab-tool-list">
-      <p class="pyl-tab-intro">The five tools {D.agent} can call, exactly as the model sees them. Tap one to open its schema.</p>
-      <ToolList tools={D.tools} />
-    </Fragment>
+  <SimTabs slot="tryit" tabs={tabs} title="Try it" intro="Watch first. Everything runs on this page.">
+    <Fragment slot="tab-agent-run"><AgentRun design={D} only={l.runs} /></Fragment>
+    <Fragment slot="tab-azure"><SimulateOnAzure sim={sim} /></Fragment>
+    <Fragment slot="tab-patterns"><PatternGallery patterns={l.patternSet ?? D.patterns} /></Fragment>
+    <Fragment slot="tab-build"><ArchFlow nodes={D.nodes} steps={D.steps} mode="build" slots={D.buildSlots} label="Build the AI shopping agent architecture" /></Fragment>
+    <Fragment slot="tab-pick-comm"><TradeoffPicker question={pick.question} options={pick.options} recommended={pick.recommended} /></Fragment>
+    <Fragment slot="tab-tool-call"><ToolCallSim cases={D.toolCases} /></Fragment>
+    <Fragment slot="tab-tool-list"><ToolList tools={D.tools} /></Fragment>
     <Fragment slot="tab-pick-tools"><TradeoffPicker question={D.pickTools.question} options={D.pickTools.options} recommended={D.pickTools.recommended} /></Fragment>
+    <Fragment slot="tab-grounding"><GroundingSim cases={D.searchCases} /></Fragment>
+    <Fragment slot="tab-cost"><AgentCostSim preset={l.cost} /></Fragment>
+    <Fragment slot="tab-evals"><EvalBoard rows={EVAL_ROWS} /></Fragment>
   </SimTabs>
 </SdLessonPage>

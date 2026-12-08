@@ -1,0 +1,321 @@
+---
+/**
+ * Grounding animation (lesson 3). One shopper query through hybrid search, step by step:
+ * rewrite → filters → keyword lane + vector lane → RRF merge → semantic ranker (cards re-order)
+ * → grounded prompt → answer with citations. "Grounding" off: the model answers from memory
+ * and the groundedness check fails. Global styles, `gsr-` prefix (the script builds the cards).
+ */
+import type { SearchCase } from '../../data/system-design/ai-shopping-agent/types';
+interface Props { cases: SearchCase[] }
+const { cases } = Astro.props;
+---
+<div class="gsr" data-gsr data-json={JSON.stringify(cases)}>
+  <div class="gsr-top">
+    <div class="gsr-chips" role="radiogroup" aria-label="Pick a shopper query">
+      {cases.map((c, i) => <button type="button" role="radio" class="gsr-chip" data-gsr-case={c.id} aria-checked={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{c.icon}</span> {c.title}</button>)}
+    </div>
+    <label class="gsr-guard" data-gsr-guardbox>
+      <input type="checkbox" checked data-gsr-guard />
+      <span class="gsr-sw" aria-hidden="true"></span>
+      <span>📚 Grounding <b data-gsr-guardtxt>ON</b></span>
+    </label>
+  </div>
+  <div class="gsr-ctl">
+    <button type="button" class="gsr-btn gsr-play" data-gsr-play>▶ Play the search</button>
+    <button type="button" class="gsr-btn" data-gsr-step>⏭ One step</button>
+    <button type="button" class="gsr-btn" data-gsr-reset>↺ Reset</button>
+    <span class="gsr-count" data-gsr-count></span>
+  </div>
+
+  <p class="gsr-q"><span aria-hidden="true">🧑</span> <q data-gsr-query></q></p>
+
+  <div class="gsr-flow" data-gsr-flow>
+    <div class="gsr-row">
+      <div class="gsr-box gsr-rw" data-box="rw"><p class="gsr-h">✨ Query rewrite</p><code data-gsr-text></code><div class="gsr-filters" data-gsr-filters></div></div>
+      <div class="gsr-box gsr-bin" data-box="bin"><p class="gsr-h">🚫 Filtered out</p><ul data-gsr-bin></ul></div>
+    </div>
+    <div class="gsr-lanes">
+      <div class="gsr-box" data-box="kw"><p class="gsr-h">🔤 Keyword · BM25</p><ol class="gsr-list" data-gsr-kw></ol><p class="gsr-alone" data-gsr-kwv></p></div>
+      <div class="gsr-box" data-box="vec"><p class="gsr-h">🧭 Vector · embeddings</p><code class="gsr-vec" data-gsr-vec></code><ol class="gsr-list" data-gsr-vl></ol><p class="gsr-alone" data-gsr-vecv></p></div>
+    </div>
+    <div class="gsr-box gsr-merge" data-box="merge"><p class="gsr-h">🔀 Hybrid merge (RRF) <span>→</span> 🎯 semantic ranker</p><ol class="gsr-list gsr-ml" data-gsr-merge></ol></div>
+    <div class="gsr-out">
+      <div class="gsr-box gsr-prompt" data-box="prompt"><p class="gsr-h">📥 What the model is given</p><pre data-gsr-prompt></pre></div>
+      <div class="gsr-box gsr-phone" data-box="answer"><p class="gsr-h">💬 Answer</p><p class="gsr-ans" data-gsr-ans></p><div class="gsr-check" data-gsr-check hidden></div></div>
+    </div>
+    <div class="gsr-off" data-gsr-offnote hidden>Search not called</div>
+  </div>
+
+  <div class="gsr-cap" aria-live="polite"><span data-gsr-capn>Ready</span><p data-gsr-say>Press play.</p></div>
+  <div class="gsr-end" data-gsr-end hidden></div>
+</div>
+
+<script>
+  type Item = { id: string; icon: string; name: string; price: string; note: string; fits?: boolean };
+  type Case = {
+    id: string; icon: string; title: string; query: string; teaches: string; text: string; filters: string[]; items: Item[];
+    excluded: { id: string; reason: string }[]; keyword: { id: string; score: string }[]; vector: { id: string; score: string }[];
+    top: string[]; say: Record<'rewrite' | 'keyword' | 'vector' | 'rrf' | 'rank', string>; answer: string; memory: string; wrong: string[];
+  };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-gsr]')) {
+    const cases: Case[] = JSON.parse(root.dataset.json!);
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const guardIn = $<HTMLInputElement>('[data-gsr-guard]'), playBtn = $('[data-gsr-play]'), endBox = $('[data-gsr-end]');
+    let cs = cases[0], i = 0, run = 0, playing = false, started = false;
+    let busy: Promise<unknown> = Promise.resolve();
+    const item = (id: string) => cs.items.find((x) => x.id === id)!;
+    const box = (k: string) => $(`[data-box="${k}"]`);
+    const focus = (k: string | null) => root.querySelectorAll<HTMLElement>('[data-box]').forEach((b) => { b.dataset.on = String(b.dataset.box === k); });
+    const card = (it: Item, extra = '') => {
+      const li = document.createElement('li');
+      li.className = 'gsr-card'; li.dataset.id = it.id;
+      li.innerHTML = `<span class="gsr-ic">${it.icon}</span><span class="gsr-nm"><b>${esc(it.name)}</b><small>${esc(it.note)}</small></span><em>${esc(it.price)}</em>${extra}`;
+      return li;
+    };
+    async function type(el: HTMLElement, text: string, id: number, ms = 18) {
+      el.textContent = '';
+      for (let k = 0; k < text.length; k += 2) { if (id !== run) return; el.textContent = text.slice(0, k + 2); await wait(ms); }
+    }
+    function rrf() {
+      const score = new Map<string, { s: number; k?: number; v?: number }>();
+      cs.keyword.forEach((r, n) => { const e = score.get(r.id) ?? { s: 0 }; e.s += 1 / (61 + n); e.k = n + 1; score.set(r.id, e); });
+      cs.vector.forEach((r, n) => { const e = score.get(r.id) ?? { s: 0 }; e.s += 1 / (61 + n); e.v = n + 1; score.set(r.id, e); });
+      return [...score.entries()].sort((a, b) => b[1].s - a[1].s);
+    }
+
+    const ON: { cap: string; run: (id: number) => Promise<void> }[] = [
+      { cap: '✨ Rewrite', run: async (id) => {
+        focus('rw'); say(cs.say.rewrite);
+        await type($('[data-gsr-text]'), `search: "${cs.text}"`, id);
+        for (const f of cs.filters) { if (id !== run) return; const s = document.createElement('span'); s.textContent = `filter: ${f}`; $('[data-gsr-filters]').append(s); await wait(260); }
+      } },
+      { cap: '🚫 Filters', run: async (id) => {
+        focus('bin'); say('Filters run inside the search query, on structured fields. These items never reach the ranking.');
+        for (const x of cs.excluded) { if (id !== run) return; const li = card(item(x.id), `<i class="gsr-why">${esc(x.reason)}</i>`); $('[data-gsr-bin]').append(li); await wait(300); }
+      } },
+      { cap: '🔤 Keyword', run: async (id) => {
+        focus('kw'); say(cs.say.keyword);
+        for (const r of cs.keyword) { if (id !== run) return; $('[data-gsr-kw]').append(card(item(r.id), `<i class="gsr-sc">${r.score}</i>`)); await wait(320); }
+        if (!cs.keyword.length) $('[data-gsr-kw]').innerHTML = '<li class="gsr-none">no matches</li>';
+      } },
+      { cap: '🧭 Vector', run: async (id) => {
+        focus('vec'); say(cs.say.vector);
+        await type($('[data-gsr-vec]'), '[0.12, −0.41, 0.88, 0.05, −0.67, … 1536 numbers]', id, 14);
+        for (const r of cs.vector) { if (id !== run) return; $('[data-gsr-vl]').append(card(item(r.id), `<i class="gsr-sc">${r.score}</i>`)); await wait(320); }
+      } },
+      { cap: '🔀 RRF', run: async (id) => {
+        focus('merge'); say(cs.say.rrf);
+        for (const [mid, e] of rrf()) {
+          if (id !== run) return;
+          const tag = `<i class="gsr-sc">${e.k ? `K#${e.k}` : '–'} · ${e.v ? `V#${e.v}` : '–'} → ${e.s.toFixed(4)}</i>`;
+          $('[data-gsr-merge]').append(card(item(mid), tag)); await wait(330);
+        }
+      } },
+      { cap: '🎯 Ranker', run: async (id) => {
+        focus('merge'); say(cs.say.rank);
+        const list = $('[data-gsr-merge]');
+        const els = [...list.children] as HTMLElement[];
+        const first = new Map(els.map((el) => [el, el.getBoundingClientRect().top]));
+        const order = [...cs.top, ...els.map((e) => e.dataset.id!).filter((x) => !cs.top.includes(x))];
+        order.forEach((x) => { const el = els.find((e) => e.dataset.id === x); if (el) list.append(el); });
+        els.forEach((el) => {
+          const dy = first.get(el)! - el.getBoundingClientRect().top;
+          if (dy && !reduce) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+          const n = cs.top.indexOf(el.dataset.id!);
+          if (n >= 0) { el.dataset.top = String(n + 1); el.insertAdjacentHTML('afterbegin', `<span class="gsr-n">[${n + 1}]</span>`); } else el.dataset.dim = 'true';
+        });
+        await wait(800);
+        if (id !== run) return;
+        const verdict = (lane: { id: string }[], el: HTMLElement, name: string) => {
+          const t = lane[0] && item(lane[0].id);
+          el.dataset.ok = String(!!t?.fits);
+          el.textContent = t ? `${name} alone answers with “${t.name}” ${t.fits ? '✓' : '✗'}` : `${name} alone finds nothing ✗`;
+        };
+        verdict(cs.keyword, $('[data-gsr-kwv]'), 'Keyword');
+        verdict(cs.vector, $('[data-gsr-vecv]'), 'Vector');
+      } },
+      { cap: '📥 Ground', run: async (id) => {
+        focus('prompt'); say('Only the top 3 go to the model, each with an ID, and the rule: answer from these, cite them, say if nothing fits.');
+        const pre = $('[data-gsr-prompt]');
+        const lines = ['Answer ONLY from these results. Cite [n].', ...cs.top.map((x, n) => { const it = item(x); return `[${n + 1}] ${it.name} · ${it.price} · ${it.note}`; })];
+        pre.textContent = '';
+        for (const l of lines) { if (id !== run) return; pre.textContent += `${l}\n`; await wait(300); }
+      } },
+      { cap: '💬 Answer', run: async (id) => {
+        focus('answer'); say('Every claim points at a result. Prices here come from the index; the next step checks them live.');
+        const el = $('[data-gsr-ans]');
+        await type(el, cs.answer, id, 12);
+        el.innerHTML = esc(cs.answer).replace(/\[(\d)\]/g, '<sup class="gsr-cite" data-n="$1">$1</sup>');
+        el.querySelectorAll<HTMLElement>('.gsr-cite').forEach((c) => {
+          const hit = () => root.querySelector<HTMLElement>(`[data-gsr-merge] [data-top="${c.dataset.n}"]`);
+          c.addEventListener('mouseenter', () => hit()?.classList.add('gsr-hl'));
+          c.addEventListener('mouseleave', () => hit()?.classList.remove('gsr-hl'));
+        });
+        const chk = $('[data-gsr-check]'); chk.hidden = false; chk.dataset.ok = 'true'; chk.textContent = '✓ Groundedness: every claim backed by a result';
+      } },
+    ];
+    const OFF: typeof ON = [
+      { cap: '🧠 Memory', run: async () => {
+        $('[data-gsr-offnote]').hidden = false; root.querySelector<HTMLElement>('[data-gsr-flow]')!.dataset.off = 'true';
+        focus('answer'); say('No search. The model answers from what it absorbed in training, months ago, from the whole internet.');
+        await wait(600);
+      } },
+      { cap: '💬 Answer', run: async (id) => {
+        focus('answer'); say('It sounds confident and specific. That is the problem.');
+        await type($('[data-gsr-ans]'), cs.memory, id, 12);
+      } },
+      { cap: '🔍 Check', run: async () => {
+        focus('answer'); say('The groundedness check has nothing to compare with, and the catalogue disagrees.');
+        const chk = $('[data-gsr-check]'); chk.hidden = false; chk.dataset.ok = 'false';
+        chk.innerHTML = `<b>✗ Not grounded</b><ul>${cs.wrong.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
+      } },
+    ];
+    const steps = () => (guardIn.checked ? ON : OFF);
+    function say(t: string) { $('[data-gsr-say]').textContent = t; }
+
+    function reset() {
+      run++; playing = false; started = false; i = 0;
+      const on = guardIn.checked;
+      $('[data-gsr-guardbox]').dataset.off = String(!on);
+      $('[data-gsr-guardtxt]').textContent = on ? 'ON' : 'OFF';
+      $('[data-gsr-query]').textContent = cs.query;
+      ['[data-gsr-text]', '[data-gsr-vec]', '[data-gsr-kwv]', '[data-gsr-vecv]', '[data-gsr-ans]', '[data-gsr-prompt]'].forEach((s) => ($(s).textContent = ''));
+      ['[data-gsr-filters]', '[data-gsr-bin]', '[data-gsr-kw]', '[data-gsr-vl]', '[data-gsr-merge]'].forEach((s) => ($(s).innerHTML = ''));
+      $('[data-gsr-check]').hidden = true; $('[data-gsr-offnote]').hidden = true; delete $('[data-gsr-flow]').dataset.off;
+      endBox.hidden = true; focus(null);
+      $('[data-gsr-capn]').textContent = 'Ready'; say(cs.teaches);
+      $('[data-gsr-count]').textContent = `Step 0 of ${steps().length}`;
+      playBtn.textContent = '▶ Play the search';
+    }
+    async function stepOnce(id: number) {
+      const list = steps();
+      if (i >= list.length) return false;
+      $('[data-gsr-capn]').textContent = list[i].cap;
+      $('[data-gsr-count]').textContent = `Step ${i + 1} of ${list.length}`;
+      await list[i].run(id);
+      if (id !== run) return false;
+      await wait(1100);
+      if (id !== run) return false;
+      i++;
+      if (i >= list.length) finish();
+      return true;
+    }
+    function finish() {
+      const on = guardIn.checked;
+      endBox.hidden = false; endBox.dataset.tone = on ? 'fix' : 'bad';
+      endBox.innerHTML = '<b></b><button type="button" class="gsr-btn"></button>';
+      endBox.children[0].textContent = on ? '✓ Grounded: real products, cited' : '✗ Not grounded: invented products and prices';
+      const b = endBox.children[1] as HTMLButtonElement;
+      b.textContent = on ? '💥 Replay with grounding off' : '📚 Turn grounding on and replay';
+      b.onclick = () => { guardIn.checked = !on; reset(); play(); };
+      playing = false; playBtn.textContent = '↺ Play again';
+    }
+    async function play() {
+      if (playing) { playing = false; playBtn.textContent = '▶ Resume'; return; }
+      await busy;
+      if (i >= steps().length) reset();
+      playing = true; started = true; playBtn.textContent = '⏸ Pause';
+      const id = run;
+      while (playing && id === run && i < steps().length) { if (!(await (busy = stepOnce(id)))) break; }
+      if (id === run && i < steps().length) playBtn.textContent = '▶ Resume';
+    }
+    root.querySelectorAll<HTMLElement>('[data-gsr-case]').forEach((b) => b.addEventListener('click', () => {
+      cs = cases.find((c) => c.id === b.dataset.gsrCase)!;
+      root.querySelectorAll('[data-gsr-case]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      reset(); play();
+    }));
+    guardIn.addEventListener('change', () => { const was = started; reset(); if (was) play(); });
+    playBtn.addEventListener('click', play);
+    $('[data-gsr-step]').addEventListener('click', async () => {
+      playing = false; await busy;
+      if (i >= steps().length) reset();
+      started = true; playBtn.textContent = '▶ Resume';
+      await (busy = stepOnce(run));
+    });
+    $('[data-gsr-reset]').addEventListener('click', reset);
+    reset();
+    if (!reduce && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && !started) { io.disconnect(); play(); } }, { threshold: 0.3 });
+      io.observe($('.gsr-flow'));
+    }
+  }
+</script>
+
+<style is:global>
+  .gsr { margin-top: 1rem; display: grid; gap: .7rem; container-type: inline-size; }
+  .gsr-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+  .gsr-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .gsr-chip { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .gsr-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .gsr-guard { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .8rem .35rem .4rem; border-radius: 999px; border: 1.5px solid #107c10; background: var(--pastel-green); font-size: .86rem; font-weight: 700; cursor: pointer; user-select: none; }
+  .gsr-guard[data-off='true'] { border-color: #e5484d; background: #fde7e9; color: #a4262c; }
+  [data-theme='dark'] .gsr-guard[data-off='true'] { background: #3a1418; color: #ff9aa0; }
+  .gsr-guard input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .gsr-sw { position: relative; width: 2.4rem; height: 1.35rem; border-radius: 999px; background: #e5484d; transition: background .2s; }
+  .gsr-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: calc(1.35rem - 6px); height: calc(1.35rem - 6px); border-radius: 999px; background: #fff; transition: transform .2s; }
+  .gsr-guard input:checked + .gsr-sw { background: #107c10; }
+  .gsr-guard input:checked + .gsr-sw::after { transform: translateX(1.05rem); }
+  .gsr-guard input:focus-visible + .gsr-sw { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .gsr-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .gsr-btn { min-height: 40px; padding: .45rem .9rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); font-size: .88rem; font-weight: 700; cursor: pointer; }
+  .gsr-btn:hover { border-color: var(--accent); }
+  .gsr-play { background: #0078d4; border-color: #0078d4; color: #fff; }
+  .gsr-count { margin-left: auto; font-size: .8rem; font-weight: 700; color: var(--text-muted); }
+  .gsr-q { margin: 0; padding: .6rem .85rem; border-radius: 14px; background: #0078d4; color: #fff; font-weight: 700; justify-self: end; max-width: 100%; }
+  .gsr-flow { position: relative; display: grid; gap: .55rem; }
+  .gsr-row, .gsr-lanes, .gsr-out { display: grid; gap: .55rem; }
+  @container (min-width: 600px) { .gsr-row, .gsr-lanes, .gsr-out { grid-template-columns: 1fr 1fr; } }
+  .gsr-box { min-width: 0; padding: .6rem .7rem; border-radius: 14px; border: 1.5px solid var(--card-line); background: var(--card); transition: border-color .3s, box-shadow .3s, opacity .3s; }
+  .gsr-box[data-on='true'] { border-color: #0078d4; box-shadow: 0 0 0 4px rgb(0 120 212 / .14); }
+  .gsr-h { margin: 0 0 .4rem; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+  .gsr-rw code, .gsr-vec { display: block; font: .78rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: none !important; border: 0 !important; padding: 0 !important; color: #8a5cf6; overflow-wrap: anywhere; min-height: 1.1rem; }
+  .gsr-filters { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+  .gsr-filters span { padding: .15rem .5rem; border-radius: 999px; background: var(--pastel-yellow); font-size: .72rem; font-weight: 700; animation: gsr-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
+  .gsr-bin ul, .gsr-list { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; min-height: 2rem; }
+  .gsr-card { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .1rem .45rem; padding: .3rem .5rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--bg); font-size: .78rem; animation: gsr-drop .4s cubic-bezier(.3, 1.4, .5, 1); transition: opacity .3s, background .3s; }
+  .gsr-card:not(:has(.gsr-n)) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .gsr-ic { font-size: 1.15rem; }
+  .gsr-nm { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .gsr-nm b { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gsr-nm small { font-size: .66rem; color: var(--text-muted); }
+  .gsr-card em { font-style: normal; font-weight: 800; }
+  .gsr-sc, .gsr-why { grid-column: 1 / -1; justify-self: end; font-style: normal; font: 700 .66rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-muted); }
+  .gsr-why { color: #d13438; }
+  .gsr-bin .gsr-card { opacity: .75; background: #fde7e9; } .gsr-bin .gsr-nm b { text-decoration: line-through; }
+  [data-theme='dark'] .gsr-bin .gsr-card { background: #3a1418; }
+  .gsr-card[data-top] { border-color: #107c10; background: var(--pastel-green); }
+  .gsr-card[data-dim] { opacity: .45; }
+  .gsr-card.gsr-hl { box-shadow: 0 0 0 3px #0078d4; }
+  .gsr-n { font: 900 .78rem ui-monospace, SFMono-Regular, Menlo, monospace; color: #107c10; }
+  .gsr-none { font-size: .78rem; color: var(--text-muted); font-style: italic; }
+  .gsr-alone { margin: .4rem 0 0; font-size: .74rem; font-weight: 700; min-height: 1rem; }
+  .gsr-alone[data-ok='true'] { color: #107c10; } .gsr-alone[data-ok='false'] { color: #d13438; }
+  .gsr-h span { color: var(--accent); }
+  .gsr-prompt { background: #0b1526; border-color: #0b1526; }
+  .gsr-prompt .gsr-h { color: #8fe3f0; }
+  .gsr-prompt pre { margin: 0; min-height: 4.5rem; font: .74rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe3ff; white-space: pre-wrap; overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+  .gsr-ans { margin: 0; padding: .55rem .7rem; border-radius: 14px 14px 14px 4px; background: var(--pastel-grey); font-size: .84rem; line-height: 1.5; min-height: 2.4rem; }
+  .gsr-cite { display: inline-block; min-width: 1rem; padding: 0 .2rem; margin: 0 .1rem; border-radius: 5px; background: #0078d4; color: #fff; font-size: .62rem; line-height: 1rem; text-align: center; font-weight: 800; cursor: help; vertical-align: .35em; }
+  .gsr-check { margin-top: .45rem; padding: .4rem .6rem; border-radius: 10px; font-size: .78rem; font-weight: 700; animation: gsr-pop .35s; }
+  .gsr-check[data-ok='true'] { background: var(--pastel-green); color: #107c10; }
+  .gsr-check[data-ok='false'] { background: #fde7e9; color: #a4262c; }
+  [data-theme='dark'] .gsr-check[data-ok='false'] { background: #3a1418; color: #ff9aa0; }
+  .gsr-check ul { margin: .25rem 0 0; padding-left: 1.1rem; list-style: disc; font-weight: 600; }
+  .gsr-flow[data-off] .gsr-box:not([data-box='answer']) { opacity: .25; filter: grayscale(1); }
+  .gsr-off { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) rotate(-6deg); padding: .4rem 1rem; border-radius: 10px; border: 3px solid #e5484d; color: #d13438; background: var(--card); font-weight: 900; font-size: 1.1rem; text-transform: uppercase; letter-spacing: .05em; animation: gsr-stamp .45s cubic-bezier(.3, 1.6, .5, 1); }
+  .gsr-off[hidden] { display: none; }
+  .gsr-cap { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem 1rem; border-radius: 14px; background: var(--pastel-blue); border-left: 5px solid var(--accent); min-height: 3.4rem; }
+  .gsr-cap p { margin: 0; line-height: 1.5; }
+  .gsr-cap span { flex: none; padding: .1rem .55rem; border-radius: 999px; background: var(--card); font-size: .74rem; font-weight: 800; white-space: nowrap; }
+  .gsr-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .9rem 1.1rem; border-radius: 16px; border: 2px solid #107c10; background: var(--pastel-green); animation: gsr-pop .4s; }
+  .gsr-end[hidden] { display: none; }
+  .gsr-end[data-tone='bad'] { border-color: #e5484d; background: #fde7e9; }
+  [data-theme='dark'] .gsr-end[data-tone='bad'] { background: #3a1418; }
+  @keyframes gsr-drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
+  @keyframes gsr-pop { from { opacity: 0; transform: scale(.9); } }
+  @keyframes gsr-stamp { from { opacity: 0; transform: translate(-50%, -50%) rotate(-6deg) scale(2); } }
+  @media (prefers-reduced-motion: reduce) { .gsr *, .gsr *::after { animation: none !important; transition: none !important; } }
+</style>

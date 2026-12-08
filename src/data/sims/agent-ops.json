@@ -1,0 +1,121 @@
+{
+  "id": "agent-ops",
+  "title": "Run the agent in production on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Black Friday: 10× traffic, a new prompt to release, and a support ticket saying “the bot lied”. You need to see, test and afford every run.",
+    "functional": [
+      "Trace every run: model calls, tool calls, results",
+      "Evaluate a new prompt before it ships",
+      "Serve repeated questions from cache",
+      "Stay inside the token quota at peak"
+    ],
+    "nonFunctional": [
+      { "label": "Runs traced", "target": "100%" },
+      { "label": "Cost per chat", "target": "< $0.01" },
+      { "label": "429s at peak", "target": "< 0.1%" },
+      { "label": "Regressions shipped", "target": "0" }
+    ]
+  },
+  "services": [
+    { "id": "shopper", "name": "Shoppers", "icon": "📱", "service": "Web / iOS / Android", "role": "10× traffic today.", "why": "Peak sets your capacity.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "apim", "name": "AI gateway", "icon": "🚪", "service": "Azure API Management", "role": "Semantic cache, token metrics, limits.", "why": "Cheapest call is the one you skip.", "x": 290, "y": 300 },
+    { "id": "redis", "name": "Semantic cache", "icon": "⚡", "service": "Azure Managed Redis", "role": "Stores answers by meaning.", "why": "Return policy asked 5,000 times.", "x": 290, "y": 500 },
+    { "id": "agent", "name": "Shopping agent", "icon": "🧠", "service": "Foundry Agent Service", "role": "Runs the loop.", "why": "Emits a span per step.", "x": 520, "y": 300 },
+    { "id": "small", "name": "Small model", "icon": "🐇", "service": "Azure OpenAI (mini)", "role": "Rewrite, route, classify.", "why": "Easy steps cost less.", "x": 520, "y": 90 },
+    { "id": "large", "name": "Large model", "icon": "🐘", "service": "Azure OpenAI", "role": "Hard comparisons.", "why": "Used only where it matters.", "x": 780, "y": 90 },
+    { "id": "appi", "name": "Traces & metrics", "icon": "📊", "service": "Application Insights", "role": "Spans, tokens, errors.", "why": "Replay any odd answer.", "x": 780, "y": 300 },
+    { "id": "eval", "name": "Evaluations", "icon": "🧪", "service": "Foundry evaluations", "role": "Scores test sets per version.", "why": "Numbers decide releases.", "x": 780, "y": 500 }
+  ],
+  "links": [
+    { "from": "shopper", "to": "apim" },
+    { "from": "apim", "to": "redis" },
+    { "from": "apim", "to": "agent" },
+    { "from": "agent", "to": "small" },
+    { "from": "agent", "to": "large" },
+    { "from": "agent", "to": "appi" },
+    { "from": "appi", "to": "eval" }
+  ],
+  "build": [
+    {
+      "service": "apim", "blade": "AI gateway policies", "deploySecs": 3,
+      "fields": [
+        { "key": "cache", "label": "llm-semantic-cache for general questions", "type": "toggle", "default": true, "why": "Never for personal questions like order status." },
+        { "key": "metrics", "label": "llm-emit-token-metric", "type": "toggle", "default": true, "why": "Tokens per shopper, per feature." }
+      ]
+    },
+    {
+      "service": "agent", "blade": "Agent settings", "deploySecs": 2,
+      "fields": [
+        { "key": "router", "label": "Easy steps on the small model", "type": "toggle", "default": true, "why": "Rewrite and routing don't need the big model." },
+        { "key": "tracing", "label": "Tracing to Application Insights", "type": "toggle", "default": true, "why": "One trace per run." }
+      ]
+    },
+    {
+      "service": "eval", "blade": "Release gate", "deploySecs": 2,
+      "fields": [
+        { "key": "gate", "label": "Block release if any score drops", "type": "toggle", "default": true, "why": "Regressions caught before shoppers see them." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "tokens", "label": "Tokens", "unit": "per chat" },
+    { "id": "spans", "label": "Trace spans", "unit": "per chat" }
+  ],
+  "run": {
+    "request": "“Gift for dad under $50?” on Black Friday",
+    "hops": [
+      { "from": "shopper", "to": "apim", "label": "Chat", "ms": 40, "cost": 0.01, "values": { "spans": 1 }, "note": "Token metric recorded." },
+      { "from": "apim", "to": "redis", "label": "Cache lookup", "ms": 8, "cost": 0.01, "note": "Personal-ish: miss." },
+      { "from": "apim", "to": "agent", "label": "Start run", "ms": 20, "cost": 0.01, "values": { "spans": 1 }, "note": "Run ID r_9f2." },
+      { "from": "agent", "to": "small", "label": "Rewrite", "ms": 250, "cost": 0.2, "values": { "tokens": 300, "spans": 1 }, "note": "Cheap model." },
+      { "from": "agent", "to": "large", "label": "Compare 3 gifts", "ms": 900, "cost": 3.0, "values": { "tokens": 1400, "spans": 1 }, "note": "Big model only here." },
+      { "from": "agent", "to": "appi", "label": "Trace", "ms": 5, "cost": 0.01, "values": { "spans": 2 }, "note": "Replayable." },
+      { "from": "apim", "to": "shopper", "label": "3 gift ideas", "ms": 30, "cost": 0.01, "note": "Done." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "faq", "label": "5,000 ask the return policy", "icon": "⚡", "kind": "feature",
+      "effect": { "type": "slow", "at": 1, "addMs": 1800, "tone": "red", "sound": "error", "message": "Full runs every time: 5,000 × 2,000 tokens." },
+      "guard": { "field": "apim.cache", "equals": true, "effect": { "type": "skip", "at": 1, "skip": [2, 3, 4, 5], "tone": "green", "sound": "coin", "message": "Cache hit: 0 model tokens." } }
+    },
+    {
+      "id": "peak", "label": "Black Friday peak", "icon": "📈", "kind": "failure",
+      "effect": { "type": "block", "at": 4, "status": 429, "tone": "red", "sound": "error", "message": "Every step on the big model: quota gone, 429s." },
+      "guard": { "field": "agent.router", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 300, "tone": "amber", "sound": "whoosh", "message": "Easy steps on the small model: inside quota, a bit slower." } }
+    },
+    {
+      "id": "ticket", "label": "“The bot lied to me”", "icon": "🎫", "kind": "failure",
+      "effect": { "type": "skip", "at": 5, "skip": [5], "tone": "red", "sound": "error", "message": "No trace. Nobody can tell what happened." },
+      "guard": { "field": "agent.tracing", "equals": true, "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "green", "sound": "coin", "message": "Trace r_9f2: the stock tool timed out; fix found in 5 minutes." } }
+    },
+    {
+      "id": "release", "label": "New prompt v2 ships", "icon": "🚦", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "v2 broke “where is my order”. Shoppers found it first." },
+      "guard": { "field": "eval.gate", "equals": true, "effect": { "type": "block", "at": 4, "status": 409, "tone": "green", "sound": "coin", "message": "Eval gate: tool score dropped, release blocked." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "faq", "userSees": "High bill", "why": "Same answer computed 5,000×", "fix": "Semantic cache" },
+    { "toggle": "peak", "userSees": "429 errors", "why": "Big model for every step", "fix": "Route easy steps to a small model" },
+    { "toggle": "ticket", "userSees": "Unresolved complaints", "why": "No tracing", "fix": "One trace per run" },
+    { "toggle": "release", "userSees": "New bugs", "why": "No eval before release", "fix": "Eval gate" }
+  ],
+  "deploy": {
+    "costWarning": "Set budget alerts on model deployments before load testing.",
+    "steps": [
+      "Add semantic cache and token metric policies in API Management.",
+      "Deploy a small and a large model; route by step.",
+      "Turn on tracing to Application Insights.",
+      "Create an evaluation with a fixed test set.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Semantic cache policy", "href": "https://learn.microsoft.com/azure/api-management/llm-semantic-cache-lookup-policy" },
+      { "label": "Trace agents in Foundry", "href": "https://learn.microsoft.com/azure/foundry/observability/concepts/trace-agent-concept" },
+      { "label": "AI gateway capabilities", "href": "https://learn.microsoft.com/azure/api-management/genai-gateway-capabilities" }
+    ]
+  }
+}

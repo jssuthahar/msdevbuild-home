@@ -1,0 +1,122 @@
+{
+  "id": "agent-memory",
+  "title": "Agent memory and privacy on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "“Reorder my usual coffee.” The agent must remember what Maya allowed, forget what she asks, and never leak it into logs.",
+    "functional": [
+      "Keep the current chat (short-term memory)",
+      "Remember preferences the shopper allowed (long-term)",
+      "Delete on request, with an audit record",
+      "Keep personal data out of logs"
+    ],
+    "nonFunctional": [
+      { "label": "Context per call", "target": "≤ 4k tokens" },
+      { "label": "Delete completes", "target": "< 1 min" },
+      { "label": "PII in logs", "target": "0" },
+      { "label": "Memory read", "target": "< 20 ms" }
+    ]
+  },
+  "services": [
+    { "id": "shopper", "name": "Shopper app", "icon": "📱", "service": "Web / iOS / Android", "role": "Chat and “What I remember” page.", "why": "Shoppers see and delete their memory.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "agent", "name": "Shopping agent", "icon": "🧠", "service": "Foundry Agent Service", "role": "Loads only relevant memory.", "why": "Less context = cheaper and safer.", "x": 330, "y": 300 },
+    { "id": "model", "name": "Language model", "icon": "✨", "service": "Azure OpenAI in Foundry", "role": "Uses memory, summarises old turns.", "why": "Never trained on personal data.", "x": 330, "y": 90 },
+    { "id": "threads", "name": "Threads", "icon": "💬", "service": "Azure Cosmos DB", "role": "Short-term chat history with TTL.", "why": "Old chats expire on their own.", "x": 620, "y": 120 },
+    { "id": "profile", "name": "Profile memory", "icon": "👤", "service": "Azure Cosmos DB", "role": "Size, postcode, “my usual”.", "why": "Small facts, consent flag, deletable.", "x": 620, "y": 320 },
+    { "id": "logs", "name": "Traces", "icon": "📊", "service": "Application Insights", "role": "Run traces for support.", "why": "Must not hold addresses or cards.", "x": 620, "y": 510 },
+    { "id": "kv", "name": "Keys", "icon": "🗝️", "service": "Azure Key Vault", "role": "Encryption keys.", "why": "Customer data encrypted with managed keys.", "x": 880, "y": 320 }
+  ],
+  "links": [
+    { "from": "shopper", "to": "agent" },
+    { "from": "agent", "to": "model" },
+    { "from": "agent", "to": "threads" },
+    { "from": "agent", "to": "profile" },
+    { "from": "agent", "to": "logs" },
+    { "from": "profile", "to": "kv" }
+  ],
+  "build": [
+    {
+      "service": "threads", "blade": "Create Cosmos DB container: threads", "deploySecs": 2,
+      "fields": [
+        { "key": "ttl", "label": "Time to live", "type": "select", "default": "30 days", "options": ["30 days", "Never expire"], "why": "Old chats delete themselves." },
+        { "key": "summarise", "label": "Summarise turns older than 10", "type": "toggle", "default": true, "why": "Keeps context small." }
+      ]
+    },
+    {
+      "service": "profile", "blade": "Create Cosmos DB container: profile", "deploySecs": 2,
+      "fields": [
+        { "key": "consent", "label": "Write only with consent flag", "type": "toggle", "default": true, "why": "No silent memory." },
+        { "key": "delete", "label": "delete_memory tool enabled", "type": "toggle", "default": true, "why": "“Forget me” really deletes." }
+      ]
+    },
+    {
+      "service": "logs", "blade": "Configure tracing", "deploySecs": 2,
+      "fields": [
+        { "key": "redact", "label": "Redact PII before export", "type": "toggle", "default": true, "why": "Support sees what happened, not who." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "ctx", "label": "Context sent", "unit": "tokens" },
+    { "id": "pii", "label": "PII in logs", "unit": "fields" }
+  ],
+  "run": {
+    "request": "“Reorder my usual coffee.”",
+    "hops": [
+      { "from": "shopper", "to": "agent", "label": "Chat", "ms": 40, "cost": 0.01, "note": "Signed-in request." },
+      { "from": "agent", "to": "threads", "label": "Last 10 turns + summary", "ms": 12, "cost": 0.02, "values": { "ctx": 1200 }, "note": "Short-term memory, trimmed." },
+      { "from": "agent", "to": "profile", "label": "coffee: HR-1KG, 500 g ok", "ms": 10, "cost": 0.02, "values": { "ctx": 80 }, "note": "Only coffee-related memory." },
+      { "from": "agent", "to": "model", "label": "Plan with memory", "ms": 700, "cost": 1.5, "values": { "ctx": 600 }, "note": "“The usual” resolved." },
+      { "from": "agent", "to": "logs", "label": "Trace (masked)", "ms": 5, "cost": 0.01, "note": "user=u_42, address=***" },
+      { "from": "agent", "to": "shopper", "label": "Hill Roast 500 g ×2?", "ms": 30, "cost": 0.01, "note": "Asks before swapping." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "long", "label": "Chat is 300 turns long", "icon": "📜", "kind": "failure",
+      "effect": { "type": "slow", "at": 1, "addMs": 2500, "tone": "red", "sound": "error", "message": "60,000 tokens of history sent every call. Slow and expensive." },
+      "guard": { "field": "threads.summarise", "equals": true, "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "Older turns summarised: 1,200 tokens." } }
+    },
+    {
+      "id": "silent", "label": "Agent saves a health detail it overheard", "icon": "🩺", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "red", "sound": "error", "message": "“Has diabetes” saved without asking. Privacy incident." },
+      "guard": { "field": "profile.consent", "equals": true, "effect": { "type": "block", "at": 2, "status": 403, "tone": "green", "sound": "coin", "message": "No consent flag: write refused." } }
+    },
+    {
+      "id": "forget", "label": "Shopper says “forget me”", "icon": "🧹", "kind": "feature",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "red", "sound": "error", "message": "No delete tool: the model said “done”, the data stayed." },
+      "guard": { "field": "profile.delete", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 30, "tone": "green", "sound": "coin", "message": "Deleted with an audit record. Next run loads nothing." } }
+    },
+    {
+      "id": "leak", "label": "Support exports traces", "icon": "📤", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "Addresses and phone numbers in a spreadsheet." },
+      "guard": { "field": "logs.redact", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "green", "sound": "coin", "message": "Masked: the trace shows steps, not people." } }
+    },
+    {
+      "id": "stale", "label": "Chat from 2 years ago", "icon": "🕰️", "kind": "failure",
+      "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "red", "sound": "error", "message": "Old chats kept forever, with old addresses." },
+      "guard": { "field": "threads.ttl", "equals": "30 days", "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "Expired after 30 days by TTL." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "long", "userSees": "Slow, costly replies", "why": "Whole history every call", "fix": "Summarise old turns" },
+    { "toggle": "silent", "userSees": "Creepy memory", "why": "Saved without consent", "fix": "Consent flag on writes" },
+    { "toggle": "forget", "userSees": "Broken promise", "why": "No real delete", "fix": "delete_memory tool + audit" },
+    { "toggle": "leak", "userSees": "Data exposure", "why": "PII in traces", "fix": "Redact before export" },
+    { "toggle": "stale", "userSees": "Old data kept", "why": "No retention rule", "fix": "TTL on threads" }
+  ],
+  "deploy": {
+    "costWarning": "Use fake profiles only. Delete the resource group when done.",
+    "steps": [
+      "Create Cosmos DB containers for threads (TTL) and profile.",
+      "Add a consent flag and a delete_memory tool to the agent.",
+      "Turn on tracing with PII redaction.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Memory in Foundry Agent Service", "href": "https://learn.microsoft.com/azure/foundry/agents/concepts/what-is-memory" },
+      { "label": "Cosmos DB time to live", "href": "https://learn.microsoft.com/azure/cosmos-db/nosql/time-to-live" }
+    ]
+  }
+}

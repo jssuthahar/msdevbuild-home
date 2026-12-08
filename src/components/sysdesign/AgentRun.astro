@@ -9,11 +9,12 @@
  * Boxes share ids and x/y (1000 × 640) with ArchFlow, so the Build it game uses the same layout.
  */
 import type { AgentDesign } from '../../data/system-design/ai-shopping-agent/types';
-interface Props { design: AgentDesign }
-const { design } = Astro.props;
+interface Props { design: AgentDesign; only?: string[] }
+const { design, only } = Astro.props;
+const scenarios = only ? only.map((id) => design.scenarios.find((s) => s.id === id)!).filter(Boolean) : design.scenarios;
 const W = 1000, H = 640;
 const pairs = new Map<string, [string, string]>();
-for (const s of design.scenarios) for (const st of s.steps) {
+for (const s of scenarios) for (const st of s.steps) {
   const k = [st.from, st.to].sort().join('|');
   if (!pairs.has(k)) pairs.set(k, [st.from, st.to]);
 }
@@ -24,14 +25,14 @@ const KIND = [
   ['data', '🗂️', 'Memory'], ['guard', '🛡️', 'Safety check'], ['ask', '🙋', 'Asks shopper'],
 ];
 const client = {
-  scenarios: design.scenarios,
+  scenarios,
   pos: Object.fromEntries(design.nodes.map((n) => [n.id, [(n.x / W) * 100, (n.y / H) * 100]])),
 };
 ---
 <div class="agr" data-agr data-json={JSON.stringify(client)}>
   <div class="agr-top">
     <div class="agr-scn" role="radiogroup" aria-label="Pick a shopper request">
-      {design.scenarios.map((s, i) => (
+      {scenarios.map((s, i) => (
         <button type="button" role="radio" class="agr-chip" data-agr-scn={s.id} aria-checked={i === 0 ? 'true' : 'false'}>
           <span aria-hidden="true">{s.icon}</span> {s.title}
         </button>
@@ -43,14 +44,14 @@ const client = {
       <span>🛡️ Guardrails <b data-agr-guardtxt>ON</b></span>
     </label>
   </div>
-  <p class="agr-teach" data-agr-teach>{design.scenarios[0].teaches}</p>
+  <p class="agr-teach" data-agr-teach>{scenarios[0].teaches}</p>
 
   <div class="agr-ctl">
     <button type="button" class="agr-btn agr-play" data-agr-play>▶ Play the run</button>
     <button type="button" class="agr-btn" data-agr-step>⏭ One step</button>
     <button type="button" class="agr-btn" data-agr-reset>↺ Reset</button>
     <button type="button" class="agr-btn" data-agr-speed aria-label="Speed">1×</button>
-    <span class="agr-count" data-agr-count>Step 0 of {design.scenarios[0].steps.length}</span>
+    <span class="agr-count" data-agr-count>Step 0 of {scenarios[0].steps.length}</span>
   </div>
 
   <dl class="agr-meters" aria-label="Run meters">

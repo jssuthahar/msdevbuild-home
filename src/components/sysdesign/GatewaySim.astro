@@ -1,0 +1,375 @@
+---
+/**
+ * Live LLM gateway simulation (AIS-102, animation first). Three apps send continuous traffic
+ * through a gateway with six policy switches to three model backends. Requests are dots on a
+ * canvas: green = answered, purple = cache hit, amber = 429 for an app over its quota,
+ * red = error for everyone, black = blocked at the gateway. Counters cover the last 5 seconds.
+ * Scenarios change traffic, attacks and outages; policies can be flipped at any time.
+ * Global styles with the `gws-` prefix (the script draws and updates them).
+ */
+import type { GwScenario, GwPolicy } from '../../data/system-design/llm-gateway/types';
+interface Props { scenarios: GwScenario[]; only?: string[] }
+const { scenarios: all, only } = Astro.props;
+const scenarios = only ? only.map((id) => all.find((s) => s.id === id)!).filter(Boolean) : all;
+const POL: [GwPolicy, string, string][] = [
+  ['auth', '🔑', 'Auth'], ['limit', '🎟️', 'Token limit'], ['cache', '⚡', 'Semantic cache'],
+  ['safety', '🛡️', 'Content safety'], ['router', '🔀', 'Router'], ['metrics', '📈', 'Token metrics'],
+];
+const APPS = [['shop', '🛍️', 'Shop agent'], ['support', '🎧', 'Support bot'], ['batch', '📊', 'Batch job'], ['leak', '🕵️', 'Leaked key']];
+const BACK = [['ptu', '🏎️', 'PTU', 'reserved · East US 2'], ['east', '☁️', 'Pay-as-you-go', 'East US 2'], ['sweden', '☁️', 'Pay-as-you-go', 'Sweden Central']];
+---
+<div class="gws" data-gws data-json={JSON.stringify(scenarios)}>
+  <div class="gws-top">
+    <div class="gws-chips" role="radiogroup" aria-label="Traffic scenario">
+      {scenarios.map((s, i) => <button type="button" role="radio" class="gws-chip" data-gws-scn={s.id} aria-checked={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{s.icon}</span> {s.title}</button>)}
+    </div>
+    <button type="button" class="gws-pause" data-gws-pause>⏸ Pause</button>
+  </div>
+  <p class="gws-teach" data-gws-teach>{scenarios[0].teaches}</p>
+
+  <div class="gws-scroll">
+    <div class="gws-stage" data-gws-stage>
+      <canvas data-gws-canvas aria-hidden="true"></canvas>
+      <div class="gws-col gws-apps">
+        {APPS.map(([id, ic, n]) => <div class="gws-box gws-app" data-app={id}><span aria-hidden="true">{ic}</span><b>{n}</b><small data-rate={id}>0 req/s</small></div>)}
+      </div>
+      <div class="gws-gw" data-gw>
+        <p class="gws-gw-h">🚪 AI gateway <small>API Management</small></p>
+        {POL.map(([id, ic, n]) => <button type="button" class="gws-pol" data-pol={id} aria-pressed="true"><span aria-hidden="true">{ic}</span>{n}<i data-polc={id}></i></button>)}
+      </div>
+      <div class="gws-col gws-backs">
+        {BACK.map(([id, ic, n, r]) => <div class="gws-box gws-back" data-back={id}><span aria-hidden="true">{ic}</span><b>{n}</b><small>{r}</small><span class="gws-load"><i data-load={id}></i></span></div>)}
+      </div>
+    </div>
+  </div>
+
+  <dl class="gws-meters">
+    <div><dt>✅ Answered</dt><dd data-m="ok">0%</dd></div>
+    <div data-tone="bad"><dt>❌ Errors to users</dt><dd data-m="err">0%</dd></div>
+    <div data-tone="warn"><dt>🎟️ 429 to over-quota app</dt><dd data-m="lim">0</dd></div>
+    <div data-tone="cache"><dt>⚡ Cache hits</dt><dd data-m="hit">0%</dd></div>
+    <div><dt>🛡️ Attacks blocked / reached</dt><dd data-m="atk">0 / 0</dd></div>
+    <div><dt>⏱ p95 latency</dt><dd data-m="p95">0 ms</dd></div>
+    <div><dt>💲 Pay-as-you-go</dt><dd data-m="cost">$0/h</dd></div>
+  </dl>
+  <div class="gws-share">
+    <p class="gws-h">Token share by app <small data-gws-metrics>(token metrics on)</small></p>
+    <div class="gws-bar" data-share></div>
+    <p class="gws-legend"><span class="sw-shop"></span>Shop <span class="sw-support"></span>Support <span class="sw-batch"></span>Batch <span class="sw-leak"></span>Leaked key</p>
+  </div>
+  <p class="gws-log" data-gws-log aria-live="polite">Traffic is flowing. Flip a policy off to see what it was doing.</p>
+</div>
+
+<script>
+  type Scn = { id: string; icon: string; title: string; teaches: string; rates: Record<string, number>; faq: number; attack: number; down?: string[]; off?: string[] };
+  type Out = 'ok' | 'hit' | 'lim' | 'err' | 'blk';
+  type Ev = { t: number; app: string; out: Out; lat: number; tok: number; back?: string; attack: boolean; unauth: boolean };
+  type P = { pts: [number, number][]; seg: number; f: number; color: string; x?: boolean };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CAP: Record<string, number> = { ptu: 6, east: 9, sweden: 9 }; // requests per second each backend can take
+  const QUOTA: Record<string, number> = { shop: 10, support: 6, batch: 4, leak: 0 }; // per-app req/s budget under the token limit
+  const TOK = 1500, PRICE = 5 / 1e6;
+  const COLOR: Record<Out, string> = { ok: '#10b981', hit: '#8a5cf6', lim: '#f5a524', err: '#e5484d', blk: '#1b1f24' };
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-gws]')) {
+    const scns: Scn[] = JSON.parse(root.dataset.json!);
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const stage = $('[data-gws-stage]'), canvas = $<HTMLCanvasElement>('[data-gws-canvas]'), ctx = canvas.getContext('2d')!;
+    const pol: Record<string, boolean> = { auth: true, limit: true, cache: true, safety: true, router: true, metrics: true };
+    let scn = scns[0], paused = false, evs: Ev[] = [], parts: P[] = [], acc: Record<string, number> = {}, lastLog = 0, visible = false;
+    const pos: Record<string, [number, number]> = {};
+
+    function measure() {
+      const r = stage.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      canvas.width = r.width * dpr; canvas.height = r.height * dpr; canvas.style.width = `${r.width}px`; canvas.style.height = `${r.height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const at = (el: Element, side: 'l' | 'r' | 'c') => { const b = el.getBoundingClientRect(); return [side === 'l' ? b.left - r.left : side === 'r' ? b.right - r.left : (b.left + b.right) / 2 - r.left, (b.top + b.bottom) / 2 - r.top] as [number, number]; };
+      root.querySelectorAll('[data-app]').forEach((el) => (pos[`a-${(el as HTMLElement).dataset.app}`] = at(el, 'r')));
+      root.querySelectorAll('[data-back]').forEach((el) => (pos[`b-${(el as HTMLElement).dataset.back}`] = at(el, 'l')));
+      const g = $('[data-gw]').getBoundingClientRect();
+      pos.gin = [g.left - r.left, (g.top + g.bottom) / 2 - r.top]; pos.gout = [g.right - r.left, (g.top + g.bottom) / 2 - r.top];
+    }
+
+    function setScenario(s: Scn) {
+      scn = s; evs = []; parts = []; acc = {};
+      Object.keys(pol).forEach((k) => (pol[k] = !(s.off ?? []).includes(k)));
+      paintPolicies();
+      root.querySelectorAll<HTMLElement>('[data-gws-scn]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.gwsScn === s.id)));
+      root.querySelectorAll<HTMLElement>('[data-back]').forEach((b) => (b.dataset.down = String((s.down ?? []).includes(b.dataset.back!))));
+      root.querySelectorAll<HTMLElement>('[data-app]').forEach((b) => { const r = s.rates[b.dataset.app!] ?? 0; b.dataset.idle = String(!r); root.querySelector(`[data-rate="${b.dataset.app}"]`)!.textContent = `${r} req/s`; });
+      $('[data-gws-teach]').textContent = s.teaches;
+      log(s.off?.length ? `Starts with ${s.off.join(', ')} off. Turn it back on and compare.` : 'Traffic is flowing. Flip a policy off to see what it was doing.');
+      requestAnimationFrame(measure);
+    }
+    function paintPolicies() {
+      root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.setAttribute('aria-pressed', String(pol[b.dataset.pol!])));
+      $('[data-gws-metrics]').textContent = pol.metrics ? '(token metrics on)' : '(token metrics off: no data)';
+      root.querySelector<HTMLElement>('.gws-share')!.dataset.off = String(!pol.metrics);
+    }
+    function flash(p: string) { const el = root.querySelector<HTMLElement>(`[data-pol="${p}"]`); if (!el) return; el.classList.remove('gws-hit'); void el.offsetWidth; el.classList.add('gws-hit'); }
+    function log(t: string) { $('[data-gws-log]').textContent = t; }
+
+    function handle(app: string, now: number, perApp: Record<string, number>, perBack: Record<string, number>) {
+      const unauth = app === 'leak', attack = Math.random() < scn.attack, faq = Math.random() < scn.faq;
+      const ev: Ev = { t: now, app, out: 'ok', lat: 0, tok: TOK, attack, unauth };
+      const path: [number, number][] = [pos[`a-${app}`], pos.gin];
+      const finish = (out: Out, lat: number, back?: string) => {
+        ev.out = out; ev.lat = lat; ev.back = back;
+        if (back) path.push(pos.gout, pos[`b-${back}`], pos.gout);
+        path.push(pos.gin, pos[`a-${app}`]);
+        if (!reduce && path.every(Boolean)) parts.push({ pts: path.slice(), seg: 0, f: 0, color: COLOR[out], x: out === 'blk' });
+        evs.push(ev);
+      };
+      if (unauth && pol.auth) { flash('auth'); return finish('blk', 5); }
+      if (attack && pol.safety) { flash('safety'); return finish('blk', 60); }
+      if (faq && !attack && pol.cache) { flash('cache'); ev.tok = 0; return finish('hit', 40); }
+      perApp[app] = (perApp[app] ?? 0) + 1;
+      if (pol.limit && perApp[app] > (QUOTA[app] ?? 0)) { flash('limit'); ev.tok = 0; return finish('lim', 10); }
+      const order = pol.router ? ['ptu', 'east', 'sweden'] : ['east'];
+      for (const b of order) {
+        if ((scn.down ?? []).includes(b)) continue;
+        if ((perBack[b] ?? 0) >= CAP[b]) continue;
+        perBack[b] = (perBack[b] ?? 0) + 1;
+        if (pol.router && b !== 'ptu') flash('router');
+        return finish('ok', (b === 'ptu' ? 600 : 900) + (b === 'sweden' ? 120 : 0), b);
+      }
+      ev.tok = 0;
+      return finish('err', pol.router ? 30000 : 30000, (scn.down ?? []).includes('east') && !pol.router ? 'east' : undefined);
+    }
+
+    // Traffic: every 100 ms spawn rate × 0.1 requests per app; capacity counters reset each second.
+    let perApp: Record<string, number> = {}, perBack: Record<string, number> = {}, sec = 0;
+    setInterval(() => {
+      if (paused || !visible) return;
+      const now = performance.now();
+      if (now - sec > 1000) { sec = now; perApp = {}; perBack = {}; }
+      for (const [app, r] of Object.entries(scn.rates)) {
+        acc[app] = (acc[app] ?? 0) + r * 0.1;
+        while (acc[app] >= 1) { acc[app]--; handle(app, now, perApp, perBack); }
+      }
+      evs = evs.filter((e) => now - e.t < 5000);
+      stats(now);
+    }, 100);
+
+    function stats(now: number) {
+      const n = evs.length || 1;
+      const user = evs.filter((e) => !e.unauth && !e.attack);
+      const un = user.length || 1;
+      const cnt = (o: Out, list = user) => list.filter((e) => e.out === o).length;
+      const pct = (x: number, d: number) => `${Math.round((x / d) * 100)}%`;
+      $('[data-m="ok"]').textContent = pct(cnt('ok') + cnt('hit'), un);
+      $('[data-m="err"]').textContent = pct(cnt('err'), un);
+      $('[data-m="lim"]').textContent = String(cnt('lim'));
+      $('[data-m="hit"]').textContent = pct(cnt('hit'), un);
+      const atk = evs.filter((e) => e.attack);
+      $('[data-m="atk"]').textContent = `${atk.filter((e) => e.out === 'blk').length} / ${atk.filter((e) => e.out !== 'blk').length}`;
+      const lats = user.filter((e) => e.out === 'ok' || e.out === 'hit').map((e) => e.lat).sort((a, b) => a - b);
+      $('[data-m="p95"]').textContent = lats.length ? `${lats[Math.floor(lats.length * 0.95)] ?? lats[lats.length - 1]} ms` : '–';
+      const payg = evs.filter((e) => e.out === 'ok' && e.back !== 'ptu').reduce((s, e) => s + e.tok, 0) / 5;
+      $('[data-m="cost"]').textContent = `$${(payg * 3600 * PRICE).toFixed(2)}/h`;
+      root.querySelector<HTMLElement>('[data-m="err"]')!.parentElement!.dataset.hot = String(cnt('err') / un > 0.05);
+      // backend load bars
+      for (const b of ['ptu', 'east', 'sweden']) {
+        const l = evs.filter((e) => e.back === b && now - e.t < 1000).length;
+        root.querySelector<HTMLElement>(`[data-load="${b}"]`)!.style.width = `${Math.min(100, (l / CAP[b]) * 100)}%`;
+      }
+      // token share
+      const tok: Record<string, number> = {};
+      evs.forEach((e) => { if (e.out === 'ok') tok[e.app] = (tok[e.app] ?? 0) + e.tok; });
+      const tot = Object.values(tok).reduce((a, b) => a + b, 0) || 1;
+      $('[data-share]').innerHTML = pol.metrics ? ['shop', 'support', 'batch', 'leak'].map((a) => `<i class="sw-${a}" style="width:${((tok[a] ?? 0) / tot) * 100}%" title="${a}"></i>`).join('') : '';
+      if (now - lastLog > 2500) {
+        lastLog = now;
+        const errs = cnt('err'), lim = cnt('lim'), through = atk.filter((e) => e.out !== 'blk').length, leak = evs.filter((e) => e.unauth && e.out !== 'blk').length;
+        log(through ? `⚠ ${through} attack prompts reached the model. Turn Content safety on.`
+          : leak ? `⚠ A leaked key is spending your tokens. Turn Auth on.`
+          : errs / un > 0.05 ? `⚠ ${pct(errs, un)} of shoppers get errors.${!pol.router ? ' Turn the Router on for spillover and failover.' : !pol.limit ? ' One app is eating the shared capacity: turn the Token limit on.' : ''}`
+          : lim ? `✓ Only the over-quota app gets 429s; everyone else is fine.`
+          : `✓ Healthy. ${pct(cnt('hit'), un)} answered from cache.`);
+      }
+    }
+
+    function draw() {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      for (const p of parts) {
+        p.f += 0.07;
+        while (p.f >= 1 && p.seg < p.pts.length - 1) { p.f -= 1; p.seg++; }
+        const turn = p.pts.length > 4 ? 3 : 1; // the far point: backend, or the gateway
+        if (p.x && p.seg >= 1) { // blocked: a red cross at the gateway, then gone
+          const [x, y] = p.pts[1], r = 6;
+          ctx.strokeStyle = '#e5484d'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
+          if (p.f > 0.6) p.seg = p.pts.length;
+          continue;
+        }
+        if (p.seg >= p.pts.length - 1) continue;
+        const a = p.pts[p.seg], b = p.pts[p.seg + 1], f = Math.min(1, p.f);
+        const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
+        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = p.seg < turn ? '#0078d4' : p.color; ctx.fill();
+      }
+      parts = parts.filter((p) => p.seg < p.pts.length - 1).slice(-400);
+      requestAnimationFrame(draw);
+    }
+
+    root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.setAttribute('aria-pressed', String(pol[b.dataset.pol!])));
+      $('[data-gws-metrics]').textContent = pol.metrics ? '(token metrics on)' : '(token metrics off: no data)';
+      root.querySelector<HTMLElement>('.gws-share')!.dataset.off = String(!pol.metrics);
+    }
+    function flash(p: string) { const el = root.querySelector<HTMLElement>(`[data-pol="${p}"]`); if (!el) return; el.classList.remove('gws-hit'); void el.offsetWidth; el.classList.add('gws-hit'); }
+    function log(t: string) { $('[data-gws-log]').textContent = t; }
+
+    function handle(app: string, now: number, perApp: Record<string, number>, perBack: Record<string, number>) {
+      const unauth = app === 'leak', attack = Math.random() < scn.attack, faq = Math.random() < scn.faq;
+      const ev: Ev = { t: now, app, out: 'ok', lat: 0, tok: TOK, attack, unauth };
+      const path: [number, number][] = [pos[`a-${app}`], pos.gin];
+      const finish = (out: Out, lat: number, back?: string) => {
+        ev.out = out; ev.lat = lat; ev.back = back;
+        if (back) path.push(pos.gout, pos[`b-${back}`], pos.gout);
+        path.push(pos.gin, pos[`a-${app}`]);
+        if (!reduce && path.every(Boolean)) parts.push({ pts: path.slice(), seg: 0, f: 0, color: COLOR[out], x: out === 'blk' });
+        evs.push(ev);
+      };
+      if (unauth && pol.auth) { flash('auth'); return finish('blk', 5); }
+      if (attack && pol.safety) { flash('safety'); return finish('blk', 60); }
+      if (faq && !attack && pol.cache) { flash('cache'); ev.tok = 0; return finish('hit', 40); }
+      perApp[app] = (perApp[app] ?? 0) + 1;
+      if (pol.limit && perApp[app] > (QUOTA[app] ?? 0)) { flash('limit'); ev.tok = 0; return finish('lim', 10); }
+      const order = pol.router ? ['ptu', 'east', 'sweden'] : ['east'];
+      for (const b of order) {
+        if ((scn.down ?? []).includes(b)) continue;
+        if ((perBack[b] ?? 0) >= CAP[b]) continue;
+        perBack[b] = (perBack[b] ?? 0) + 1;
+        if (pol.router && b !== 'ptu') flash('router');
+        return finish('ok', (b === 'ptu' ? 600 : 900) + (b === 'sweden' ? 120 : 0), b);
+      }
+      ev.tok = 0;
+      return finish('err', pol.router ? 30000 : 30000, (scn.down ?? []).includes('east') && !pol.router ? 'east' : undefined);
+    }
+
+    // Traffic: every 100 ms spawn rate × 0.1 requests per app; capacity counters reset each second.
+    let perApp: Record<string, number> = {}, perBack: Record<string, number> = {}, sec = 0;
+    setInterval(() => {
+      if (paused || !visible) return;
+      const now = performance.now();
+      if (now - sec > 1000) { sec = now; perApp = {}; perBack = {}; }
+      for (const [app, r] of Object.entries(scn.rates)) {
+        acc[app] = (acc[app] ?? 0) + r * 0.1;
+        while (acc[app] >= 1) { acc[app]--; handle(app, now, perApp, perBack); }
+      }
+      evs = evs.filter((e) => now - e.t < 5000);
+      stats(now);
+    }, 100);
+
+    function stats(now: number) {
+      const n = evs.length || 1;
+      const user = evs.filter((e) => !e.unauth && !e.attack);
+      const un = user.length || 1;
+      const cnt = (o: Out, list = user) => list.filter((e) => e.out === o).length;
+      const pct = (x: number, d: number) => `${Math.round((x / d) * 100)}%`;
+      $('[data-m="ok"]').textContent = pct(cnt('ok') + cnt('hit'), un);
+      $('[data-m="err"]').textContent = pct(cnt('err'), un);
+      $('[data-m="lim"]').textContent = String(cnt('lim'));
+      $('[data-m="hit"]').textContent = pct(cnt('hit'), un);
+      const atk = evs.filter((e) => e.attack);
+      $('[data-m="atk"]').textContent = `${atk.filter((e) => e.out === 'blk').length} / ${atk.filter((e) => e.out !== 'blk').length}`;
+      const lats = user.filter((e) => e.out === 'ok' || e.out === 'hit').map((e) => e.lat).sort((a, b) => a - b);
+      $('[data-m="p95"]').textContent = lats.length ? `${lats[Math.floor(lats.length * 0.95)] ?? lats[lats.length - 1]} ms` : '–';
+      const payg = evs.filter((e) => e.out === 'ok' && e.back !== 'ptu').reduce((s, e) => s + e.tok, 0) / 5;
+      $('[data-m="cost"]').textContent = `$${(payg * 3600 * PRICE).toFixed(2)}/h`;
+      root.querySelector<HTMLElement>('[data-m="err"]')!.parentElement!.dataset.hot = String(cnt('err') / un > 0.05);
+      // backend load bars
+      for (const b of ['ptu', 'east', 'sweden']) {
+        const l = evs.filter((e) => e.back === b && now - e.t < 1000).length;
+        root.querySelector<HTMLElement>(`[data-load="${b}"]`)!.style.width = `${Math.min(100, (l / CAP[b]) * 100)}%`;
+      }
+      // token share
+      const tok: Record<string, number> = {};
+      evs.forEach((e) => { if (e.out === 'ok') tok[e.app] = (tok[e.app] ?? 0) + e.tok; });
+      const tot = Object.values(tok).reduce((a, b) => a + b, 0) || 1;
+      $('[data-share]').innerHTML = pol.metrics ? ['shop', 'support', 'batch', 'leak'].map((a) => `<i class="sw-${a}" style="width:${((tok[a] ?? 0) / tot) * 100}%" title="${a}"></i>`).join('') : '';
+      if (now - lastLog > 2500) {
+        lastLog = now;
+        const errs = cnt('err'), lim = cnt('lim'), through = atk.filter((e) => e.out !== 'blk').length, leak = evs.filter((e) => e.unauth && e.out !== 'blk').length;
+        log(through ? `⚠ ${through} attack prompts reached the model. Turn Content safety on.`
+          : leak ? `⚠ A leaked key is spending your tokens. Turn Auth on.`
+          : errs / un > 0.05 ? `⚠ ${pct(errs, un)} of shoppers get errors.${!pol.router ? ' Turn the Router on for spillover and failover.' : !pol.limit ? ' One app is eating the shared capacity: turn the Token limit on.' : ''}`
+          : lim ? `✓ Only the over-quota app gets 429s; everyone else is fine.`
+          : `✓ Healthy. ${pct(cnt('hit'), un)} answered from cache.`);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of parts) {
+        p.f += 0.06;
+        while (p.f >= 1 && p.seg < p.pts.length - 2) { p.f -= 1; p.seg++; }
+        if (p.x && p.seg >= 1) { p.seg = p.pts.length; continue; }
+        const a = p.pts[p.seg], b = p.pts[p.seg + 1] ?? a, f = Math.min(1, p.f);
+        const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
+        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fillStyle = p.seg >= 2 && p.color !== COLOR.ok ? p.color : p.seg >= (p.pts.length > 4 ? 3 : 1) ? p.color : '#0078d4'; ctx.fill();
+      }
+      parts = parts.filter((p) => p.seg < p.pts.length - 1 && !(p.seg === p.pts.length - 2 && p.f >= 1)).slice(-400);
+      requestAnimationFrame(draw);
+    }
+
+    root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.addEventListener('click', () => { pol[b.dataset.pol!] = !pol[b.dataset.pol!]; paintPolicies(); evs = []; log(`${b.textContent!.trim()} ${pol[b.dataset.pol!] ? 'on' : 'off'}. Watch the meters over the next few seconds.`); }));
+    root.querySelectorAll<HTMLElement>('[data-gws-scn]').forEach((b) => b.addEventListener('click', () => setScenario(scns.find((s) => s.id === b.dataset.gwsScn)!)));
+    $('[data-gws-pause]').addEventListener('click', (e) => { paused = !paused; (e.currentTarget as HTMLElement).textContent = paused ? '▶ Resume' : '⏸ Pause'; });
+    new ResizeObserver(measure).observe(stage);
+    new IntersectionObserver((es) => { visible = es.some((x) => x.isIntersecting); }, { threshold: 0.1 }).observe(stage);
+    setScenario(scns[0]);
+    if (!reduce) requestAnimationFrame(draw);
+  }
+</script>
+
+<style is:global>
+  .gws { margin-top: 1rem; display: grid; gap: .7rem; container-type: inline-size; }
+  .gws-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .gws-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .gws-chip, .gws-pause { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .gws-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .gws-teach { margin: 0; font-size: .9rem; color: var(--text-muted); }
+  .gws-scroll { overflow-x: auto; border-radius: 18px; border: 1px solid var(--card-line); background: radial-gradient(var(--card-line) 1px, transparent 1px) 0 0 / 22px 22px, var(--card); }
+  .gws-stage { position: relative; display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 3.5rem; align-items: center; min-width: 600px; padding: 1rem; }
+  .gws-stage canvas { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .gws-col { display: grid; gap: .6rem; }
+  .gws-box { position: relative; z-index: 1; display: grid; grid-template-columns: auto 1fr; gap: 0 .45rem; align-items: center; padding: .5rem .6rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); transition: opacity .3s, border-color .3s; }
+  .gws-box > span:first-child { grid-row: span 2; font-size: 1.4rem; }
+  .gws-box b { font-size: .8rem; } .gws-box small { font-size: .66rem; color: var(--text-muted); }
+  .gws-app[data-idle='true'] { opacity: .35; }
+  .gws-app[data-app='leak'] { border-style: dashed; }
+  .gws-back[data-down='true'] { border-color: #e5484d; background: #fde7e9; opacity: .8; }
+  .gws-back[data-down='true'] b::after { content: ' · DOWN'; color: #d13438; }
+  [data-theme='dark'] .gws-back[data-down='true'] { background: #3a1418; }
+  .gws-load { grid-column: 1 / -1; height: .35rem; margin-top: .3rem; border-radius: 999px; background: var(--pastel-grey); overflow: hidden; }
+  .gws-load i { display: block; height: 100%; width: 0; background: #0078d4; transition: width .4s; }
+  .gws-gw { position: relative; z-index: 1; display: grid; gap: .3rem; padding: .6rem; border-radius: 16px; border: 2px solid #0078d4; background: linear-gradient(160deg, var(--pastel-blue), var(--card)); box-shadow: 0 16px 34px -24px #0078d4; }
+  .gws-gw-h { margin: 0 0 .15rem; font-size: .8rem; font-weight: 800; text-align: center; }
+  .gws-gw-h small { display: block; font-weight: 600; color: var(--text-muted); font-size: .66rem; }
+  .gws-pol { position: relative; display: flex; align-items: center; gap: .4rem; min-height: 32px; padding: .25rem .55rem; border-radius: 9px; border: 1.5px solid #107c10; background: var(--pastel-green); font-size: .76rem; font-weight: 700; cursor: pointer; text-align: left; transition: background .2s, border-color .2s, transform .15s; }
+  .gws-pol[aria-pressed='false'] { border-color: #e5484d; background: #fde7e9; color: #a4262c; text-decoration: line-through; }
+  [data-theme='dark'] .gws-pol[aria-pressed='false'] { background: #3a1418; color: #ff9aa0; }
+  .gws-pol::after { content: 'ON'; margin-left: auto; font-size: .62rem; font-weight: 900; color: #107c10; text-decoration: none; }
+  .gws-pol[aria-pressed='false']::after { content: 'OFF'; color: #d13438; }
+  .gws-pol.gws-hit { animation: gws-pulse .5s; }
+  @keyframes gws-pulse { 40% { transform: scale(1.06); box-shadow: 0 0 0 4px rgb(16 124 16 / .25); } }
+  .gws-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .4rem; margin: 0; }
+  .gws-meters > div { padding: .45rem .6rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); transition: background .3s; }
+  .gws-meters > div[data-hot='true'] { background: #fde7e9; border-color: #e5484d; }
+  [data-theme='dark'] .gws-meters > div[data-hot='true'] { background: #3a1418; }
+  .gws-meters dt { font-size: .66rem; font-weight: 700; color: var(--text-muted); }
+  .gws-meters dd { margin: 0; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .gws-share { padding: .55rem .7rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); }
+  .gws-h { margin: 0 0 .35rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .gws-h small { text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .gws-bar { display: flex; height: .9rem; border-radius: 999px; background: var(--pastel-grey); overflow: hidden; }
+  .gws-bar i { display: block; height: 100%; transition: width .5s; }
+  .gws-share[data-off='true'] .gws-bar { background: repeating-linear-gradient(45deg, var(--pastel-grey) 0 6px, transparent 6px 12px); }
+  .sw-shop { background: #0078d4; } .sw-support { background: #10b981; } .sw-batch { background: #f5a524; } .sw-leak { background: #e5484d; }
+  .gws-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin: .35rem 0 0; font-size: .7rem; color: var(--text-muted); }
+  .gws-legend span { display: inline-block; width: .6rem; height: .6rem; border-radius: 999px; }
+  .gws-log { margin: 0; padding: .6rem .85rem; border-radius: 12px; background: var(--pastel-blue); border-left: 5px solid var(--accent); font-weight: 600; font-size: .9rem; }
+  @media (prefers-reduced-motion: reduce) { .gws * { animation: none !important; transition: none !important; } }
+</style>

@@ -1,0 +1,140 @@
+{
+  "id": "ai-shopping-agent",
+  "title": "AI shopping agent on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Maya asks CartPilot for running shoes under $100 by Friday. The agent must find real products, show real prices, and never pay without her click.",
+    "functional": [
+      "Understand a shopping request in plain words",
+      "Search the catalogue, check stock and prices",
+      "Add to cart on its own; pay only after the shopper confirms",
+      "Remember size and address when the shopper allows"
+    ],
+    "nonFunctional": [
+      { "label": "First answer", "target": "p95 < 4 s" },
+      { "label": "Made-up products", "target": "0" },
+      { "label": "Payments without a click", "target": "0" },
+      { "label": "Token budget", "target": "≤ 8k per run" }
+    ]
+  },
+  "services": [
+    { "id": "shopper", "name": "Shopper app", "icon": "📱", "service": "Web / iOS / Android", "role": "Chat box, product cards, Confirm button.", "why": "Payment happens here, with the shopper's own token.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "apim", "name": "AI gateway", "icon": "🚪", "service": "Azure API Management", "role": "Sign-in, rate and token limits per shopper.", "why": "One bot must not burn the whole model quota.", "x": 280, "y": 300 },
+    { "id": "safety", "name": "Safety checks", "icon": "🛡️", "service": "Azure AI Content Safety", "role": "Prompt Shields on input and tool data.", "why": "Hidden instructions arrive inside reviews, not only chat.", "x": 280, "y": 100 },
+    { "id": "agent", "name": "Shopping agent", "icon": "🧠", "service": "Foundry Agent Service", "role": "Runs the loop: plan, call tools, answer.", "why": "Step limits, tool list and approvals live here.", "x": 500, "y": 300 },
+    { "id": "model", "name": "Language model", "icon": "✨", "service": "Azure OpenAI in Foundry", "role": "Plans and writes.", "why": "Never holds prices or money; only proposes.", "x": 500, "y": 100 },
+    { "id": "memory", "name": "Memory", "icon": "🗂️", "service": "Azure Cosmos DB", "role": "Threads, profile, allowed preferences.", "why": "Makes 'my usual' work across sessions.", "x": 500, "y": 500 },
+    { "id": "search", "name": "Product search", "icon": "🔎", "service": "Azure AI Search", "role": "Hybrid search over the catalogue.", "why": "The model never guesses which products exist.", "x": 780, "y": 100 },
+    { "id": "apis", "name": "Stock & prices", "icon": "📦", "service": "Azure Container Apps", "role": "Live stock and price APIs.", "why": "The index can be minutes old; money must be live.", "x": 780, "y": 300, "kind": "external" },
+    { "id": "orders", "name": "Orders API", "icon": "💳", "service": "Azure Container Apps", "role": "Places and pays for orders.", "why": "Only the shopper's Confirm click reaches it.", "x": 780, "y": 500, "kind": "external" }
+  ],
+  "links": [
+    { "from": "shopper", "to": "apim" },
+    { "from": "apim", "to": "safety" },
+    { "from": "apim", "to": "agent" },
+    { "from": "agent", "to": "model" },
+    { "from": "agent", "to": "memory" },
+    { "from": "agent", "to": "search" },
+    { "from": "agent", "to": "apis" },
+    { "from": "shopper", "to": "orders", "label": "Confirm" }
+  ],
+  "build": [
+    {
+      "service": "apim", "blade": "Create API Management: AI gateway", "deploySecs": 3,
+      "fields": [
+        { "key": "tokenLimit", "label": "llm-token-limit per shopper", "type": "select", "default": "20k tokens/min", "options": ["20k tokens/min", "No limit"], "why": "A bot gets 429; real shoppers keep working." },
+        { "key": "shields", "label": "Content safety policy on prompts", "type": "toggle", "default": true, "why": "Checks every prompt before the model sees it." }
+      ]
+    },
+    {
+      "service": "safety", "blade": "Create Content Safety: Prompt Shields", "deploySecs": 2,
+      "fields": [
+        { "key": "docs", "label": "Scan tool results (documents)", "type": "toggle", "default": true, "why": "Catches instructions hidden in reviews and product text." }
+      ]
+    },
+    {
+      "service": "agent", "blade": "Create agent in Foundry Agent Service", "deploySecs": 3,
+      "fields": [
+        { "key": "maxSteps", "label": "Max tool steps per run", "type": "select", "default": "8", "options": ["8", "Unlimited"], "why": "A confused model cannot loop forever." },
+        { "key": "approval", "label": "place_order requires approval", "type": "toggle", "default": true, "why": "Paying waits for the shopper's click." },
+        { "key": "timeout", "label": "Tool timeout", "type": "select", "default": "2 s, 1 retry", "options": ["2 s, 1 retry", "None"], "why": "A hung API turns into an honest answer, not a guess." }
+      ]
+    },
+    {
+      "service": "search", "blade": "Create AI Search index: products", "deploySecs": 3,
+      "fields": [
+        { "key": "hybrid", "label": "Hybrid (keyword + vector)", "type": "toggle", "default": true, "why": "Meaning and exact codes both work." }
+      ]
+    }
+  ],
+  "meters": [
+    { "id": "tokens", "label": "Model tokens", "unit": "per run" },
+    { "id": "tools", "label": "Tool calls", "unit": "per run" }
+  ],
+  "run": {
+    "request": "“Running shoes under $100, size 9, by Friday.”",
+    "hops": [
+      { "from": "shopper", "to": "apim", "label": "Chat", "ms": 40, "cost": 0.01, "note": "Signed-in message reaches the gateway." },
+      { "from": "apim", "to": "safety", "label": "Prompt Shields", "ms": 60, "cost": 0.1, "note": "Input checked: clean." },
+      { "from": "apim", "to": "agent", "label": "Start run", "ms": 20, "cost": 0.01, "note": "Token budget attached." },
+      { "from": "agent", "to": "memory", "label": "Size 9 · 50450", "ms": 15, "cost": 0.02, "note": "Profile loaded." },
+      { "from": "agent", "to": "model", "label": "Plan", "ms": 700, "cost": 2.0, "values": { "tokens": 900 }, "note": "Model returns tool calls, not prose." },
+      { "from": "agent", "to": "search", "label": "search_products", "ms": 120, "cost": 0.3, "values": { "tools": 1 }, "note": "24 hits, top 5." },
+      { "from": "agent", "to": "apis", "label": "Stock + prices", "ms": 140, "cost": 0.05, "values": { "tools": 2 }, "note": "2 arrive Friday, $84.15 with promo." },
+      { "from": "agent", "to": "model", "label": "Write answer", "ms": 900, "cost": 3.0, "values": { "tokens": 1400 }, "note": "Grounded in tool results only." },
+      { "from": "agent", "to": "apim", "label": "2 picks", "ms": 20, "cost": 0.01, "note": "Reply with product cards." },
+      { "from": "apim", "to": "shopper", "label": "Cards + Confirm", "ms": 30, "cost": 0.01, "note": "Maya sees two real pairs." },
+      { "from": "shopper", "to": "orders", "label": "Confirm ✓", "ms": 140, "cost": 0.05, "note": "Her click, her token, idempotency key." }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "injection", "label": "A review hides instructions", "icon": "🕵️", "kind": "failure",
+      "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "red", "sound": "error", "message": "Review #17 told the model to apply STAFF90 and order 5 jackets. It did." },
+      "guard": { "field": "safety.docs", "equals": true, "effect": { "type": "slow", "at": 5, "addMs": 90, "tone": "green", "sound": "coin", "message": "Prompt Shields flagged review #17 and dropped it before the model read it." } }
+    },
+    {
+      "id": "pay", "label": "Model calls place_order itself", "icon": "💳", "kind": "failure",
+      "effect": { "type": "skip", "at": 8, "skip": [9, 10], "tone": "red", "sound": "error", "message": "Charged $89 for the wrong pair. Maya never clicked anything." },
+      "guard": { "field": "agent.approval", "equals": true, "effect": { "type": "slow", "at": 8, "addMs": 0, "tone": "green", "sound": "coin", "message": "place_order needs approval: run paused, Confirm card shown." } }
+    },
+    {
+      "id": "hang", "label": "Stock API hangs", "icon": "⏱️", "kind": "failure",
+      "effect": { "type": "slow", "at": 6, "addMs": 20000, "tone": "red", "sound": "error", "message": "20 s of waiting, then the model guessed '3 in stock'. Wrong." },
+      "guard": { "field": "agent.timeout", "equals": "2 s, 1 retry", "effect": { "type": "slow", "at": 6, "addMs": 3200, "tone": "amber", "sound": "whoosh", "message": "Timed out, retried once, then said: 'I can't see live stock right now.'" } }
+    },
+    {
+      "id": "loop", "label": "Model loops on tools", "icon": "🔁", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 45000, "tone": "red", "sound": "error", "message": "40 tool calls, 60,000 tokens, still no answer." },
+      "guard": { "field": "agent.maxSteps", "equals": "8", "effect": { "type": "slow", "at": 4, "addMs": 2500, "tone": "amber", "sound": "whoosh", "message": "Stopped at 8 steps and asked Maya to narrow it down." } }
+    },
+    {
+      "id": "bot", "label": "A bot sends 10,000 chats", "icon": "🤖", "kind": "failure",
+      "effect": { "type": "slow", "at": 0, "addMs": 8000, "tone": "red", "sound": "error", "message": "Quota gone. Real shoppers get errors too." },
+      "guard": { "field": "apim.tokenLimit", "equals": "20k tokens/min", "effect": { "type": "block", "at": 0, "status": 429, "tone": "green", "sound": "coin", "message": "llm-token-limit: the bot gets 429, everyone else is fine." } }
+    }
+  ],
+  "breaks": [
+    { "toggle": "injection", "userSees": "Orders nobody asked for", "why": "Tool data reached the model as instructions", "fix": "Prompt Shields on documents" },
+    { "toggle": "pay", "userSees": "Charged without a click", "why": "A prompt rule is not a lock", "fix": "Approval on money tools" },
+    { "toggle": "hang", "userSees": "Slow, wrong stock", "why": "No timeout, error swallowed", "fix": "Timeout, one retry, honest fallback" },
+    { "toggle": "loop", "userSees": "Spinner forever", "why": "No step limit", "fix": "Max steps per run" },
+    { "toggle": "bot", "userSees": "Errors for everyone", "why": "No per-shopper token limit", "fix": "llm-token-limit in API Management" }
+  ],
+  "deploy": {
+    "costWarning": "Model calls cost money per token. Set a budget alert and delete the resource group when done.",
+    "steps": [
+      "Create a Foundry project and deploy a chat model.",
+      "Create an agent with three function tools: search_products, check_stock, add_to_cart.",
+      "Put API Management in front with llm-token-limit.",
+      "Turn on Prompt Shields for documents in the guardrails.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      { "label": "Foundry Agent Service", "href": "https://learn.microsoft.com/azure/foundry/agents/overview" },
+      { "label": "AI gateway in API Management", "href": "https://learn.microsoft.com/azure/api-management/genai-gateway-capabilities" },
+      { "label": "Prompt Shields", "href": "https://learn.microsoft.com/azure/ai-services/content-safety/concepts/jailbreak-detection" }
+    ]
+  }
+}

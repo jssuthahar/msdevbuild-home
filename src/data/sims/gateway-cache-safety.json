@@ -1,0 +1,72 @@
+{
+  "id": "gateway-cache-safety",
+  "title": "Semantic cache and safety at the gateway",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "During a sale, 60% of prompts repeat the same few questions, and some prompts are attacks. Save tokens without leaking personal answers, and block attacks for every app at once.",
+    "functional": ["Answer repeated general questions from cache", "Never cache personal answers", "Shield every prompt", "Keep personal data out of logs"],
+    "nonFunctional": [{ "label": "Cache hit rate (FAQ apps)", "target": "> 40%" }, { "label": "Cross-user leaks", "target": "0" }, { "label": "Attacks reaching models", "target": "0" }, { "label": "PII in logs", "target": "0" }]
+  },
+  "services": [
+    { "id": "app", "name": "Apps", "icon": "🧩", "service": "Any client", "role": "Send prompts.", "why": "Same rules for all.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "apim", "name": "AI gateway", "icon": "🚪", "service": "Azure API Management", "role": "Cache lookup, shield, forward.", "why": "Policies in one place.", "x": 330, "y": 300 },
+    { "id": "redis", "name": "Semantic cache", "icon": "⚡", "service": "Azure Managed Redis", "role": "Stores answers by meaning.", "why": "Vector similarity lookup.", "x": 330, "y": 520 },
+    { "id": "embed", "name": "Embeddings", "icon": "🧭", "service": "Azure OpenAI embeddings", "role": "Turns prompts into vectors.", "why": "Needed for similarity.", "x": 600, "y": 520 },
+    { "id": "safety", "name": "Content safety", "icon": "🛡️", "service": "Azure AI Content Safety", "role": "Prompt Shields.", "why": "Blocks attacks before the model.", "x": 330, "y": 90 },
+    { "id": "aoai", "name": "Model", "icon": "✨", "service": "Azure OpenAI in Foundry", "role": "Answers misses.", "why": "Called only when needed.", "x": 700, "y": 300 },
+    { "id": "logs", "name": "Logs", "icon": "📊", "service": "Azure Monitor", "role": "Prompt and token logs.", "why": "Must be masked.", "x": 900, "y": 300 }
+  ],
+  "links": [{ "from": "app", "to": "apim" }, { "from": "apim", "to": "redis" }, { "from": "apim", "to": "embed" }, { "from": "apim", "to": "safety" }, { "from": "apim", "to": "aoai" }, { "from": "apim", "to": "logs" }],
+  "build": [
+    { "service": "apim", "blade": "AI gateway policies", "deploySecs": 3, "fields": [
+      { "key": "cache", "label": "llm-semantic-cache-lookup / store", "type": "toggle", "default": true, "why": "Similar prompts reuse answers." },
+      { "key": "partition", "label": "Cache key includes app + user scope", "type": "select", "default": "App, general prompts only", "options": ["App, general prompts only", "Global, everything"], "why": "Never answer user B with user A's data." },
+      { "key": "shield", "label": "llm-content-safety (Prompt Shields)", "type": "toggle", "default": true, "why": "Every app protected." },
+      { "key": "mask", "label": "Mask PII in logs", "type": "toggle", "default": true, "why": "Logs show what, not who." } ] },
+    { "service": "redis", "blade": "Create Azure Managed Redis", "deploySecs": 2, "fields": [
+      { "key": "ttl", "label": "Entry TTL", "type": "select", "default": "1 hour", "options": ["1 hour", "Never"], "why": "Policies change; answers must expire." } ] }
+  ],
+  "meters": [{ "id": "tokens", "label": "Model tokens", "unit": "per request" }],
+  "run": {
+    "request": "“How do returns work?” (asked 5,000× today)",
+    "hops": [
+      { "from": "app", "to": "apim", "label": "Prompt", "ms": 10, "cost": 0.01, "note": "In." },
+      { "from": "apim", "to": "safety", "label": "Shield", "ms": 40, "cost": 0.1, "note": "Clean." },
+      { "from": "apim", "to": "embed", "label": "Embed", "ms": 40, "cost": 0.02, "note": "Prompt → vector." },
+      { "from": "apim", "to": "redis", "label": "Lookup ≥ 0.95", "ms": 5, "cost": 0.01, "note": "Similar question found?" },
+      { "from": "apim", "to": "aoai", "label": "Miss → model", "ms": 900, "cost": 3.0, "values": { "tokens": 1500 }, "note": "Only on a miss." },
+      { "from": "apim", "to": "logs", "label": "Masked log", "ms": 2, "cost": 0.01, "note": "No PII." },
+      { "from": "apim", "to": "app", "label": "Answer", "ms": 10, "cost": 0.01, "note": "Done." }
+    ]
+  },
+  "toggles": [
+    { "id": "storm", "label": "5,000 ask the same thing", "icon": "⚡", "kind": "feature",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "5,000 model calls for one answer." },
+      "guard": { "field": "apim.cache", "equals": true, "effect": { "type": "skip", "at": 3, "skip": [4], "tone": "green", "sound": "coin", "message": "Cache hit: 0 model tokens." } } },
+    { "id": "personal", "label": "“Where is my order?”", "icon": "📦", "kind": "failure",
+      "effect": { "type": "skip", "at": 3, "skip": [4], "tone": "red", "sound": "error", "message": "Answered from another user's cached reply. Data leak." },
+      "guard": { "field": "apim.partition", "equals": "App, general prompts only", "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "green", "sound": "coin", "message": "Personal prompt: cache skipped, fresh answer." } } },
+    { "id": "jailbreak", "label": "Jailbreak prompt", "icon": "🎭", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "The model played along." },
+      "guard": { "field": "apim.shield", "equals": true, "effect": { "type": "block", "at": 1, "status": 400, "tone": "green", "sound": "coin", "message": "Blocked at the gateway, for every app." } } },
+    { "id": "stale", "label": "Return policy changed", "icon": "📜", "kind": "failure",
+      "effect": { "type": "skip", "at": 3, "skip": [4], "tone": "red", "sound": "error", "message": "Cache still says 14 days. It's 30 now." },
+      "guard": { "field": "redis.ttl", "equals": "1 hour", "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "amber", "sound": "whoosh", "message": "Entry expired; fresh answer within the hour." } } },
+    { "id": "logs", "label": "Support exports logs", "icon": "📤", "kind": "failure",
+      "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "red", "sound": "error", "message": "Emails and phone numbers in plain text." },
+      "guard": { "field": "apim.mask", "equals": true, "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "green", "sound": "coin", "message": "Masked." } } }
+  ],
+  "breaks": [
+    { "toggle": "storm", "userSees": "High bill", "why": "No cache", "fix": "Semantic cache" },
+    { "toggle": "personal", "userSees": "Someone else's data", "why": "Global cache", "fix": "Partition, general prompts only" },
+    { "toggle": "jailbreak", "userSees": "Unsafe answers", "why": "No shield", "fix": "Content safety policy" },
+    { "toggle": "stale", "userSees": "Outdated answers", "why": "No expiry", "fix": "TTL" },
+    { "toggle": "logs", "userSees": "Data exposure", "why": "Raw logs", "fix": "Mask PII" }
+  ],
+  "deploy": {
+    "costWarning": "Managed Redis and embeddings are billed while running. Delete after learning.",
+    "steps": ["Create Azure Managed Redis with the search module.", "Add semantic cache lookup and store policies.", "Add the llm-content-safety policy.", "Delete the resource group when done."],
+    "links": [{ "label": "Semantic cache lookup policy", "href": "https://learn.microsoft.com/azure/api-management/llm-semantic-cache-lookup-policy" }, { "label": "Content safety policy", "href": "https://learn.microsoft.com/azure/api-management/llm-content-safety-policy" }]
+  }
+}

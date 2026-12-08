@@ -5,20 +5,21 @@
  * It reuses the System Design course machinery (SdDomain, learn-course, SdLessonPage) with its own base URL.
  */
 import type { SdDomain } from '../mobile';
-import { AGENT_LESSONS } from './lessons';
+import { AGENT_LESSONS, AGENT_DEEP, AGENT_INTERVIEW } from './lessons';
 
 export { AGENT_DESIGN, SHOP, AGENT } from './design';
-export type { AgentScenario, AgentStep, AgentDesign } from './types';
+export type { AgentScenario, AgentStep, AgentDesign, AiLesson } from './types';
 
 export const AI_SHOPPING_AGENT: SdDomain = {
   slug: 'ai-shopping-agent',
   base: '/system-design/ai-shopping-agent/',
-  hub: { label: 'AI system design', crumb: 'AI system design', href: '/system-design/#ai' },
+  hub: { label: 'AI System Design', crumb: 'AI', href: '/system-design/ai/' },
   code: 'ASA-101',
   icon: '🛍️',
   title: 'AI shopping agent',
   line: 'An agent that searches, compares and fills a cart, safely.',
   teaches: ['Agent loop', 'Tool calling', 'Grounding', 'Guardrails'],
+  exam: { questions: 25, minutes: 30, pass: 70 },
   page: {
     heading: 'AI shopping agent: the full system design',
     subtitle: 'Design a real AI agent that helps people shop: it plans, calls tools for search, stock and prices, remembers what shoppers allow, and never pays on its own. Learn it by watching agent runs play out, then breaking them.',
@@ -36,29 +37,8 @@ export const AI_SHOPPING_AGENT: SdDomain = {
     updated: '2026-12-08',
   },
   modules: [
-    {
-      id: 'full-design',
-      title: 'The full agent design',
-      lessons: AGENT_LESSONS,
-      outline: [
-        'Requirements: what the agent may and may not do',
-        'Grounding with product search (RAG)',
-        'Memory: threads, profile and consent',
-        'Guardrails and the confirm gate',
-        'What breaks: loops, timeouts and injection',
-      ],
-    },
-    {
-      id: 'deep-dives',
-      title: 'Deep dives',
-      lessons: [],
-      outline: ['One agent or many?', 'Tracing and evaluation', 'Cost and latency control', 'Personalisation and privacy'],
-    },
-    {
-      id: 'interview',
-      title: 'Interview mastery',
-      lessons: [],
-      outline: ['Design an AI shopping assistant in 45 minutes'],
-    },
+    { id: 'full-design', title: 'The full agent design', lessons: AGENT_LESSONS },
+    { id: 'deep-dives', title: 'Deep dives', lessons: AGENT_DEEP },
+    { id: 'interview', title: 'Interview mastery', lessons: AGENT_INTERVIEW },
   ],
 };
