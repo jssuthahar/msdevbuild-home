@@ -10,6 +10,7 @@ import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.ast
 import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
 import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
 import PyLearnProgress from '../../../../components/python/PyLearnProgress.astro';
+import AdSlot from '../../../../components/AdSlot.astro';
 import TaxiPlayground from '../../../../components/sysdesign/TaxiPlayground.astro';
 import { MOBILE_DOMAINS, domainHref, domainLessons, domainName, isLive, type SdDomain } from '../../../../data/system-design/mobile';
 import { sdLearnCourse } from '../../../../lib/sysdesign/learn-course';
@@ -161,6 +162,8 @@ const course = sdLearnCourse(d);
       <p class="cd-p">Every lesson has the same flow: a 30-second answer, then Try it (the lesson’s simulations), a story, an explanation, a pro tip and a quiz.</p>
       <div class="mt-4"><Curriculum course={course} summary={`${d.modules.length} modules · ${lessons.length} lessons · ${questions} practice questions`} unit="modules" /></div>
     </section>
+
+    <div class="cd-sec"><AdSlot unit="display" /></div>
 
     <section id="features" class="cd-sec scroll-mt-28" aria-labelledby="feat-h">
       <h2 id="feat-h" class="cd-h2">How you'll learn</h2>

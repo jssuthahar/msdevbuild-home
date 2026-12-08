@@ -9,6 +9,7 @@ import LearnShell from '@msdevbuild/config/components/learn/LearnShell.astro';
 import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
 import Breadcrumbs from '../../../../components/python/Breadcrumbs.astro';
 import PyLearnProgress from '../../../../components/python/PyLearnProgress.astro';
+import AdSlot from '../../../../components/AdSlot.astro';
 import { MOBILE_DOMAINS, domainHref, domainLessons, domainName, isLive, type SdDomain } from '../../../../data/system-design/mobile';
 import { sdLearnCourse, sdLearnChrome } from '../../../../lib/sysdesign/learn-course';
 import { breadcrumbSchema, abs } from '../../../../lib/python/schema';
@@ -54,6 +55,8 @@ const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, des
         ))}
       </ul>
     </section>
+
+    <div class="mt-10"><AdSlot unit="display" /></div>
 
     <section id="curriculum" class="mt-10 scroll-mt-40" aria-labelledby="cur-h">
       <h2 id="cur-h" class="text-xl font-bold">All lessons</h2>
