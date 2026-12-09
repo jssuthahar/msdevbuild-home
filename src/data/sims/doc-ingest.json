@@ -1,0 +1,70 @@
+{
+  "id": "doc-ingest",
+  "title": "Document ingestion and extraction on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Nestly receives 30,000 invoices, receipts and contracts a month, three times as many on the last day. Every document must be read with the right model and none may be lost.",
+    "functional": ["Store every original", "Queue work and process at a safe rate", "Classify, then extract with the right model", "Never lose a document"],
+    "nonFunctional": [{ "label": "Lost documents", "target": "0" }, { "label": "Month-end drain time", "target": "< 1 h" }, { "label": "Wrong-model extractions", "target": "0" }, { "label": "Originals kept", "target": "100%" }]
+  },
+  "services": [
+    { "id": "mail", "name": "Mailbox & scanners", "icon": "📥", "service": "Shared mailbox", "role": "Documents arrive.", "why": "Bursty at month-end.", "x": 90, "y": 300, "kind": "external" },
+    { "id": "blob", "name": "Document store", "icon": "🗄️", "service": "Azure Blob Storage", "role": "Originals.", "why": "Evidence and reprocessing.", "x": 280, "y": 300 },
+    { "id": "sb", "name": "Work queue", "icon": "📬", "service": "Azure Service Bus", "role": "Buffer + dead-letter.", "why": "Bursts wait, failures park.", "x": 470, "y": 300 },
+    { "id": "fn", "name": "Pipeline worker", "icon": "⚙️", "service": "Azure Functions", "role": "Calls extraction under the TPS limit.", "why": "Backoff on 429.", "x": 660, "y": 300 },
+    { "id": "di", "name": "Extraction", "icon": "🧾", "service": "Azure Document Intelligence", "role": "Classifier + models.", "why": "Right model per type.", "x": 660, "y": 90 },
+    { "id": "out", "name": "Results", "icon": "📋", "service": "Azure SQL Database", "role": "Fields + confidence.", "why": "Next stage reads them.", "x": 880, "y": 300 }
+  ],
+  "links": [{ "from": "mail", "to": "blob" }, { "from": "blob", "to": "sb" }, { "from": "sb", "to": "fn" }, { "from": "fn", "to": "di" }, { "from": "fn", "to": "out" }],
+  "build": [
+    { "service": "sb", "blade": "Create Service Bus queue", "deploySecs": 2, "fields": [
+      { "key": "queue", "label": "Queue between arrival and extraction", "type": "toggle", "default": true, "why": "Bursts wait instead of failing." },
+      { "key": "dlq", "label": "Dead-letter after 5 attempts", "type": "toggle", "default": true, "why": "Failures are parked, not lost." } ] },
+    { "service": "fn", "blade": "Configure worker", "deploySecs": 2, "fields": [
+      { "key": "backoff", "label": "Backoff honouring Retry-After", "type": "toggle", "default": true, "why": "429s are retried politely." },
+      { "key": "concurrency", "label": "Max concurrency", "type": "select", "default": "Under TPS limit", "options": ["Under TPS limit", "Unlimited"], "why": "Stay below 15 TPS by default." } ] },
+    { "service": "di", "blade": "Models", "deploySecs": 2, "fields": [
+      { "key": "classifier", "label": "Classifier + composed models", "type": "toggle", "default": true, "why": "Each type to its model." } ] }
+  ],
+  "meters": [{ "id": "pages", "label": "Pages", "unit": "per document" }],
+  "run": {
+    "request": "Month-end: a supplier invoice arrives",
+    "hops": [
+      { "from": "mail", "to": "blob", "label": "Save original", "ms": 200, "cost": 0.01, "note": "Immutable copy." },
+      { "from": "blob", "to": "sb", "label": "Enqueue", "ms": 50, "cost": 0.01, "note": "Event Grid → queue." },
+      { "from": "sb", "to": "fn", "label": "Job", "ms": 30, "cost": 0.01, "note": "Worker under the TPS limit." },
+      { "from": "fn", "to": "di", "label": "Classify + extract", "ms": 3000, "cost": 1.0, "values": { "pages": 2 }, "note": "Invoice model; fields with confidence." },
+      { "from": "fn", "to": "out", "label": "Save fields", "ms": 40, "cost": 0.01, "note": "Ready for validation." }
+    ]
+  },
+  "toggles": [
+    { "id": "burst", "label": "3× documents at month-end", "icon": "📅", "kind": "failure",
+      "effect": { "type": "block", "at": 3, "status": 429, "tone": "red", "sound": "error", "message": "Direct calls over the TPS limit: 429, documents lost." },
+      "guard": { "field": "sb.queue", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 3000, "tone": "amber", "sound": "whoosh", "message": "Queued; drained at the allowed rate. Nothing lost." } } },
+    { "id": "throttle", "label": "Extraction returns 429", "icon": "🔁", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Immediate retries make it worse; job fails." },
+      "guard": { "field": "fn.backoff", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 2000, "tone": "green", "sound": "coin", "message": "Waited per Retry-After; succeeded." } } },
+    { "id": "corrupt", "label": "A corrupt PDF", "icon": "💀", "kind": "failure",
+      "effect": { "type": "skip", "at": 3, "skip": [4], "tone": "red", "sound": "error", "message": "Retried forever, then silently dropped." },
+      "guard": { "field": "sb.dlq", "equals": true, "effect": { "type": "skip", "at": 3, "skip": [4], "tone": "amber", "sound": "whoosh", "message": "Dead-lettered after 5 tries; ops alerted." } } },
+    { "id": "contract", "label": "A contract in the invoice mailbox", "icon": "📜", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Read as an invoice: nonsense fields." },
+      "guard": { "field": "di.classifier", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Classified as contract; contract model used." } } },
+    { "id": "unlimited", "label": "Workers scale to 100", "icon": "📈", "kind": "failure",
+      "effect": { "type": "block", "at": 3, "status": 429, "tone": "red", "sound": "error", "message": "100 parallel calls: constant throttling." },
+      "guard": { "field": "fn.concurrency", "equals": "Under TPS limit", "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Concurrency capped: steady throughput." } } }
+  ],
+  "breaks": [
+    { "toggle": "burst", "userSees": "Lost invoices", "why": "No queue", "fix": "Service Bus buffer" },
+    { "toggle": "throttle", "userSees": "Failed jobs", "why": "No backoff", "fix": "Honour Retry-After" },
+    { "toggle": "corrupt", "userSees": "Silent loss", "why": "No dead-letter", "fix": "DLQ + alert" },
+    { "toggle": "contract", "userSees": "Garbage data", "why": "No classifier", "fix": "Classifier + composed models" },
+    { "toggle": "unlimited", "userSees": "Throttling storm", "why": "Unbounded concurrency", "fix": "Cap under TPS" }
+  ],
+  "deploy": {
+    "costWarning": "Document Intelligence is billed per page. Test with a few sample documents.",
+    "steps": ["Create a Blob container and an Event Grid subscription to a Service Bus queue.", "Write a Function that calls Document Intelligence with backoff.", "Add a classifier and composed models.", "Configure dead-lettering and an alert.", "Delete the resource group when done."],
+    "links": [{ "label": "Document Intelligence limits", "href": "https://learn.microsoft.com/azure/ai-services/document-intelligence/service-limits" }, { "label": "Composed models", "href": "https://learn.microsoft.com/azure/ai-services/document-intelligence/train/composed-models" }, { "label": "Service Bus dead-letter queues", "href": "https://learn.microsoft.com/azure/service-bus-messaging/service-bus-dead-letter-queues" }]
+  }
+}

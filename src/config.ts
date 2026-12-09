@@ -74,7 +74,7 @@ export const ADS = {
     '/profile/', '/u/', '/privacy/', '/data-protection/', '/sitemap/', '/404',
     '/python/playground/', '/python/exam/', '/python/labs/', '/python/certificate/',
     '/system-design/mobile/*/exam/', '/system-design/mobile/*/certificate/', '/system-design/mobile/*/playground/',
-    '/system-design/ai-shopping-agent/exam/', '/system-design/ai-shopping-agent/certificate/',
+    '/system-design/ai-shopping-agent/exam/', '/system-design/ai-shopping-agent/certificate/', '/system-design/ai/*/exam/', '/system-design/ai/*/certificate/',
   ],
   /**
    * No ads on exactly these pages (not their children). The System Design hubs still list mostly

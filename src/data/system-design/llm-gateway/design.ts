@@ -196,3 +196,13 @@ export const GW_PICK_ROLLOUT: Pick = {
     opt('Alias + canary + eval gate', 'Apps call an alias; the gateway shifts 5% → 50% → 100% while evals hold.', 'Safe, central, reversible.', 'Platform work.', 'Always.', 'best', 'Right. Central control, gradual risk.'),
   ],
 };
+
+/** Eval set for a model-version canary: v1 = current version, v2 = new version behind the alias. */
+export const GW_EVAL_ROWS: import('../ai-shopping-agent/types').EvalRow[] = [
+  { q: 'Shop agent: 3 picks under $100', a: { grounded: true, tool: true, note: 'ok' }, b: { grounded: true, tool: true, note: 'ok' } },
+  { q: 'Support bot: return policy', a: { grounded: true, tool: true, note: 'ok' }, b: { grounded: true, tool: true, note: 'shorter, ok' } },
+  { q: 'Batch: classify 100 reviews (JSON)', a: { grounded: true, tool: true, note: 'valid JSON' }, b: { grounded: true, tool: false, note: 'broken JSON ✗' } },
+  { q: 'Shop agent: compare 2 boots', a: { grounded: false, tool: true, note: 'missed a spec' }, b: { grounded: true, tool: true, note: 'better' } },
+  { q: 'Support bot: refund rules', a: { grounded: true, tool: true, note: 'ok' }, b: { grounded: true, tool: true, note: 'ok' } },
+  { q: 'Search rewrite: “wide feet”', a: { grounded: true, tool: true, note: 'ok' }, b: { grounded: true, tool: true, note: 'ok' } },
+];

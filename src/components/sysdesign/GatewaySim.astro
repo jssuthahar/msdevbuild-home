@@ -106,7 +106,11 @@ const BACK = [['ptu', '🏎️', 'PTU', 'reserved · East US 2'], ['east', '☁�
       $('[data-gws-metrics]').textContent = pol.metrics ? '(token metrics on)' : '(token metrics off: no data)';
       root.querySelector<HTMLElement>('.gws-share')!.dataset.off = String(!pol.metrics);
     }
-    function flash(p: string) { const el = root.querySelector<HTMLElement>(`[data-pol="${p}"]`); if (!el) return; el.classList.remove('gws-hit'); void el.offsetWidth; el.classList.add('gws-hit'); }
+    const lastFlash: Record<string, number> = {};
+    function flash(p: string) {
+      const t = performance.now(); if (t - (lastFlash[p] ?? 0) < 900) return; lastFlash[p] = t;
+      const el = root.querySelector<HTMLElement>(`[data-pol="${p}"]`); if (!el) return; el.classList.remove('gws-hit'); void el.offsetWidth; el.classList.add('gws-hit');
+    }
     function log(t: string) { $('[data-gws-log]').textContent = t; }
 
     function handle(app: string, now: number, perApp: Record<string, number>, perBack: Record<string, number>) {
@@ -210,107 +214,6 @@ const BACK = [['ptu', '🏎️', 'PTU', 'reserved · East US 2'], ['east', '☁�
         ctx.fillStyle = p.seg < turn ? '#0078d4' : p.color; ctx.fill();
       }
       parts = parts.filter((p) => p.seg < p.pts.length - 1).slice(-400);
-      requestAnimationFrame(draw);
-    }
-
-    root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.setAttribute('aria-pressed', String(pol[b.dataset.pol!])));
-      $('[data-gws-metrics]').textContent = pol.metrics ? '(token metrics on)' : '(token metrics off: no data)';
-      root.querySelector<HTMLElement>('.gws-share')!.dataset.off = String(!pol.metrics);
-    }
-    function flash(p: string) { const el = root.querySelector<HTMLElement>(`[data-pol="${p}"]`); if (!el) return; el.classList.remove('gws-hit'); void el.offsetWidth; el.classList.add('gws-hit'); }
-    function log(t: string) { $('[data-gws-log]').textContent = t; }
-
-    function handle(app: string, now: number, perApp: Record<string, number>, perBack: Record<string, number>) {
-      const unauth = app === 'leak', attack = Math.random() < scn.attack, faq = Math.random() < scn.faq;
-      const ev: Ev = { t: now, app, out: 'ok', lat: 0, tok: TOK, attack, unauth };
-      const path: [number, number][] = [pos[`a-${app}`], pos.gin];
-      const finish = (out: Out, lat: number, back?: string) => {
-        ev.out = out; ev.lat = lat; ev.back = back;
-        if (back) path.push(pos.gout, pos[`b-${back}`], pos.gout);
-        path.push(pos.gin, pos[`a-${app}`]);
-        if (!reduce && path.every(Boolean)) parts.push({ pts: path.slice(), seg: 0, f: 0, color: COLOR[out], x: out === 'blk' });
-        evs.push(ev);
-      };
-      if (unauth && pol.auth) { flash('auth'); return finish('blk', 5); }
-      if (attack && pol.safety) { flash('safety'); return finish('blk', 60); }
-      if (faq && !attack && pol.cache) { flash('cache'); ev.tok = 0; return finish('hit', 40); }
-      perApp[app] = (perApp[app] ?? 0) + 1;
-      if (pol.limit && perApp[app] > (QUOTA[app] ?? 0)) { flash('limit'); ev.tok = 0; return finish('lim', 10); }
-      const order = pol.router ? ['ptu', 'east', 'sweden'] : ['east'];
-      for (const b of order) {
-        if ((scn.down ?? []).includes(b)) continue;
-        if ((perBack[b] ?? 0) >= CAP[b]) continue;
-        perBack[b] = (perBack[b] ?? 0) + 1;
-        if (pol.router && b !== 'ptu') flash('router');
-        return finish('ok', (b === 'ptu' ? 600 : 900) + (b === 'sweden' ? 120 : 0), b);
-      }
-      ev.tok = 0;
-      return finish('err', pol.router ? 30000 : 30000, (scn.down ?? []).includes('east') && !pol.router ? 'east' : undefined);
-    }
-
-    // Traffic: every 100 ms spawn rate × 0.1 requests per app; capacity counters reset each second.
-    let perApp: Record<string, number> = {}, perBack: Record<string, number> = {}, sec = 0;
-    setInterval(() => {
-      if (paused || !visible) return;
-      const now = performance.now();
-      if (now - sec > 1000) { sec = now; perApp = {}; perBack = {}; }
-      for (const [app, r] of Object.entries(scn.rates)) {
-        acc[app] = (acc[app] ?? 0) + r * 0.1;
-        while (acc[app] >= 1) { acc[app]--; handle(app, now, perApp, perBack); }
-      }
-      evs = evs.filter((e) => now - e.t < 5000);
-      stats(now);
-    }, 100);
-
-    function stats(now: number) {
-      const n = evs.length || 1;
-      const user = evs.filter((e) => !e.unauth && !e.attack);
-      const un = user.length || 1;
-      const cnt = (o: Out, list = user) => list.filter((e) => e.out === o).length;
-      const pct = (x: number, d: number) => `${Math.round((x / d) * 100)}%`;
-      $('[data-m="ok"]').textContent = pct(cnt('ok') + cnt('hit'), un);
-      $('[data-m="err"]').textContent = pct(cnt('err'), un);
-      $('[data-m="lim"]').textContent = String(cnt('lim'));
-      $('[data-m="hit"]').textContent = pct(cnt('hit'), un);
-      const atk = evs.filter((e) => e.attack);
-      $('[data-m="atk"]').textContent = `${atk.filter((e) => e.out === 'blk').length} / ${atk.filter((e) => e.out !== 'blk').length}`;
-      const lats = user.filter((e) => e.out === 'ok' || e.out === 'hit').map((e) => e.lat).sort((a, b) => a - b);
-      $('[data-m="p95"]').textContent = lats.length ? `${lats[Math.floor(lats.length * 0.95)] ?? lats[lats.length - 1]} ms` : '–';
-      const payg = evs.filter((e) => e.out === 'ok' && e.back !== 'ptu').reduce((s, e) => s + e.tok, 0) / 5;
-      $('[data-m="cost"]').textContent = `$${(payg * 3600 * PRICE).toFixed(2)}/h`;
-      root.querySelector<HTMLElement>('[data-m="err"]')!.parentElement!.dataset.hot = String(cnt('err') / un > 0.05);
-      // backend load bars
-      for (const b of ['ptu', 'east', 'sweden']) {
-        const l = evs.filter((e) => e.back === b && now - e.t < 1000).length;
-        root.querySelector<HTMLElement>(`[data-load="${b}"]`)!.style.width = `${Math.min(100, (l / CAP[b]) * 100)}%`;
-      }
-      // token share
-      const tok: Record<string, number> = {};
-      evs.forEach((e) => { if (e.out === 'ok') tok[e.app] = (tok[e.app] ?? 0) + e.tok; });
-      const tot = Object.values(tok).reduce((a, b) => a + b, 0) || 1;
-      $('[data-share]').innerHTML = pol.metrics ? ['shop', 'support', 'batch', 'leak'].map((a) => `<i class="sw-${a}" style="width:${((tok[a] ?? 0) / tot) * 100}%" title="${a}"></i>`).join('') : '';
-      if (now - lastLog > 2500) {
-        lastLog = now;
-        const errs = cnt('err'), lim = cnt('lim'), through = atk.filter((e) => e.out !== 'blk').length, leak = evs.filter((e) => e.unauth && e.out !== 'blk').length;
-        log(through ? `⚠ ${through} attack prompts reached the model. Turn Content safety on.`
-          : leak ? `⚠ A leaked key is spending your tokens. Turn Auth on.`
-          : errs / un > 0.05 ? `⚠ ${pct(errs, un)} of shoppers get errors.${!pol.router ? ' Turn the Router on for spillover and failover.' : !pol.limit ? ' One app is eating the shared capacity: turn the Token limit on.' : ''}`
-          : lim ? `✓ Only the over-quota app gets 429s; everyone else is fine.`
-          : `✓ Healthy. ${pct(cnt('hit'), un)} answered from cache.`);
-      }
-    }
-
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const p of parts) {
-        p.f += 0.06;
-        while (p.f >= 1 && p.seg < p.pts.length - 2) { p.f -= 1; p.seg++; }
-        if (p.x && p.seg >= 1) { p.seg = p.pts.length; continue; }
-        const a = p.pts[p.seg], b = p.pts[p.seg + 1] ?? a, f = Math.min(1, p.f);
-        const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
-        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fillStyle = p.seg >= 2 && p.color !== COLOR.ok ? p.color : p.seg >= (p.pts.length > 4 ? 3 : 1) ? p.color : '#0078d4'; ctx.fill();
-      }
-      parts = parts.filter((p) => p.seg < p.pts.length - 1 && !(p.seg === p.pts.length - 2 && p.f >= 1)).slice(-400);
       requestAnimationFrame(draw);
     }
 

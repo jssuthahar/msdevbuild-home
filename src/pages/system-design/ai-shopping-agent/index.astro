@@ -8,6 +8,9 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.astro';
 import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
 import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
+import UserFlow from '../../../components/sysdesign/UserFlow.astro';
+import UseCases from '../../../components/sysdesign/UseCases.astro';
+import { ASA_FLOWS, ASA_USECASES } from '../../../data/system-design/ai-shopping-agent/flows';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import AdSlot from '../../../components/AdSlot.astro';
 import AgentRun from '../../../components/sysdesign/AgentRun.astro';
@@ -29,6 +32,8 @@ const includes: [string, string][] = [
   ['🔎', 'Hybrid search animation: keyword + vector + RRF + ranker'],
   ['💲', 'Cost & capacity simulator with a live quota gauge'],
   ['🧪', 'Evaluation board: catch a regression before release'],
+  ['🧑', '3 animated user flows: shopper, repeat buyer, on-call engineer'],
+  ['💼', '6 use cases with before/after numbers'],
   ['🛡️', 'Guardrails switch: replay any run without them and watch it fail'],
   ['📊', 'Live meters: time, tokens, model calls, tool calls, cost'],
   ['🧾', 'A real trace log for every step'],
@@ -126,6 +131,19 @@ const course = sdLearnCourse(d);
       <h2 id="try-h" class="cd-h2">Watch an AI agent shop</h2>
       <p class="cd-p">This is the design you will learn, running. Press play, then flip <strong>Guardrails</strong> off and replay the same request.</p>
       <AgentRun design={D} only={['shoes', 'jailbreak', 'injection', 'cache']} />
+    </section>
+
+
+    <section class="cd-sec" aria-labelledby="flow-h">
+      <h2 id="flow-h" class="cd-h2">User flows</h2>
+      <p class="cd-p">Follow a real person step by step: what they see, and what the system does behind each tap.</p>
+      <UserFlow flows={ASA_FLOWS} />
+    </section>
+
+    <section class="cd-sec" aria-labelledby="uc-h">
+      <h2 id="uc-h" class="cd-h2">Use cases</h2>
+      <p class="cd-p">Where this design earns its keep. Tap a card to see the patterns behind it. Numbers are illustrative.</p>
+      <UseCases cases={ASA_USECASES} />
     </section>
 
     <ProfilePromo href="/profile/" topic={d.code} />

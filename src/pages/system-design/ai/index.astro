@@ -15,7 +15,7 @@ const faq = [
   { q: 'What is AI system design?', a: 'AI system design is planning the system around a language model: the tools it can call, where its facts come from, what it remembers, which actions need a human, and how you trace, test and pay for it. The model is one box; the design is everything around it.' },
   { q: 'How is AI system design different from normal system design?', a: 'A model is a component that can be confidently wrong, can be steered by text it reads, and is billed per token. So grounding, guardrails, human approval, evaluation and token budgets become first-class parts of the design.' },
   { q: 'Is AI System Design free?', a: `Yes. ${live.map((d) => `${d.code} ${d.title.toLowerCase()} has ${domainLessons(d).length} free lessons`).join('; ')}, with animations, Azure simulations and an exam. No Azure account is needed.` },
-  { q: 'Which AI courses can I take now?', a: `${live.map((d) => `${d.title} (${d.code})`).join(', ')} is live. ${planned.map((d) => d.title).join(', ')} are planned and marked coming soon.` },
+  { q: 'Which AI courses can I take now?', a: `${live.length} courses are live: ${live.map((d) => `${d.title} (${d.code})`).join(', ')}.${planned.length ? ` ${planned.map((d) => d.title).join(', ')} ${planned.length === 1 ? 'is' : 'are'} planned.` : ' Each has lessons, live simulations, Azure labs, an exam and a certificate.'}` },
   { q: 'Which Azure services does it use?', a: 'Microsoft Foundry (Agent Service and models), Azure AI Search, Azure AI Content Safety, API Management as the AI gateway, Cosmos DB and Application Insights.' },
 ];
 const schema = [breadcrumbSchema(crumbs), {

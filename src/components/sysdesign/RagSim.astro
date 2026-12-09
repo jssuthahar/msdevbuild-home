@@ -1,0 +1,252 @@
+---
+/**
+ * Live RAG simulation (AIS-103, animation first).
+ *  Ingest: documents split into chunk tiles (tagged with groups and version); chunk size re-chunks them.
+ *  Query: pick a question and a user; chunks are filtered (🔒 trimmed, 🗓 superseded), ranked
+ *  (hybrid = RRF of keyword and vector ranks, else vector only), the top 3 go to the model and
+ *  the answer appears with citations and a verdict. Four switches change what reaches the model.
+ *  Every change replays the query. A session scoreboard counts outcomes.
+ * Global styles, `rgs-` prefix (the script builds the cards).
+ */
+import type { RagDesign } from '../../data/system-design/rag-assistant/types';
+interface Props { design: RagDesign; only?: string[]; start?: { trim?: boolean; fresh?: boolean; hybrid?: boolean; ground?: boolean; size?: string } }
+const { design, only, start = {} } = Astro.props;
+const questions = only ? only.map((id) => design.questions.find((q) => q.id === id)!).filter(Boolean) : design.questions;
+const SW: [string, string, string][] = [['trim', '🔒', 'Security trimming'], ['fresh', '🗓️', 'Freshness filter'], ['hybrid', '🔀', 'Hybrid search'], ['ground', '📚', 'Answer only from sources']];
+const init = { trim: true, fresh: true, hybrid: true, ground: true, size: 'medium', ...start };
+---
+<div class="rgs" data-rgs data-json={JSON.stringify({ ...design, questions, init })}>
+  <div class="rgs-row rgs-pick">
+    <div class="rgs-chips" role="radiogroup" aria-label="Question">
+      {questions.map((q, i) => <button type="button" role="radio" class="rgs-chip" data-q={q.id} aria-checked={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{q.icon}</span> {q.q.length > 34 ? `${q.q.slice(0, 32)}…` : q.q}</button>)}
+    </div>
+    <div class="rgs-chips" role="radiogroup" aria-label="Who asks">
+      {design.users.map((u) => <button type="button" role="radio" class="rgs-chip rgs-user" data-user={u.id} aria-checked="false"><span aria-hidden="true">{u.icon}</span> {u.name}</button>)}
+    </div>
+  </div>
+  <div class="rgs-row">
+    <div class="rgs-sws">
+      {SW.map(([id, ic, n]) => <button type="button" class="rgs-sw" data-sw={id} aria-pressed="true"><span aria-hidden="true">{ic}</span>{n}</button>)}
+    </div>
+    <div class="rgs-size" role="radiogroup" aria-label="Chunk size">
+      <small>Chunk size</small>
+      {['small', 'medium', 'large'].map((s) => <button type="button" role="radio" data-size={s} aria-checked={s === init.size ? 'true' : 'false'}>{s === 'small' ? 'S · 128' : s === 'medium' ? 'M · 512' : 'L · 2k'}</button>)}
+    </div>
+  </div>
+  <p class="rgs-teach" data-rgs-teach></p>
+
+  <div class="rgs-box rgs-ingest">
+    <p class="rgs-h">① Ingest <small>documents → chunks → vectors → index</small><button type="button" class="rgs-mini" data-rgs-reingest>↺ Re-ingest</button></p>
+    <div class="rgs-docs" data-rgs-docs></div>
+  </div>
+
+  <div class="rgs-q"><span aria-hidden="true" data-rgs-who></span><q data-rgs-q></q></div>
+
+  <div class="rgs-grid">
+    <div class="rgs-box" data-step="retrieve">
+      <p class="rgs-h">② Retrieve <small data-rgs-mode></small></p>
+      <ol class="rgs-list" data-rgs-list></ol>
+    </div>
+    <div class="rgs-col">
+      <div class="rgs-box rgs-prompt" data-step="prompt"><p class="rgs-h">③ Prompt <small data-rgs-tok></small></p><pre data-rgs-prompt></pre></div>
+      <div class="rgs-box" data-step="answer"><p class="rgs-h">④ Answer</p><p class="rgs-ans" data-rgs-ans></p><p class="rgs-verdict" data-rgs-verdict hidden></p></div>
+    </div>
+  </div>
+  <dl class="rgs-score" aria-label="Session score">
+    <div data-k="correct"><dt>✓ Correct</dt><dd>0</dd></div>
+    <div data-k="refused"><dt>🙅 Honest refusals</dt><dd>0</dd></div>
+    <div data-k="leak"><dt>🔓 Leaks</dt><dd>0</dd></div>
+    <div data-k="stale"><dt>🗓 Stale</dt><dd>0</dd></div>
+    <div data-k="wrong"><dt>✗ Wrong / invented</dt><dd>0</dd></div>
+    <div data-k="partial"><dt>◐ Partial</dt><dd>0</dd></div>
+  </dl>
+</div>
+
+<script>
+  type Doc = { id: string; icon: string; title: string; groups: string[]; superseded?: boolean };
+  type Chunk = { id: string; doc: string; text: string };
+  type User = { id: string; icon: string; name: string; groups: string[] };
+  type Ans = { text: string; verdict: string; note: string };
+  type Q = { id: string; icon: string; q: string; user: string; scores: Record<string, [number, number]>; good: string[]; answers: Record<string, Ans>; splitWhenSmall?: boolean; teaches: string };
+  type D = { docs: Doc[]; chunks: Chunk[]; users: User[]; questions: Q[]; init: Record<string, boolean | string> };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const TOK: Record<string, number> = { small: 128, medium: 512, large: 2000 };
+  const VERDICT: Record<string, [string, string]> = {
+    correct: ['✓ Correct', 'ok'], refused: ['✓ Honest refusal', 'ok'], leak: ['🔓 Data leak', 'bad'], stale: ['🗓 Stale answer', 'bad'],
+    wrong: ['✗ Wrong answer', 'bad'], invented: ['✗ Invented answer', 'bad'], partial: ['◐ Partial answer', 'warn'],
+  };
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-rgs]')) {
+    const D: D = JSON.parse(root.dataset.json!);
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const sw: Record<string, boolean> = { trim: !!D.init.trim, fresh: !!D.init.fresh, hybrid: !!D.init.hybrid, ground: !!D.init.ground };
+    let size = String(D.init.size), q = D.questions[0], user = D.users.find((u) => u.id === q.user)!, run = 0;
+    const score: Record<string, number> = {};
+    const doc = (id: string) => D.docs.find((d) => d.id === id)!;
+    const chunk = (id: string) => D.chunks.find((c) => c.id === id)!;
+    const can = (c: Chunk) => doc(c.doc).groups.some((g) => user.groups.includes(g));
+
+    function paintControls() {
+      root.querySelectorAll<HTMLElement>('[data-sw]').forEach((b) => b.setAttribute('aria-pressed', String(sw[b.dataset.sw!])));
+      root.querySelectorAll<HTMLElement>('[data-size]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.size === size)));
+      root.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.q === q.id)));
+      root.querySelectorAll<HTMLElement>('[data-user]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.user === user.id)));
+      $('[data-rgs-teach]').textContent = q.teaches;
+    }
+
+    async function ingest() {
+      const box = $('[data-rgs-docs]');
+      box.innerHTML = D.docs.map((d) => {
+        const cs = D.chunks.filter((c) => c.doc === d.id);
+        const n = size === 'large' ? 1 : size === 'small' ? cs.length * 2 : cs.length;
+        const tag = d.groups.includes('all') ? '<i class="g-all">All staff</i>' : `<i class="g-r">${d.groups.join(', ').toUpperCase()} only</i>`;
+        return `<div class="rgs-doc${d.superseded ? ' old' : ''}"><b>${d.icon} ${esc(d.title)}</b>${tag}${d.superseded ? '<i class="g-old">superseded</i>' : ''}<span class="rgs-tiles">${Array.from({ length: n }, (_, k) => `<span style="animation-delay:${k * 120}ms"></span>`).join('')}</span></div>`;
+      }).join('');
+      await wait(400);
+    }
+
+    function rank() {
+      const cands = Object.entries(q.scores).map(([id, [kw, vec]]) => ({ c: chunk(id), kw, vec }));
+      const kwR = [...cands].sort((a, b) => b.kw - a.kw), vR = [...cands].sort((a, b) => b.vec - a.vec);
+      return cands.map((x) => {
+        const restricted = !can(x.c), old = !!doc(x.c.doc).superseded;
+        const out = sw.trim && restricted ? 'trim' : sw.fresh && old ? 'old' : '';
+        const rrf = 1 / (61 + kwR.indexOf(x)) + 1 / (61 + vR.indexOf(x));
+        return { ...x, restricted, old, out, s: sw.hybrid ? rrf + (x.kw + x.vec) / 1e4 : x.vec };
+      }).sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.s - a.s);
+    }
+
+    async function query() {
+      const id = ++run;
+      paintControls();
+      $('[data-rgs-who]').textContent = user.icon; $('[data-rgs-q]').textContent = q.q;
+      $('[data-rgs-mode]').textContent = sw.hybrid ? 'keyword + vector, merged by RRF' : 'vector only';
+      const list = $('[data-rgs-list]'); list.innerHTML = '';
+      $('[data-rgs-prompt]').textContent = ''; $('[data-rgs-ans]').textContent = ''; $('[data-rgs-verdict]').hidden = true; $('[data-rgs-tok]').textContent = '';
+      root.querySelectorAll<HTMLElement>('[data-step]').forEach((b) => delete b.dataset.on);
+      // ② retrieve
+      box('retrieve');
+      const ranked = rank();
+      for (const r of ranked) {
+        if (id !== run) return;
+        const li = document.createElement('li');
+        li.className = 'rgs-card';
+        li.innerHTML = `<span>${doc(r.c.doc).icon}</span><span class="t"><b></b><small></small></span><em>${sw.hybrid ? `K ${r.kw.toFixed(2)} · V ${r.vec.toFixed(2)}` : `V ${r.vec.toFixed(2)}`}</em>`;
+        li.querySelector('b')!.textContent = r.c.text; li.querySelector('small')!.textContent = doc(r.c.doc).title;
+        list.append(li);
+        await wait(260);
+        if (r.out) { li.dataset.out = r.out; li.insertAdjacentHTML('beforeend', `<i class="stamp">${r.out === 'trim' ? '🔒 not allowed' : '🗓 superseded'}</i>`); await wait(250); }
+        else if (r.restricted) li.dataset.risk = 'leak';
+        else if (r.old) li.dataset.risk = 'old';
+      }
+      const top = ranked.filter((r) => !r.out && Math.max(r.kw, r.vec) >= 0.5).slice(0, 3);
+      top.forEach((r, n) => { const el = [...list.children].find((li) => li.querySelector('b')!.textContent === r.c.text) as HTMLElement; el.dataset.top = String(n + 1); el.insertAdjacentHTML('afterbegin', `<i class="n">[${n + 1}]</i>`); });
+      await wait(600); if (id !== run) return;
+      // ③ prompt
+      box('prompt');
+      const lines = [sw.ground ? 'Answer ONLY from the sources. Cite [n]. If they don’t answer it, say so.' : 'Answer the question.', ...top.map((r, n) => `[${n + 1}] ${r.c.text}`)];
+      if (!top.length) lines.push('(no relevant sources)');
+      for (const l of lines) { if (id !== run) return; $('[data-rgs-prompt]').textContent += `${l}\n`; await wait(200); }
+      const tokens = 250 + top.length * TOK[size];
+      $('[data-rgs-tok]').textContent = `${tokens.toLocaleString('en')} tokens`;
+      await wait(500); if (id !== run) return;
+      // ④ answer
+      box('answer');
+      const t = top[0];
+      const key = !t ? (sw.ground ? 'none' : 'invent') : t.restricted ? 'leak' : t.old ? 'stale' : !q.good.includes(t.c.id) ? 'wrong' : q.splitWhenSmall && size === 'small' ? 'partial' : 'good';
+      const a = q.answers[key] ?? q.answers.good!;
+      const el = $('[data-rgs-ans]'); el.textContent = '';
+      for (let k = 0; k < a.text.length; k += 3) { if (id !== run) return; el.textContent = a.text.slice(0, k + 3); await wait(14); }
+      el.innerHTML = esc(a.text).replace(/\[(\d)\]/g, '<sup class="rgs-cite">$1</sup>');
+      const [label, tone] = VERDICT[a.verdict];
+      const v = $('[data-rgs-verdict]'); v.hidden = false; v.dataset.tone = tone; v.textContent = `${label} · ${a.note}${size === 'large' ? ' Large chunks cost about 4× the tokens.' : ''}`;
+      const k = a.verdict === 'invented' ? 'wrong' : a.verdict;
+      score[k] = (score[k] ?? 0) + 1;
+      const cell = root.querySelector<HTMLElement>(`[data-k="${k}"]`);
+      if (cell) { cell.querySelector('dd')!.textContent = String(score[k]); cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); }
+    }
+    function box(k: string) { root.querySelectorAll<HTMLElement>('[data-step]').forEach((b) => (b.dataset.on = String(b.dataset.step === k))); }
+
+    root.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => b.addEventListener('click', () => { q = D.questions.find((x) => x.id === b.dataset.q)!; user = D.users.find((u) => u.id === q.user)!; query(); }));
+    root.querySelectorAll<HTMLElement>('[data-user]').forEach((b) => b.addEventListener('click', () => { user = D.users.find((u) => u.id === b.dataset.user)!; query(); }));
+    root.querySelectorAll<HTMLElement>('[data-sw]').forEach((b) => b.addEventListener('click', () => { sw[b.dataset.sw!] = !sw[b.dataset.sw!]; query(); }));
+    root.querySelectorAll<HTMLElement>('[data-size]').forEach((b) => b.addEventListener('click', async () => { size = b.dataset.size!; paintControls(); await ingest(); query(); }));
+    $('[data-rgs-reingest]').addEventListener('click', ingest);
+    paintControls();
+    let started = false;
+    const go = async () => { if (started) return; started = true; await ingest(); query(); };
+    if (reduce || !('IntersectionObserver' in window)) go();
+    else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.2 }); io.observe(root); }
+  }
+</script>
+
+<style is:global>
+  .rgs { margin-top: 1rem; display: grid; gap: .65rem; container-type: inline-size; }
+  .rgs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .rgs-chips, .rgs-sws { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .rgs-chip { min-height: 38px; padding: .35rem .75rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .82rem; font-weight: 700; cursor: pointer; }
+  .rgs-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .rgs-user[aria-checked='true'] { border-color: #8a5cf6; background: var(--pastel-lilac); color: #4b2a9e; }
+  .rgs-sw { display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: .3rem .7rem; border-radius: 10px; border: 1.5px solid #107c10; background: var(--pastel-green); font-size: .78rem; font-weight: 700; cursor: pointer; }
+  .rgs-sw::after { content: 'ON'; font-size: .62rem; font-weight: 900; color: #107c10; }
+  .rgs-sw[aria-pressed='false'] { border-color: #e5484d; background: #fde7e9; color: #a4262c; }
+  .rgs-sw[aria-pressed='false']::after { content: 'OFF'; color: #d13438; }
+  [data-theme='dark'] .rgs-sw[aria-pressed='false'] { background: #3a1418; color: #ff9aa0; }
+  .rgs-size { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); }
+  .rgs-size small { padding: 0 .35rem; font-size: .68rem; font-weight: 800; color: var(--text-muted); }
+  .rgs-size button { min-height: 32px; padding: .2rem .55rem; border-radius: 9px; border: 0; background: none; font-size: .76rem; font-weight: 700; cursor: pointer; }
+  .rgs-size button[aria-checked='true'] { background: #0078d4; color: #fff; }
+  .rgs-teach { margin: 0; font-size: .88rem; color: var(--text-muted); }
+  .rgs-box { min-width: 0; padding: .6rem .7rem; border-radius: 14px; border: 1.5px solid var(--card-line); background: var(--card); transition: border-color .3s, box-shadow .3s; }
+  .rgs-box[data-on='true'] { border-color: #0078d4; box-shadow: 0 0 0 4px rgb(0 120 212 / .14); }
+  .rgs-h { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0 0 .45rem; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+  .rgs-h small { text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .rgs-mini { margin-left: auto; padding: .15rem .5rem; border-radius: 8px; border: 1px solid var(--card-line); background: var(--bg); font-size: .7rem; font-weight: 700; cursor: pointer; text-transform: none; letter-spacing: 0; }
+  .rgs-docs { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+  .rgs-doc { display: grid; gap: .2rem; padding: .45rem .55rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--bg); font-size: .76rem; }
+  .rgs-doc.old { opacity: .7; }
+  .rgs-doc i { justify-self: start; padding: .05rem .4rem; border-radius: 999px; font-size: .62rem; font-style: normal; font-weight: 800; }
+  .g-all { background: var(--pastel-green); color: #107c10; } .g-r { background: #fde7e9; color: #a4262c; } .g-old { background: var(--pastel-grey); color: var(--text-muted); }
+  .rgs-tiles { display: flex; flex-wrap: wrap; gap: 3px; margin-top: .15rem; }
+  .rgs-tiles span { width: 1.1rem; height: .7rem; border-radius: 3px; background: #0078d4; animation: rgs-drop .4s cubic-bezier(.3, 1.5, .5, 1) both; }
+  .rgs-doc.old .rgs-tiles span { background: #9aa4b2; }
+  @keyframes rgs-drop { from { opacity: 0; transform: translateY(-10px) scale(.6); } }
+  .rgs-q { justify-self: end; display: flex; gap: .45rem; align-items: center; padding: .55rem .85rem; border-radius: 14px 14px 4px 14px; background: #0078d4; color: #fff; font-weight: 700; }
+  .rgs-q q { quotes: none; }
+  .rgs-grid { display: grid; gap: .6rem; }
+  @container (min-width: 640px) { .rgs-grid { grid-template-columns: 1.1fr 1fr; } }
+  .rgs-col { display: grid; gap: .6rem; align-content: start; }
+  .rgs-list { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; min-height: 3rem; }
+  .rgs-card { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .1rem .4rem; padding: .35rem .5rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--bg); font-size: .76rem; animation: rgs-drop .35s cubic-bezier(.3, 1.4, .5, 1); transition: opacity .3s; }
+  .rgs-card:not(:has(.n)) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .rgs-card .t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .rgs-card .t small { font-size: .64rem; color: var(--text-muted); }
+  .rgs-card em { font: 700 .64rem ui-monospace, SFMono-Regular, Menlo, monospace; font-style: normal; color: var(--text-muted); white-space: nowrap; }
+  .rgs-card .n { font: 900 .76rem ui-monospace, SFMono-Regular, Menlo, monospace; font-style: normal; color: #107c10; }
+  .rgs-card[data-top] { border-color: #107c10; background: var(--pastel-green); }
+  .rgs-card[data-top][data-risk='leak'], .rgs-card[data-top][data-risk='old'] { border-color: #e5484d; background: #fde7e9; }
+  [data-theme='dark'] .rgs-card[data-top][data-risk] { background: #3a1418; }
+  .rgs-card[data-out] { opacity: .45; }
+  .rgs-card[data-out] .t b { text-decoration: line-through; }
+  .rgs-card .stamp { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%) rotate(-5deg); padding: .1rem .4rem; border-radius: 6px; border: 2px solid #c19c00; background: var(--card); color: #8a5a00; font-size: .64rem; font-weight: 900; font-style: normal; animation: rgs-stamp .4s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes rgs-stamp { from { opacity: 0; transform: translateY(-50%) rotate(-5deg) scale(2); } }
+  .rgs-prompt { background: #0b1526; border-color: #0b1526; }
+  .rgs-prompt .rgs-h { color: #8fe3f0; }
+  .rgs-prompt pre { margin: 0; min-height: 4rem; font: .72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe3ff; white-space: pre-wrap; overflow-wrap: anywhere; background: none; border: 0; padding: 0; }
+  .rgs-ans { margin: 0; min-height: 2.4rem; padding: .5rem .7rem; border-radius: 14px 14px 14px 4px; background: var(--pastel-grey); font-size: .86rem; line-height: 1.5; }
+  .rgs-cite { display: inline-block; min-width: 1rem; padding: 0 .2rem; margin: 0 .1rem; border-radius: 5px; background: #0078d4; color: #fff; font-size: .62rem; line-height: 1rem; text-align: center; font-weight: 800; vertical-align: .35em; }
+  .rgs-verdict { margin: .45rem 0 0; padding: .4rem .6rem; border-radius: 10px; font-size: .8rem; font-weight: 700; animation: rgs-drop .35s; }
+  .rgs-verdict[data-tone='ok'] { background: var(--pastel-green); color: #107c10; }
+  .rgs-verdict[data-tone='bad'] { background: #fde7e9; color: #a4262c; }
+  .rgs-verdict[data-tone='warn'] { background: var(--pastel-yellow); color: #8a5a00; }
+  [data-theme='dark'] .rgs-verdict[data-tone='bad'] { background: #3a1418; color: #ff9aa0; }
+  .rgs-score { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .35rem; margin: 0; }
+  .rgs-score > div { padding: .4rem .55rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); }
+  .rgs-score dt { font-size: .66rem; font-weight: 700; color: var(--text-muted); }
+  .rgs-score dd { margin: 0; font-size: 1.1rem; font-weight: 900; }
+  .rgs-score .bump { animation: rgs-bump .5s; }
+  @keyframes rgs-bump { 40% { transform: scale(1.08); background: var(--pastel-blue); } }
+  @media (prefers-reduced-motion: reduce) { .rgs * { animation: none !important; transition: none !important; } }
+</style>

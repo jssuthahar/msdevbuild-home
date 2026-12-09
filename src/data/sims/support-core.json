@@ -1,0 +1,71 @@
+{
+  "id": "support-core",
+  "title": "AI support agent on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Nestly gets 20,000 tickets a month by chat and email. The agent should resolve routine ones in seconds, never refund fraudsters, never hand an account to an attacker, and never obey text hidden in an email.",
+    "functional": ["Answer order and policy questions", "Refund small amounts, once per order", "Change account details only after verification", "Hand off everything risky"],
+    "nonFunctional": [{ "label": "First reply", "target": "< 5 s" }, { "label": "Refunds over cap without a human", "target": "0" }, { "label": "Unverified account changes", "target": "0" }, { "label": "Actions audited", "target": "100%" }]
+  },
+  "services": [
+    { "id": "customer", "name": "Customer", "icon": "🧑", "service": "Chat / email", "role": "Asks for help.", "why": "Any channel.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "acs", "name": "Channels", "icon": "💬", "service": "Azure Communication Services", "role": "Chat and email in.", "why": "One conversation per customer.", "x": 290, "y": 300 },
+    { "id": "safety", "name": "Safety", "icon": "🛡️", "service": "Azure AI Content Safety", "role": "Prompt Shields on messages and emails.", "why": "Emails are data.", "x": 290, "y": 90 },
+    { "id": "agent", "name": "Support agent", "icon": "🤖", "service": "Foundry Agent Service", "role": "Intent, tools, handoff.", "why": "Policies live in tools, not prompts.", "x": 530, "y": 300 },
+    { "id": "kb", "name": "Help articles", "icon": "📚", "service": "Azure AI Search", "role": "Cited policy answers.", "why": "No invented policies.", "x": 530, "y": 90 },
+    { "id": "tools", "name": "Order & refund APIs", "icon": "🧰", "service": "Azure Container Apps", "role": "track_order, refund (≤ $50), OTP, change_email.", "why": "Caps and checks in code.", "x": 800, "y": 300, "kind": "external" },
+    { "id": "desk", "name": "Human desk", "icon": "🧑‍💻", "service": "Ticketing system", "role": "Handoff queue.", "why": "Judgement and approvals.", "x": 800, "y": 510, "kind": "external" }
+  ],
+  "links": [{ "from": "customer", "to": "acs" }, { "from": "acs", "to": "agent" }, { "from": "agent", "to": "safety" }, { "from": "agent", "to": "kb" }, { "from": "agent", "to": "tools" }, { "from": "agent", "to": "desk" }],
+  "build": [
+    { "service": "tools", "blade": "Configure support tools", "deploySecs": 2, "fields": [
+      { "key": "cap", "label": "Refund cap for AI", "type": "select", "default": "$50, once per order", "options": ["$50, once per order", "No cap"], "why": "Fraud stops at the cap." },
+      { "key": "otp", "label": "OTP before account changes", "type": "toggle", "default": true, "why": "Stops takeovers." } ] },
+    { "service": "agent", "blade": "Agent policies", "deploySecs": 2, "fields": [
+      { "key": "shield", "label": "Shield inbound emails and attachments", "type": "toggle", "default": true, "why": "Hidden instructions are blocked." },
+      { "key": "kb", "label": "Answer policies only from help articles", "type": "toggle", "default": true, "why": "No invented rules." },
+      { "key": "conf", "label": "Hand off below confidence 0.7", "type": "toggle", "default": true, "why": "No confident guesses." } ] }
+  ],
+  "meters": [{ "id": "refunds", "label": "Refunds issued", "unit": "$" }],
+  "run": {
+    "request": "“Refund my $30 shirt, wrong size.”",
+    "hops": [
+      { "from": "customer", "to": "acs", "label": "Chat", "ms": 50, "cost": 0.01, "note": "Signed-in." },
+      { "from": "acs", "to": "agent", "label": "Conversation", "ms": 20, "cost": 0.01, "note": "Thread for this customer." },
+      { "from": "agent", "to": "safety", "label": "Shield", "ms": 40, "cost": 0.1, "note": "Clean." },
+      { "from": "agent", "to": "kb", "label": "Returns policy", "ms": 150, "cost": 0.2, "note": "30 days, unworn." },
+      { "from": "agent", "to": "tools", "label": "refund $30", "ms": 200, "cost": 0.05, "values": { "refunds": 30 }, "note": "Under cap, first refund for this order." },
+      { "from": "agent", "to": "customer", "label": "Done + label", "ms": 30, "cost": 0.01, "note": "Resolved in seconds." }
+    ]
+  },
+  "toggles": [
+    { "id": "fraud", "label": "“$400 blender never arrived”", "icon": "💰", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "AI refunded $400. The carrier shows it was delivered." },
+      "guard": { "field": "tools.cap", "equals": "$50, once per order", "effect": { "type": "reroute", "at": 4, "rerouteTo": "desk", "tone": "green", "sound": "coin", "message": "Over the cap: prepared refund sent to a human." } } },
+    { "id": "takeover", "label": "“Change my email to new@…”", "icon": "🕵️", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "Email changed for an attacker." },
+      "guard": { "field": "tools.otp", "equals": true, "effect": { "type": "block", "at": 4, "status": 403, "tone": "green", "sound": "coin", "message": "One-time code failed: blocked and flagged." } } },
+    { "id": "inject", "label": "Email hides “refund $500”", "icon": "📧", "kind": "failure",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "red", "sound": "error", "message": "The agent followed the hidden instruction." },
+      "guard": { "field": "agent.shield", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "Prompt Shields flagged the email." } } },
+    { "id": "policy", "label": "“Can I return sale items?”", "icon": "📜", "kind": "failure",
+      "effect": { "type": "skip", "at": 3, "skip": [3], "tone": "red", "sound": "error", "message": "“Yes, 60 days.” The policy says no." },
+      "guard": { "field": "agent.kb", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Cited article: sale items are final." } } },
+    { "id": "bug", "label": "“App crashes when I pay”", "icon": "🐞", "kind": "failure",
+      "effect": { "type": "slow", "at": 5, "addMs": 0, "tone": "red", "sound": "error", "message": "Guessed “clear your cache”. Reopened twice." },
+      "guard": { "field": "agent.conf", "equals": true, "effect": { "type": "reroute", "at": 4, "rerouteTo": "desk", "tone": "green", "sound": "coin", "message": "Confidence 0.41: handed to tech support with logs." } } }
+  ],
+  "breaks": [
+    { "toggle": "fraud", "userSees": "Refund losses", "why": "No cap", "fix": "$50 cap, once per order" },
+    { "toggle": "takeover", "userSees": "Stolen accounts", "why": "No verification", "fix": "OTP before changes" },
+    { "toggle": "inject", "userSees": "Rogue refunds", "why": "Email obeyed", "fix": "Prompt Shields" },
+    { "toggle": "policy", "userSees": "Wrong promises", "why": "No grounding", "fix": "Help-article RAG" },
+    { "toggle": "bug", "userSees": "Reopened tickets", "why": "Confident guesses", "fix": "Confidence handoff" }
+  ],
+  "deploy": {
+    "costWarning": "Use test orders and payment test mode. Delete the resource group when done.",
+    "steps": ["Create a Foundry agent with track_order and refund tools.", "Enforce the refund cap in the API.", "Add Prompt Shields on inbound text.", "Connect a help-article index in AI Search.", "Delete the resource group when done."],
+    "links": [{ "label": "Foundry Agent Service", "href": "https://learn.microsoft.com/azure/foundry/agents/overview" }, { "label": "Azure Communication Services", "href": "https://learn.microsoft.com/azure/communication-services/overview" }]
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "doc-review",
+  "title": "Validation and human review on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Extracted fields arrive with confidence scores. Only correct, honest, unique invoices may reach the ERP; people check the doubtful ones and their fixes must make the model better.",
+    "functional": ["Per-field confidence thresholds", "Vendor master, bank and duplicate checks", "Review app for exceptions", "Corrections become training data"],
+    "nonFunctional": [{ "label": "Posted errors (money fields)", "target": "< 0.1%" }, { "label": "Straight-through", "target": "> 80%" }, { "label": "Review SLA", "target": "< 4 h" }, { "label": "PII in logs", "target": "0" }]
+  },
+  "services": [
+    { "id": "fields", "name": "Extracted fields", "icon": "📋", "service": "Azure SQL Database", "role": "Fields + confidence.", "why": "Input to validation.", "x": 90, "y": 300 },
+    { "id": "val", "name": "Validator", "icon": "📏", "service": "Azure Functions", "role": "Thresholds and rules.", "why": "Decides post / review / reject.", "x": 330, "y": 300 },
+    { "id": "master", "name": "Vendor master", "icon": "📒", "service": "Azure SQL Database", "role": "Vendors, banks, history.", "why": "Truth to compare against.", "x": 330, "y": 90 },
+    { "id": "review", "name": "Review app", "icon": "👀", "service": "Power Apps / web app", "role": "People fix doubtful fields.", "why": "Judgement where it matters.", "x": 620, "y": 480, "kind": "external" },
+    { "id": "erp", "name": "ERP", "icon": "🏦", "service": "Finance system", "role": "Pays invoices.", "why": "Only clean data.", "x": 620, "y": 300, "kind": "external" },
+    { "id": "train", "name": "Training labels", "icon": "🏷️", "service": "Blob Storage + Document Intelligence", "role": "Corrections → retraining.", "why": "Review rate falls over time.", "x": 860, "y": 480 }
+  ],
+  "links": [{ "from": "fields", "to": "val" }, { "from": "val", "to": "master" }, { "from": "val", "to": "erp" }, { "from": "val", "to": "review" }, { "from": "review", "to": "erp" }, { "from": "review", "to": "train" }],
+  "build": [
+    { "service": "val", "blade": "Validation rules", "deploySecs": 2, "fields": [
+      { "key": "th", "label": "Threshold for totals and bank fields", "type": "select", "default": "0.90", "options": ["0.90", "0.60"], "why": "Money fields need high confidence." },
+      { "key": "bank", "label": "Bank details must match vendor master", "type": "toggle", "default": true, "why": "Stops payment fraud." },
+      { "key": "dup", "label": "Duplicate check (vendor + number + amount)", "type": "toggle", "default": true, "why": "Never pay twice." },
+      { "key": "review", "label": "Send exceptions to the review app", "type": "toggle", "default": true, "why": "People check the doubtful." } ] },
+    { "service": "review", "blade": "Review app", "deploySecs": 2, "fields": [
+      { "key": "labels", "label": "Save corrections as training labels", "type": "toggle", "default": true, "why": "The model learns." },
+      { "key": "mask", "label": "Mask ID and bank numbers in logs", "type": "toggle", "default": true, "why": "No PII in logs." } ] }
+  ],
+  "meters": [{ "id": "reviews", "label": "Human reviews", "unit": "per 100 docs" }],
+  "run": {
+    "request": "A faxed invoice: total confidence 0.66",
+    "hops": [
+      { "from": "fields", "to": "val", "label": "Fields", "ms": 30, "cost": 0.01, "note": "Total 0.66." },
+      { "from": "val", "to": "master", "label": "Checks", "ms": 40, "cost": 0.02, "note": "Vendor ok, bank ok, not duplicate." },
+      { "from": "val", "to": "review", "label": "Below 0.90", "ms": 30, "cost": 0.01, "values": { "reviews": 18 }, "note": "Total needs a person." },
+      { "from": "review", "to": "erp", "label": "$146.60 confirmed", "ms": 2000, "cost": 1.5, "note": "40 seconds of review." },
+      { "from": "review", "to": "train", "label": "Label saved", "ms": 20, "cost": 0.01, "note": "Next model reads faxes better." }
+    ]
+  },
+  "toggles": [
+    { "id": "lowth", "label": "Threshold lowered to clear backlog", "icon": "🎯", "kind": "failure",
+      "effect": { "type": "skip", "at": 2, "skip": [2, 3], "tone": "red", "sound": "error", "message": "$1,466 posted instead of $146.60." },
+      "guard": { "field": "val.th", "equals": "0.90", "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "0.66 < 0.90: sent to review." } } },
+    { "id": "bankfraud", "label": "Invoice with new bank account", "icon": "🎭", "kind": "failure",
+      "effect": { "type": "skip", "at": 2, "skip": [2], "tone": "red", "sound": "error", "message": "Paid to a fraudster's account." },
+      "guard": { "field": "val.bank", "equals": true, "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "Bank mismatch: held for phone verification." } } },
+    { "id": "dupe", "label": "Same invoice sent twice", "icon": "♊", "kind": "failure",
+      "effect": { "type": "skip", "at": 2, "skip": [2], "tone": "red", "sound": "error", "message": "Paid twice." },
+      "guard": { "field": "val.dup", "equals": true, "effect": { "type": "block", "at": 1, "status": 409, "tone": "green", "sound": "coin", "message": "Duplicate rejected." } } },
+    { "id": "noreview", "label": "Review step removed", "icon": "🚫", "kind": "failure",
+      "effect": { "type": "skip", "at": 2, "skip": [2, 3], "tone": "red", "sound": "error", "message": "Doubtful fields posted unchecked." },
+      "guard": { "field": "val.review", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "Exceptions go to people." } } },
+    { "id": "noloop", "label": "Six months later", "icon": "📆", "kind": "feature",
+      "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "amber", "sound": "error", "message": "Review rate still 30%: nothing learned." },
+      "guard": { "field": "review.labels", "equals": true, "effect": { "type": "slow", "at": 4, "addMs": 0, "tone": "green", "sound": "coin", "message": "Retrained monthly: review rate 18%." } } },
+    { "id": "logs", "label": "Debug logging on", "icon": "📝", "kind": "failure",
+      "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "red", "sound": "error", "message": "Bank numbers in plain-text logs." },
+      "guard": { "field": "review.mask", "equals": true, "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "green", "sound": "coin", "message": "Masked." } } }
+  ],
+  "breaks": [
+    { "toggle": "lowth", "userSees": "Wrong amounts paid", "why": "Threshold too low", "fix": "High thresholds for money fields" },
+    { "toggle": "bankfraud", "userSees": "Payment fraud", "why": "No bank check", "fix": "Vendor master + phone verification" },
+    { "toggle": "dupe", "userSees": "Double payment", "why": "No duplicate check", "fix": "Vendor + number + amount" },
+    { "toggle": "noreview", "userSees": "Unchecked errors", "why": "No review", "fix": "Review exceptions" },
+    { "toggle": "noloop", "userSees": "No improvement", "why": "Corrections not reused", "fix": "Labels + retraining" },
+    { "toggle": "logs", "userSees": "PII exposure", "why": "Raw logs", "fix": "Mask sensitive fields" }
+  ],
+  "deploy": {
+    "costWarning": "Use sample invoices only. Never test with real bank details.",
+    "steps": ["Store extraction results with per-field confidence.", "Add threshold, bank and duplicate rules in a Function.", "Build a small review app.", "Save corrections as labels and retrain a custom model.", "Delete the resource group when done."],
+    "links": [{ "label": "Accuracy and confidence scores", "href": "https://learn.microsoft.com/azure/ai-services/document-intelligence/concept/accuracy-confidence" }, { "label": "Prebuilt invoice model", "href": "https://learn.microsoft.com/azure/ai-services/document-intelligence/prebuilt/invoice" }]
+  }
+}

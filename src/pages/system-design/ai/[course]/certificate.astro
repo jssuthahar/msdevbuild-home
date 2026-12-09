@@ -1,0 +1,166 @@
+---
+/**
+ * Mobile System Design certificate: earn (pass the certification exam) → claim (type your name) →
+ * show (PDF/PNG, badge, LinkedIn, verify link). Same flow and checksum as the Python certificate
+ * (lib/python/certificate.ts, branded per track by brandFor). Ad-free (/system-design/).
+ */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
+import { domainHref, domainLessons, hubOf, type SdDomain } from '../../../../data/system-design/mobile';
+import { aiTrackCourses } from '../../../../data/system-design/ai';
+import { SD_EXAMS } from '../../../../data/system-design/mobile/exam';
+import { SD_TRACKS } from '../../../../data/system-design/mobile/tracks';
+import { sdLearnChrome } from '../../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema } from '../../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return aiTrackCourses().filter((d) => d.exam).map((d) => ({ params: { course: d.slug }, props: { d } }));
+}
+const { d } = Astro.props as { d: SdDomain };
+// The profile sync uses a tiny copy of the lesson count; fail the build if it drifts.
+const track = SD_TRACKS.find((t) => t.slug === d.slug);
+if (!track || track.lessons !== domainLessons(d).length) throw new Error(`SD_TRACKS for ${d.slug} must list ${domainLessons(d).length} lessons`);
+const x = domainHref(d);
+const exam = SD_EXAMS[d.slug].modes.cert;
+const course = { slug: d.slug, code: d.code, title: `${d.title} system design`, pass: exam.pass };
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: hubOf(d).crumb, href: hubOf(d).href }, { name: d.code, href: x }, { name: 'Certificate', href: `${x}certificate/` }];
+---
+<BaseLayout
+  title={`${d.code} ${d.title} Certificate`}
+  description={`Earn a free, verifiable ${d.code} ${d.title.toLowerCase()} system design certificate: pass the exam, then download it as PDF or PNG and add it to LinkedIn.`}
+  schema={[breadcrumbSchema(crumbs)]}
+  learn={sdLearnChrome(d)}
+>
+  <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6" id="pc-root" data-course={JSON.stringify(course)}>
+    <section id="pc-earn" class="text-center" hidden>
+      <div class="pc-badge-prev mx-auto" id="pc-badge-prev"></div>
+      <h1 class="mt-4 text-4xl font-bold tracking-tight">Get your <span class="pc-code">{d.code}</span> certificate</h1>
+      <p class="mx-auto mt-3 max-w-2xl text-lg text-muted">Pass the <strong>{d.code} {d.title} certification exam</strong> ({exam.questions} questions, {exam.minutes} minutes) with <strong>{exam.pass}% or more</strong>. Your certificate appears straight away, with your name, the course, the date and an ID anyone can check.</p>
+      <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <a href={`${x}exam/`} class="btn btn-accent">Take the exam</a>
+        <a href={`${x}learn/`} class="btn btn-outline">Keep learning first</a>
+      </div>
+      <ol class="pc-steps">
+        <li><b>1</b>Learn the {domainLessons(d).length} lessons</li>
+        <li><b>2</b>Pass the exam ({exam.pass}%+)</li>
+        <li><b>3</b>Type your name, download the PDF</li>
+      </ol>
+      <p class="mt-6 text-xs text-muted">Practice certificate from MSDEVBUILD, not a Microsoft certification.</p>
+    </section>
+
+    <section id="pc-claim" class="mx-auto max-w-xl text-center" hidden>
+      <p class="text-5xl" aria-hidden="true">🎉</p>
+      <h1 class="mt-2 text-3xl font-bold">You passed! Claim your certificate</h1>
+      <p class="mt-2 text-muted">Best exam score: <strong id="pc-best"></strong></p>
+      <form id="pc-form" class="mt-5 flex flex-col gap-3 sm:flex-row">
+        <label class="flex-1"><span class="sr-only">Your name as it should appear on the certificate</span>
+          <input id="pc-name" required maxlength="60" autocomplete="name" placeholder="Your full name" class="pc-input" /></label>
+        <button class="btn btn-accent">Create certificate</button>
+      </form>
+      <p class="mt-3 text-xs text-muted">Check the spelling: the name is part of the certificate ID.</p>
+    </section>
+
+    <section id="pc-show" hidden>
+      <p id="pc-warn" class="pc-warn" hidden>⚠️ This link looks edited: its details do not match the certificate checksum, so it cannot be confirmed.</p>
+      <p id="pc-ok" class="pc-ok" hidden>✓ Verified: these details match the certificate ID issued by MSDEVBUILD System Design.</p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-3xl font-bold tracking-tight">🏆 <span class="pc-code">{d.code}</span> certificate</h1>
+        <span id="pc-mine" class="chip" hidden>Your certificate</span>
+        <a id="pc-profile" class="chip" href="/profile/#certifications" hidden>✓ Added to your profile</a>
+      </div>
+      <div id="pc-svg" class="pc-svg"></div>
+      <div class="mt-5 flex flex-wrap gap-2">
+        <button id="pc-pdf" type="button" class="btn btn-accent">⬇️ Download PDF</button>
+        <button id="pc-png" type="button" class="btn btn-outline">🖼️ Download PNG</button>
+        <button id="pc-badge" type="button" class="btn btn-outline">🏅 Download badge</button>
+        <a id="pc-li" target="_blank" rel="noopener" class="btn pc-li">in Add to LinkedIn</a>
+        <button id="pc-copy" type="button" class="btn btn-outline">🔗 Copy verify link</button>
+      </div>
+      <p class="mt-3 text-sm text-muted">PDF: your browser's print window opens with the certificate only. Choose <strong>Save as PDF</strong>.</p>
+      <p class="mt-6 text-xs text-muted">Course completion certificate from MSDEVBUILD Mobile System Design, issued in your browser after the exam. Verification checks that a link has not been edited; it is not a Microsoft or vendor certification.</p>
+      <ProfilePromo href="/profile/" topic={d.code} />
+    </section>
+  </div>
+</BaseLayout>
+
+<style is:global>
+  @media print {
+    .site-header, footer, #pc-show > :not(#pc-svg), .nim, [data-msdb-engage] { display: none !important; }
+    #pc-svg { border: 0 !important; box-shadow: none !important; margin: 0 !important; }
+    main > div { padding: 0 !important; max-width: none !important; }
+    @page { size: A4 landscape; margin: 0; }
+  }
+</style>
+<style>
+  .pc-badge-prev { width: 11rem; filter: drop-shadow(0 14px 24px rgb(0 60 140 / .35)); animation: pc-float 4s ease-in-out infinite; }
+  @keyframes pc-float { 50% { transform: translateY(-8px) rotate(-3deg); } }
+  @media (prefers-reduced-motion: reduce) { .pc-badge-prev { animation: none; } }
+  .pc-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; margin-top: 2rem; }
+  .pc-steps li { display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-weight: 600; }
+  .pc-steps b { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: .85rem; }
+  .pc-input { width: 100%; padding: .8rem 1rem; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1.1rem; }
+  .pc-svg { margin-top: 1rem; overflow: hidden; border-radius: 18px; border: 1px solid var(--border); background: #fff; box-shadow: 0 30px 60px -30px rgb(0 30 70 / .45); }
+  .pc-svg :global(svg) { display: block; width: 100%; height: auto; }
+  .pc-warn { margin-bottom: 1rem; padding: .8rem 1rem; border-radius: 12px; border-left: 5px solid #b42318; background: #fde7e9; color: #7a1a12; font-weight: 600; }
+  .pc-ok { margin-bottom: 1rem; padding: .8rem 1rem; border-radius: 12px; border-left: 5px solid var(--ok); background: var(--pastel-green); font-weight: 600; }
+  .pc-li { background: #0a66c2; color: #fff !important; }
+</style>
+
+<script>
+  import { bestPass, loadCert, issueCert, certFromUrl, certUrl, certSvg, badgeSvg, linkedInAddUrl, downloadPng, type Cert } from '../../../../lib/python/certificate';
+  import { update, XP } from '../../../../lib/python/progress';
+  import { sfx } from '../../../../lib/python/sfx';
+  import { pushToPublicProfile } from '../../../../lib/python/achievements';
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const course: { slug: string; code: string; title: string } = JSON.parse($('pc-root').dataset.course!);
+
+  function show(c: Cert, mine: boolean, valid: boolean | null) {
+    ['pc-earn', 'pc-claim'].forEach((id) => ($(id).hidden = true));
+    $('pc-show').hidden = false;
+    $('pc-warn').hidden = valid !== false;
+    $('pc-ok').hidden = valid !== true || mine;
+    $('pc-mine').hidden = !mine;
+    $('pc-svg').innerHTML = certSvg(c);
+    ($('pc-li') as HTMLAnchorElement).href = linkedInAddUrl(c);
+    $('pc-li').hidden = !mine;
+    document.title = `${c.name}: ${c.code} certificate | MSDEVBUILD`;
+    const file = `${c.code}-certificate-${c.name.replace(/\W+/g, '-')}`;
+    $('pc-png').onclick = () => downloadPng(certSvg(c), `${file}.png`, 1600, 1130);
+    $('pc-badge').onclick = () => downloadPng(badgeSvg(c), `${c.code}-badge.png`, 600, 600);
+    $('pc-pdf').onclick = () => print();
+    $('pc-copy').onclick = async () => {
+      const url = certUrl(c);
+      try { await navigator.clipboard.writeText(url); $('pc-copy').textContent = '✓ Link copied'; } catch { prompt('Copy this link:', url); }
+    };
+  }
+
+  const fromUrl = certFromUrl(location.search);
+  const mine = loadCert(course.slug);
+  if (fromUrl) {
+    show(fromUrl.cert, mine?.id === fromUrl.cert.id, fromUrl.valid);
+  } else if (mine) {
+    history.replaceState(null, '', certUrl(mine).replace(location.origin, ''));
+    show(mine, true, null);
+  } else {
+    const best = bestPass(course.slug);
+    if (best) {
+      $('pc-claim').hidden = false;
+      $('pc-best').textContent = `${best.pct}% (${best.score}/${best.total})`;
+      $('pc-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = ($('pc-name') as HTMLInputElement).value.trim();
+        if (!name) return;
+        const cert = issueCert(name, course, best);
+        void pushToPublicProfile().then((r) => { if (r === 'updated') $('pc-profile').hidden = false; });
+        update((p) => { p.xp += XP.examPass; });
+        sfx.done();
+        history.replaceState(null, '', certUrl(cert).replace(location.origin, ''));
+        show(cert, true, null);
+      });
+    } else {
+      $('pc-earn').hidden = false;
+      $('pc-badge-prev').innerHTML = badgeSvg({ code: course.code, title: course.title, course: course.slug }, 176);
+    }
+  }
+</script>

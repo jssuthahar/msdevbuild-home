@@ -5,18 +5,19 @@
  * quick playground test would miss.
  */
 import type { EvalRow } from '../../data/system-design/ai-shopping-agent/types';
-interface Props { rows: EvalRow[] }
-const { rows } = Astro.props;
+interface Props { rows: EvalRow[]; labels?: [string, string]; versions?: [string, string] }
+const { rows, labels = ['📚 Grounded', '🔧 Right tool'], versions = ['v1 = today', 'v2 = new prompt'] } = Astro.props;
+const [ic1, ...t1] = labels[0].split(' '), [ic2, ...t2] = labels[1].split(' ');
 ---
 <div class="evb" data-evb data-rows={JSON.stringify(rows)}>
   <div class="evb-ctl">
     <button type="button" class="evb-btn" data-evb-run>▶ Run the eval</button>
-    <span class="evb-sub">{rows.length} test questions · v1 = today · v2 = new prompt</span>
+    <span class="evb-sub">{rows.length} test questions · {versions[0]} · {versions[1]}</span>
   </div>
   <div class="evb-scroll">
     <table class="evb-t">
       <thead><tr><th scope="col">Test question</th><th scope="col" colspan="2">v1</th><th scope="col" colspan="2">v2</th></tr>
-        <tr class="evb-h2"><th></th><th>📚</th><th>🔧</th><th>📚</th><th>🔧</th></tr></thead>
+        <tr class="evb-h2"><th></th><th>{ic1}</th><th>{ic2}</th><th>{ic1}</th><th>{ic2}</th></tr></thead>
       <tbody>
         {rows.map((r, i) => (
           <tr data-row={i}>
@@ -27,13 +28,13 @@ const { rows } = Astro.props;
       </tbody>
     </table>
   </div>
-  <p class="evb-leg">📚 grounded in tool results · 🔧 right tool used</p>
+  <p class="evb-leg">{ic1} {t1.join(' ')} · {ic2} {t2.join(' ')}</p>
   <div class="evb-scores">
     {['a', 'b'].map((v) => (
       <div class="evb-sc">
         <b>{v === 'a' ? 'v1' : 'v2'}</b>
-        <label>📚 Grounded <span class="evb-bar"><i data-bar={`${v}g`}></i></span><em data-n={`${v}g`}>0/{rows.length}</em></label>
-        <label>🔧 Right tool <span class="evb-bar"><i data-bar={`${v}t`}></i></span><em data-n={`${v}t`}>0/{rows.length}</em></label>
+        <label>{labels[0]} <span class="evb-bar"><i data-bar={`${v}g`}></i></span><em data-n={`${v}g`}>0/{rows.length}</em></label>
+        <label>{labels[1]} <span class="evb-bar"><i data-bar={`${v}t`}></i></span><em data-n={`${v}t`}>0/{rows.length}</em></label>
       </div>
     ))}
   </div>

@@ -17,6 +17,9 @@ import GroundingSim from '../../../components/sysdesign/GroundingSim.astro';
 import AgentCostSim from '../../../components/sysdesign/AgentCostSim.astro';
 import EvalBoard from '../../../components/sysdesign/EvalBoard.astro';
 import TradeoffPicker from '../../../components/sysdesign/TradeoffPicker.astro';
+import UserFlow from '../../../components/sysdesign/UserFlow.astro';
+import UseCases from '../../../components/sysdesign/UseCases.astro';
+import { ASA_FLOWS, ASA_USECASES } from '../../../data/system-design/ai-shopping-agent/flows';
 import AGENT_SIM from '../../../data/sims/ai-shopping-agent.json';
 import TOOLS_SIM from '../../../data/sims/agent-tools.json';
 import SEARCH_SIM from '../../../data/sims/product-search.json';
@@ -48,10 +51,13 @@ const TAB: Partial<Record<SimId, { icon: string; label: string }>> = {
   grounding: { icon: '🔎', label: 'Watch the search' },
   cost: { icon: '💲', label: 'Cost & capacity' },
   evals: { icon: '🧪', label: 'Evaluate it' },
+  'user-flow': { icon: '🧑', label: 'User flow' },
+  'use-cases': { icon: '💼', label: 'Use cases' },
 };
 const tabs = l.tabs.filter((id) => TAB[id]).map((id) => ({ id, ...TAB[id]! }));
 const pick = l.picker ?? D.pick;
 const sim = SIMS[l.sim ?? 'ai-shopping-agent'];
+const flows = l.flows ? l.flows.map((id) => ASA_FLOWS.find((f) => f.id === id)!).filter(Boolean) : ASA_FLOWS;
 ---
 <SdLessonPage ref={ref} tabs={tabs} topic="AI agent system design">
   <SimTabs slot="tryit" tabs={tabs} title="Try it" intro="Watch first. Everything runs on this page.">
@@ -66,5 +72,7 @@ const sim = SIMS[l.sim ?? 'ai-shopping-agent'];
     <Fragment slot="tab-grounding"><GroundingSim cases={D.searchCases} /></Fragment>
     <Fragment slot="tab-cost"><AgentCostSim preset={l.cost} /></Fragment>
     <Fragment slot="tab-evals"><EvalBoard rows={EVAL_ROWS} /></Fragment>
+    <Fragment slot="tab-user-flow"><UserFlow flows={flows} /></Fragment>
+    <Fragment slot="tab-use-cases"><UseCases cases={ASA_USECASES} /></Fragment>
   </SimTabs>
 </SdLessonPage>

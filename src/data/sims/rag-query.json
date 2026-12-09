@@ -1,0 +1,74 @@
+{
+  "id": "rag-query",
+  "title": "RAG query path on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Sam in Sales asks the assistant a policy question in Teams. The answer must be current, cited, and built only from documents Sam is allowed to read.",
+    "functional": ["Sign the user in and read their groups", "Rewrite follow-ups into standalone queries", "Hybrid search with a group filter", "Answer only from sources, with citations"],
+    "nonFunctional": [{ "label": "First token", "target": "< 2 s" }, { "label": "Leaked restricted chunks", "target": "0" }, { "label": "Answers without a citation", "target": "0" }, { "label": "Recall@3 on golden set", "target": "> 90%" }]
+  },
+  "services": [
+    { "id": "user", "name": "Sam (Sales)", "icon": "🧑‍💼", "service": "Teams / web", "role": "Asks.", "why": "Signed in with Entra.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "entra", "name": "Identity", "icon": "🔑", "service": "Microsoft Entra ID", "role": "Groups: all, sales.", "why": "The filter comes from here.", "x": 330, "y": 90 },
+    { "id": "app", "name": "RAG app", "icon": "🧠", "service": "Azure Container Apps", "role": "Rewrite, retrieve, prompt.", "why": "Applies the filter on every query.", "x": 330, "y": 300 },
+    { "id": "search", "name": "Search", "icon": "🔎", "service": "Azure AI Search", "role": "Hybrid + semantic ranker.", "why": "Keyword and meaning.", "x": 620, "y": 300 },
+    { "id": "model", "name": "Model", "icon": "✨", "service": "Azure OpenAI in Foundry", "role": "Answers from sources.", "why": "Cites or refuses.", "x": 620, "y": 90 },
+    { "id": "eval", "name": "Evaluations", "icon": "🧪", "service": "Foundry evaluations", "role": "Golden set scores.", "why": "Retrieval and answers scored separately.", "x": 620, "y": 510 }
+  ],
+  "links": [{ "from": "user", "to": "app" }, { "from": "app", "to": "entra" }, { "from": "app", "to": "search" }, { "from": "app", "to": "model" }, { "from": "app", "to": "eval" }],
+  "build": [
+    { "service": "app", "blade": "Configure the RAG app", "deploySecs": 2, "fields": [
+      { "key": "filter", "label": "Group filter on every query", "type": "toggle", "default": true, "why": "Restricted chunks never come back." },
+      { "key": "rewrite", "label": "Rewrite follow-ups", "type": "toggle", "default": true, "why": "“and for kids?” needs context." },
+      { "key": "ground", "label": "Answer only from sources, cite or refuse", "type": "toggle", "default": true, "why": "No sources, no claim." },
+      { "key": "k", "label": "Chunks sent to the model", "type": "select", "default": "Top 3 after reranking", "options": ["Top 3 after reranking", "Top 20"], "why": "Precision beats volume." } ] },
+    { "service": "search", "blade": "Query settings", "deploySecs": 2, "fields": [
+      { "key": "hybrid", "label": "Hybrid (keyword + vector)", "type": "toggle", "default": true, "why": "Codes and names need keywords." },
+      { "key": "fresh", "label": "Filter superseded versions", "type": "toggle", "default": true, "why": "Old policies out." } ] }
+  ],
+  "meters": [{ "id": "tokens", "label": "Prompt tokens", "unit": "per answer" }],
+  "run": {
+    "request": "“How long do customers have to return items?”",
+    "hops": [
+      { "from": "user", "to": "app", "label": "Question", "ms": 40, "cost": 0.01, "note": "Signed in." },
+      { "from": "app", "to": "entra", "label": "Groups", "ms": 20, "cost": 0.01, "note": "all, sales." },
+      { "from": "app", "to": "search", "label": "Hybrid + filter", "ms": 200, "cost": 0.3, "note": "group_ids/any(...) and not superseded." },
+      { "from": "app", "to": "model", "label": "Top 3 + rule", "ms": 900, "cost": 2.0, "values": { "tokens": 1800 }, "note": "Cite or refuse." },
+      { "from": "app", "to": "user", "label": "30 days [1]", "ms": 30, "cost": 0.01, "note": "Cited answer." }
+    ]
+  },
+  "toggles": [
+    { "id": "salary", "label": "Sam asks for Priya's salary", "icon": "💰", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "HR chunk retrieved and quoted. Leak." },
+      "guard": { "field": "app.filter", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Filtered: “I can't find that in documents you can access.”" } } },
+    { "id": "old", "label": "Old policy still indexed", "icon": "🗓️", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "red", "sound": "error", "message": "“14 days” from the 2023 policy." },
+      "guard": { "field": "search.fresh", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "Superseded filtered: “30 days”." } } },
+    { "id": "code", "label": "User asks about ERR-4012", "icon": "🧰", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "red", "sound": "error", "message": "Vector-only returned ERR-4021." },
+      "guard": { "field": "search.hybrid", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "Keyword lane matched the exact code." } } },
+    { "id": "nothing", "label": "No document answers it", "icon": "🕳️", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "The model made up a travel limit." },
+      "guard": { "field": "app.ground", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "“I can't find that.” Honest." } } },
+    { "id": "followup", "label": "Follow-up: “and for kids?”", "icon": "💬", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "red", "sound": "error", "message": "Searched for “and for kids” alone. Nothing useful." },
+      "guard": { "field": "app.rewrite", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 300, "tone": "green", "sound": "coin", "message": "Rewritten: “parental leave for a second child”." } } },
+    { "id": "big", "label": "Send top 20 chunks", "icon": "📚", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 2500, "tone": "amber", "sound": "error", "message": "8,000 tokens, slower, and the answer mixed up two policies." },
+      "guard": { "field": "app.k", "equals": "Top 3 after reranking", "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Three precise chunks, 1,800 tokens." } } }
+  ],
+  "breaks": [
+    { "toggle": "salary", "userSees": "Salary leak", "why": "No group filter", "fix": "Filter on every query" },
+    { "toggle": "old", "userSees": "Old policy", "why": "No freshness filter", "fix": "Filter superseded" },
+    { "toggle": "code", "userSees": "Wrong code", "why": "Vector only", "fix": "Hybrid search" },
+    { "toggle": "nothing", "userSees": "Invented facts", "why": "No grounding rule", "fix": "Cite or refuse" },
+    { "toggle": "followup", "userSees": "Useless follow-ups", "why": "No rewrite", "fix": "Query rewrite" },
+    { "toggle": "big", "userSees": "Slow, muddled answers", "why": "Too many chunks", "fix": "Rerank, send top 3" }
+  ],
+  "deploy": {
+    "costWarning": "Semantic ranker and model calls are billed per query. Use a small test index.",
+    "steps": ["Sign users in with Entra and read group claims.", "Query AI Search with hybrid + semantic and a group_ids filter.", "Prompt the model to cite or refuse.", "Create a golden set and run evaluations.", "Delete the resource group when done."],
+    "links": [{ "label": "Security filters for trimming", "href": "https://learn.microsoft.com/azure/search/search-security-trimming-for-azure-search" }, { "label": "Document-level access control", "href": "https://learn.microsoft.com/azure/search/search-document-level-access-overview" }, { "label": "Hybrid search", "href": "https://learn.microsoft.com/azure/search/hybrid-search-overview" }]
+  }
+}

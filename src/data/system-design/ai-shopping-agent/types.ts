@@ -158,6 +158,8 @@ export interface AiLessonExtra {
   patternSet?: Pattern[];
   picker?: { question: string; options: DesignOption[]; recommended: string };
   cost?: Partial<CostInputs>;
+  /** UserFlow persona ids to show (default: all). */
+  flows?: string[];
 }
 export type AiLesson = SdLesson & AiLessonExtra;
 

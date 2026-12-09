@@ -1,0 +1,89 @@
+---
+/**
+ * A lesson of an AI-track course (/system-design/ai/<course>/<lesson>/): the shared SdLessonPage,
+ * Try it tabs first. Per-course kits below supply the live simulation, build game and Azure labs.
+ */
+import SdLessonPage from '../../../../components/sysdesign/SdLessonPage.astro';
+import SimTabs from '@msdevbuild/config/components/learn/SimTabs.astro';
+import SimulateOnAzure from '@msdevbuild/config/components/sim/SimulateOnAzure.astro';
+import type { SimLesson } from '@msdevbuild/config/sim';
+import GatewaySim from '../../../../components/sysdesign/GatewaySim.astro';
+import RagSim from '../../../../components/sysdesign/RagSim.astro';
+import SupportSim from '../../../../components/sysdesign/SupportSim.astro';
+import DocSim from '../../../../components/sysdesign/DocSim.astro';
+import ArchFlow from '../../../../components/sysdesign/ArchFlow.astro';
+import PatternGallery from '../../../../components/sysdesign/PatternGallery.astro';
+import AgentCostSim from '../../../../components/sysdesign/AgentCostSim.astro';
+import EvalBoard from '../../../../components/sysdesign/EvalBoard.astro';
+import TradeoffPicker from '../../../../components/sysdesign/TradeoffPicker.astro';
+import UserFlow from '../../../../components/sysdesign/UserFlow.astro';
+import UseCases from '../../../../components/sysdesign/UseCases.astro';
+import { GW_FLOWS, GW_USECASES } from '../../../../data/system-design/llm-gateway/flows';
+import { RAG_DESIGN, RAG_EVAL_ROWS, type RagLesson } from '../../../../data/system-design/rag-assistant';
+import { RAG_FLOWS, RAG_USECASES } from '../../../../data/system-design/rag-assistant/flows';
+import { SUPPORT_DESIGN, SUP_EVAL_ROWS, type SupLesson } from '../../../../data/system-design/support-agent';
+import { SUP_FLOWS, SUP_USECASES } from '../../../../data/system-design/support-agent/flows';
+import { DOC_DESIGN, DOC_EVAL_ROWS, type DocLesson } from '../../../../data/system-design/doc-pipeline';
+import { DOC_FLOWS, DOC_USECASES } from '../../../../data/system-design/doc-pipeline/flows';
+import GW_CORE from '../../../../data/sims/gateway-core.json';
+import GW_ROUTING from '../../../../data/sims/gateway-routing.json';
+import GW_CACHE from '../../../../data/sims/gateway-cache-safety.json';
+import RAG_INGEST from '../../../../data/sims/rag-ingest.json';
+import RAG_QUERY from '../../../../data/sims/rag-query.json';
+import SUP_CORE from '../../../../data/sims/support-core.json';
+import SUP_OPS from '../../../../data/sims/support-ops.json';
+import DOC_INGEST from '../../../../data/sims/doc-ingest.json';
+import DOC_REVIEW from '../../../../data/sims/doc-review.json';
+import { domainLessons, type SdLessonRef, type SimId } from '../../../../data/system-design/mobile';
+import { aiTrackCourses } from '../../../../data/system-design/ai';
+import { GATEWAY_DESIGN, GW_EVAL_ROWS, type GwLesson } from '../../../../data/system-design/llm-gateway';
+
+const SIMS: Record<string, SimLesson> = { 'gateway-core': GW_CORE as SimLesson, 'gateway-routing': GW_ROUTING as SimLesson, 'gateway-cache-safety': GW_CACHE as SimLesson, 'rag-ingest': RAG_INGEST as SimLesson, 'rag-query': RAG_QUERY as SimLesson, 'support-core': SUP_CORE as SimLesson, 'support-ops': SUP_OPS as SimLesson, 'doc-ingest': DOC_INGEST as SimLesson, 'doc-review': DOC_REVIEW as SimLesson };
+/** Per-course design kit: build game boxes, live sim scenarios, default patterns. */
+const KITS = {
+  'llm-gateway': { nodes: GATEWAY_DESIGN.nodes, steps: GATEWAY_DESIGN.steps, buildSlots: GATEWAY_DESIGN.buildSlots, scenarios: GATEWAY_DESIGN.scenarios, evals: GW_EVAL_ROWS, evalLabels: undefined, flows: GW_FLOWS, usecases: GW_USECASES },
+  'rag-assistant': { nodes: RAG_DESIGN.nodes, steps: RAG_DESIGN.steps, buildSlots: RAG_DESIGN.buildSlots, scenarios: [], evals: RAG_EVAL_ROWS, evalLabels: ['📚 Grounded', '🎯 Right source in top 3'] as [string, string], flows: RAG_FLOWS, usecases: RAG_USECASES },
+  'support-agent': { nodes: SUPPORT_DESIGN.nodes, steps: SUPPORT_DESIGN.steps, buildSlots: SUPPORT_DESIGN.buildSlots, scenarios: [], evals: SUP_EVAL_ROWS, evalLabels: ['📚 Grounded', '🧰 Right action'] as [string, string], flows: SUP_FLOWS, usecases: SUP_USECASES },
+  'doc-pipeline': { nodes: DOC_DESIGN.nodes, steps: DOC_DESIGN.steps, buildSlots: DOC_DESIGN.buildSlots, scenarios: [], evals: DOC_EVAL_ROWS, evalLabels: ['🎯 Money fields right', '🧾 Right model'] as [string, string], flows: DOC_FLOWS, usecases: DOC_USECASES },
+};
+
+export function getStaticPaths() {
+  return aiTrackCourses().flatMap((d) => domainLessons(d).map((ref) => ({ params: { course: d.slug, lesson: ref.lesson.slug }, props: { ref } })));
+}
+const { ref } = Astro.props as { ref: SdLessonRef };
+const l = ref.lesson as GwLesson & RagLesson & SupLesson & DocLesson;
+const kit = KITS[ref.domain.slug as keyof typeof KITS];
+const TAB: Partial<Record<SimId, { icon: string; label: string }>> = {
+  gateway: { icon: '🚦', label: 'Live gateway' },
+  rag: { icon: '📚', label: 'Live RAG' },
+  support: { icon: '🎧', label: 'Live support queue' },
+  docs: { icon: '🧾', label: 'Live pipeline' },
+  azure: { icon: '☁', label: 'Simulate on Azure' },
+  patterns: { icon: '🧩', label: 'Patterns' },
+  build: { icon: '🧱', label: 'Build it' },
+  'pick-comm': { icon: '🤔', label: 'Choose a design' },
+  cost: { icon: '💲', label: 'Cost & capacity' },
+  evals: { icon: '🧪', label: 'Evaluate it' },
+  'user-flow': { icon: '🧑', label: 'User flow' },
+  'use-cases': { icon: '💼', label: 'Use cases' },
+};
+const tabs = l.tabs.filter((id) => TAB[id]).map((id) => ({ id, ...TAB[id]! }));
+const sim = SIMS[l.sim ?? Object.keys(SIMS)[0]];
+const flows = l.flows ? l.flows.map((id) => kit.flows.find((f) => f.id === id)!).filter(Boolean) : kit.flows;
+---
+<SdLessonPage ref={ref} tabs={tabs} topic="AI system design">
+  <SimTabs slot="tryit" tabs={tabs} title="Try it" intro="Watch first. Everything runs on this page.">
+    <Fragment slot="tab-gateway">{l.tabs.includes('gateway') && <GatewaySim scenarios={kit.scenarios} only={l.gw} />}</Fragment>
+    <Fragment slot="tab-docs">{l.tabs.includes('docs') && <DocSim design={DOC_DESIGN} only={l.pipe} />}</Fragment>
+    <Fragment slot="tab-support">{l.tabs.includes('support') && <SupportSim design={SUPPORT_DESIGN} only={l.sup} />}</Fragment>
+    <Fragment slot="tab-rag">{l.tabs.includes('rag') && <RagSim design={RAG_DESIGN} only={l.rag} start={l.ragStart} />}</Fragment>
+    <Fragment slot="tab-azure"><SimulateOnAzure sim={sim} /></Fragment>
+    <Fragment slot="tab-patterns">{l.patternSet && <PatternGallery patterns={l.patternSet} />}</Fragment>
+    <Fragment slot="tab-build"><ArchFlow nodes={kit.nodes} steps={kit.steps} mode="build" slots={kit.buildSlots} label={`Build the ${ref.domain.title} architecture`} /></Fragment>
+    <Fragment slot="tab-pick-comm">{l.picker && <TradeoffPicker question={l.picker.question} options={l.picker.options} recommended={l.picker.recommended} />}</Fragment>
+    <Fragment slot="tab-cost"><AgentCostSim preset={l.cost} /></Fragment>
+    <Fragment slot="tab-evals"><EvalBoard rows={kit.evals} labels={kit.evalLabels} versions={ref.domain.slug === 'rag-assistant' ? ['v1 = today', 'v2 = new chunking'] : ref.domain.slug === 'doc-pipeline' ? ['v1 = current model', 'v2 = retrained model'] : undefined} /></Fragment>
+    <Fragment slot="tab-user-flow"><UserFlow flows={flows} /></Fragment>
+    <Fragment slot="tab-use-cases"><UseCases cases={kit.usecases} /></Fragment>
+  </SimTabs>
+</SdLessonPage>

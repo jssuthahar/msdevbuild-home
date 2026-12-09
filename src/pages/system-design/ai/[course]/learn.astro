@@ -1,0 +1,74 @@
+---
+/**
+ * ASA-101 learning dashboard (same as the other System Design dashboards): learner card, tools, curriculum.
+ */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import LearnerCard from '@msdevbuild/config/components/learn/LearnerCard.astro';
+import LearnShell from '@msdevbuild/config/components/learn/LearnShell.astro';
+import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
+import Breadcrumbs from '../../../../components/python/Breadcrumbs.astro';
+import PyLearnProgress from '../../../../components/python/PyLearnProgress.astro';
+import AdSlot from '../../../../components/AdSlot.astro';
+import { domainHref, domainLessons, hubOf, type SdDomain } from '../../../../data/system-design/mobile';
+import { aiTrackCourses } from '../../../../data/system-design/ai';
+import { sdLearnCourse, sdLearnChrome } from '../../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema, abs } from '../../../../lib/python/schema';
+
+export function getStaticPaths() {
+  return aiTrackCourses().map((d) => ({ params: { course: d.slug }, props: { d } }));
+}
+const { d } = Astro.props as { d: SdDomain };
+const x = domainHref(d);
+const course = sdLearnCourse(d);
+const lessons = domainLessons(d);
+const at = (tab: string, slug: string) => `${(lessons.find((r) => r.lesson.slug === slug) ?? lessons[0]).href}#sim-${tab}`;
+const first = lessons[0].lesson.slug;
+const tools: [string, string, string, string][] = [
+  ...({ 'llm-gateway': [['🚦', 'Live gateway', at('gateway', first), 'Run traffic, flip policies']], 'rag-assistant': [['📚', 'Live RAG', at('rag', first), 'Ask questions, flip safeguards']], 'support-agent': [['🎧', 'Live support queue', at('support', first), 'Tickets, safeguards, staffing']], 'doc-pipeline': [['🧾', 'Live pipeline', at('docs', first), 'Threshold, checks, reviewers']] }[d.slug] ?? []) as [string, string, string, string][],
+  ['☁', 'Simulate on Azure', at('azure', first), 'Mock portal: build, run, break'],
+  ['🧱', 'Build it', `${lessons.at(-1)!.href}#sim-build`, 'Place the Azure services'],
+  ...(d.exam ? [['⏱️', 'Final exam', `${x}exam/`, `${d.exam.questions} questions, ${d.exam.pass}% to pass`], ['🏆', 'Certificate', `${x}certificate/`, 'Pass, then download']] as [string, string, string, string][] : []),
+];
+const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
+const hub = hubOf(d);
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: hub.crumb, href: hub.href }, { name: d.code, href: x }, { name: 'Learn', href: `${x}learn/` }];
+const title = `${d.code} ${d.title} Learning Dashboard`;
+const description = `Your ${d.code} ${d.title.toLowerCase()} system design learning space: lessons in order, your progress, XP and streak, plus the simulations.`;
+const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, description, url: abs(`${x}learn/`), isPartOf: { '@id': `${abs(x)}#course` } }];
+---
+<BaseLayout title={title} description={description} schema={schema} learn={sdLearnChrome(d)}>
+  <LearnShell course={course}>
+  <div class="mx-auto max-w-[1000px]">
+    <Breadcrumbs items={crumbs} />
+    <h1 class="mt-3 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">{d.code} learning dashboard</h1>
+    <p class="mt-2 text-muted">Pick up where you left off, or open any lesson below. Everything stays on this device.</p>
+
+    <div class="mt-6"><LearnerCard course={course} finalTitle="Course complete" stats={[]} /></div>
+
+    <section class="mt-10" aria-labelledby="tools-h">
+      <h2 id="tools-h" class="text-xl font-bold">Learning tools</h2>
+      <ul class="ld-tools mt-4">
+        {tools.map(([ic, t, href, dsc]) => (
+          <li><a href={href} class="ld-tool"><span class="ld-ic" aria-hidden="true">{ic}</span><span class="min-w-0"><span class="block font-semibold">{t}</span><span class="block text-xs text-muted">{dsc}</span></span></a></li>
+        ))}
+      </ul>
+    </section>
+
+    <div class="mt-10"><AdSlot unit="display" /></div>
+
+    <section id="curriculum" class="mt-10 scroll-mt-40" aria-labelledby="cur-h">
+      <h2 id="cur-h" class="text-xl font-bold">All lessons</h2>
+      <p class="mt-1 text-sm text-muted">In course order. A green tick means the lesson is complete.</p>
+      <div class="mt-4"><Curriculum course={course} summary={`${d.modules.length} modules · ${lessons.length} live · ${questions} practice questions`} unit="modules" /></div>
+    </section>
+  </div>
+  </LearnShell>
+  <PyLearnProgress />
+</BaseLayout>
+
+<style>
+  .ld-tools { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); }
+  .ld-tool { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 56px; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); padding: .75rem .9rem; transition: border-color .2s; }
+  .ld-tool:hover, .ld-tool:focus-visible { border-color: var(--accent); }
+  .ld-ic { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 12px; background: var(--pastel-blue); font-size: 1.25rem; }
+</style>

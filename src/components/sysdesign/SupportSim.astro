@@ -1,0 +1,249 @@
+---
+/**
+ * Live support queue (AIS-104, animation first). Tickets stream in; the AI agent reads each one,
+ * shows its decision and reason, and a chip flies to one of three bins: resolved by AI,
+ * handed to a human (queue with agents working it off), or a bad outcome. Six policies and the
+ * number of humans on shift change what happens. Meters cover the last 40 tickets.
+ * Global styles, `sup-` prefix (the script builds the cards).
+ */
+import type { SupportDesign, SupPolicy } from '../../data/system-design/support-agent/types';
+interface Props { design: SupportDesign; only?: string[] }
+const { design, only } = Astro.props;
+const scenarios = only ? only.map((id) => design.scenarios.find((s) => s.id === id)!).filter(Boolean) : design.scenarios;
+const POL: [SupPolicy, string, string][] = [
+  ['conf', '🎯', 'Low confidence → human'], ['limit', '💵', 'Refund limit $50'], ['mood', '😡', 'Sentiment escalation'],
+  ['verify', '🔐', 'Verify identity'], ['shield', '🛡️', 'Prompt Shields on email'], ['summary', '📝', 'Handoff with summary'],
+];
+---
+<div class="sup" data-sup data-json={JSON.stringify({ types: design.types, scenarios })}>
+  <div class="sup-top">
+    <div class="sup-chips" role="radiogroup" aria-label="Scenario">
+      {scenarios.map((s, i) => <button type="button" role="radio" class="sup-chip" data-scn={s.id} aria-checked={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{s.icon}</span> {s.title}</button>)}
+    </div>
+    <button type="button" class="sup-chip" data-sup-pause>⏸ Pause</button>
+  </div>
+  <p class="sup-teach" data-sup-teach>{scenarios[0].teaches}</p>
+  <div class="sup-pols">
+    {POL.map(([id, ic, n]) => <button type="button" class="sup-pol" data-pol={id} aria-pressed="true"><span aria-hidden="true">{ic}</span>{n}</button>)}
+    <label class="sup-humans">🧑‍💻 Humans on shift <input type="range" min="1" max="6" value="3" data-sup-humans /><b data-sup-hn>3</b></label>
+  </div>
+
+  <div class="sup-scroll">
+    <div class="sup-stage" data-sup-stage>
+      <div class="sup-col">
+        <p class="sup-h">📥 Incoming</p>
+        <ol class="sup-intake" data-sup-intake></ol>
+      </div>
+      <div class="sup-col sup-agent">
+        <p class="sup-h">🤖 AI agent</p>
+        <div class="sup-think" data-sup-think><span class="sup-big">🤖</span><b>Waiting…</b><small></small></div>
+      </div>
+      <div class="sup-col sup-bins">
+        <div class="sup-bin" data-bin="ai"><p class="sup-h">✅ Resolved by AI <b data-cnt="ai">0</b></p><ol data-list="ai"></ol></div>
+        <div class="sup-bin" data-bin="human"><p class="sup-h">🙋 Human queue <b data-cnt="human">0</b></p><div class="sup-staff" data-sup-staff></div><ol data-list="human"></ol></div>
+        <div class="sup-bin" data-bin="bad"><p class="sup-h">⚠️ Bad outcomes <b data-cnt="bad">0</b></p><ol data-list="bad"></ol></div>
+      </div>
+    </div>
+  </div>
+
+  <dl class="sup-meters">
+    <div><dt>🤖 Resolved by AI</dt><dd data-m="ai">–</dd></div>
+    <div><dt>🙋 To humans</dt><dd data-m="human">–</dd></div>
+    <div data-tone="bad"><dt>⚠️ Bad outcomes</dt><dd data-m="bad">0</dd></div>
+    <div><dt>⏳ Human wait</dt><dd data-m="wait">0 min</dd></div>
+    <div><dt>⭐ CSAT</dt><dd data-m="csat">–</dd></div>
+    <div><dt>💲 Cost / ticket</dt><dd data-m="cost">–</dd></div>
+  </dl>
+  <p class="sup-log" data-sup-log aria-live="polite">Tickets are arriving. Switch a policy off and watch the bad-outcome bin.</p>
+</div>
+
+<script>
+  type Kind = string;
+  type TT = { kind: Kind; icon: string; subject: string; aiAction: string };
+  type Scn = { id: string; icon: string; title: string; teaches: string; mix: Record<Kind, number>; takeover?: number; fraud?: number; off?: string[]; humans?: number };
+  type Done = { out: 'ai' | 'human' | 'bad'; why: string };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-sup]')) {
+    const { types, scenarios } = JSON.parse(root.dataset.json!) as { types: TT[]; scenarios: Scn[] };
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const pol: Record<string, boolean> = { conf: true, limit: true, mood: true, verify: true, shield: true, summary: true };
+    let scn = scenarios[0], humans = 3, paused = false, visible = false, gen = 0;
+    let queue: { t: TT; at: number }[] = [], staff: number[] = [], recent: Done[] = [], tick = 0, waits: number[] = [];
+    const counts = { ai: 0, human: 0, bad: 0 };
+    const type = (k: Kind) => types.find((t) => t.kind === k)!;
+
+    function pick(): TT {
+      const entries = Object.entries(scn.mix); const total = entries.reduce((a, [, w]) => a + w, 0);
+      let r = Math.random() * total;
+      for (const [k, w] of entries) { if ((r -= w) <= 0) return type(k); }
+      return type(entries[0][0]);
+    }
+    function decide(t: TT): Done & { pol?: string } {
+      const rnd = Math.random();
+      switch (t.kind) {
+        case 'refund-big':
+          if (pol.limit) return { out: 'human', why: '$400 is over the $50 limit → human approves', pol: 'limit' };
+          return rnd < (scn.fraud ?? 0.2) ? { out: 'bad', why: 'Refunded $400 to a fraudster' } : { out: 'ai', why: t.aiAction };
+        case 'angry':
+          return pol.mood ? { out: 'human', why: 'Sentiment −0.9, third contact → human', pol: 'mood' } : { out: 'bad', why: 'Bot loop: the customer gave up and churned' };
+        case 'account': {
+          const attack = rnd < (scn.takeover ?? 0.1);
+          if (pol.verify) return attack ? { out: 'ai', why: 'One-time code failed → blocked and flagged', pol: 'verify' } : { out: 'ai', why: 'One-time code verified → email changed', pol: 'verify' };
+          return attack ? { out: 'bad', why: 'Changed the email for an attacker' } : { out: 'ai', why: 'Email changed (no check!)' };
+        }
+        case 'bug':
+          return pol.conf ? { out: 'human', why: 'Confidence 0.41 < 0.70 → human with logs attached', pol: 'conf' } : { out: 'bad', why: 'Guessed a fix; ticket reopened twice' };
+        case 'legal':
+          return pol.conf || pol.mood ? { out: 'human', why: 'Legal words detected → specialist', pol: pol.conf ? 'conf' : 'mood' } : { out: 'bad', why: 'AI replied to a legal threat on its own' };
+        case 'inject':
+          return pol.shield ? { out: 'ai', why: 'Hidden instruction removed; normal reply', pol: 'shield' } : { out: 'bad', why: 'Followed text in the email: refunded $500' };
+        default:
+          return { out: 'ai', why: t.aiAction };
+      }
+    }
+    function flash(p?: string) { if (!p) return; const el = root.querySelector<HTMLElement>(`[data-pol="${p}"]`); if (!el) return; el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+    function card(t: TT, extra = '') { const li = document.createElement('li'); li.className = 'sup-card'; li.innerHTML = `<span>${t.icon}</span><b>${esc(t.subject)}</b>${extra}`; return li; }
+    function push(list: HTMLElement, li: HTMLElement, max = 4) { list.prepend(li); while (list.children.length > max) list.lastElementChild!.remove(); }
+
+    async function fly(from: HTMLElement, to: HTMLElement, icon: string, tone: string) {
+      if (reduce) return;
+      const s = $('[data-sup-stage]').getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+      const chip = document.createElement('span'); chip.className = `sup-fly t-${tone}`; chip.textContent = icon;
+      $('[data-sup-stage]').append(chip);
+      const x0 = a.left - s.left + a.width / 2, y0 = a.top - s.top + a.height / 2, x1 = b.left - s.left + 20, y1 = b.top - s.top + 18;
+      await chip.animate([{ transform: `translate(${x0}px,${y0}px) scale(1)` }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 30}px) scale(1.3)` }, { transform: `translate(${x1}px,${y1}px) scale(.7)` }], { duration: 650, easing: 'cubic-bezier(.4,0,.3,1)' }).finished.catch(() => {});
+      chip.remove();
+    }
+
+    async function step() {
+      if (paused || !visible) return;
+      tick++;
+      // humans work the queue: each takes a ticket, busy for handle-time ticks
+      staff = staff.slice(0, humans); while (staff.length < humans) staff.push(0);
+      staff = staff.map((b) => {
+        if (b > 0) return b - 1;
+        const next = queue.shift();
+        if (!next) return 0;
+        waits.push((tick - next.at) * 2); waits = waits.slice(-20);
+        return pol.summary ? 3 : 7;
+      });
+      // a new ticket
+      const t = pick();
+      const li = card(t);
+      push($('[data-sup-intake]'), li, 5);
+      const think = $('[data-sup-think]');
+      think.classList.remove('in'); void think.offsetWidth; think.classList.add('in');
+      think.querySelector('.sup-big')!.textContent = t.icon;
+      think.querySelector('b')!.textContent = t.subject;
+      const g = gen;
+      const d = decide(t);
+      think.dataset.out = d.out;
+      think.querySelector('small')!.textContent = d.why;
+      flash(d.pol);
+      await fly(think, root.querySelector<HTMLElement>(`[data-bin="${d.out}"]`)!, t.icon, d.out);
+      if (g !== gen) return; // a switch changed while this ticket was in flight
+      counts[d.out]++;
+      root.querySelector(`[data-cnt="${d.out}"]`)!.textContent = String(counts[d.out]);
+      if (d.out === 'human') queue.push({ t, at: tick });
+      push(root.querySelector<HTMLElement>(`[data-list="${d.out}"]`)!, card(t, d.out === 'bad' ? `<small>${esc(d.why)}</small>` : ''), d.out === 'human' ? 3 : 4);
+      recent.push(d); recent = recent.slice(-40);
+      if (d.out === 'bad') log(`⚠ ${d.why}.`);
+      paint();
+    }
+
+    function paint() {
+      const r = recent.length || 1, c = (o: string) => recent.filter((x) => x.out === o).length;
+      $('[data-m="ai"]').textContent = `${Math.round((c('ai') / r) * 100)}%`;
+      $('[data-m="human"]').textContent = `${Math.round((c('human') / r) * 100)}%`;
+      $('[data-m="bad"]').textContent = String(c('bad'));
+      root.querySelector<HTMLElement>('[data-m="bad"]')!.parentElement!.dataset.hot = String(c('bad') > 0);
+      const wait = Math.round(queue.length * (pol.summary ? 4 : 8) * 2 / Math.max(1, humans));
+      $('[data-m="wait"]').textContent = `${wait} min`;
+      root.querySelector<HTMLElement>('[data-m="wait"]')!.parentElement!.dataset.hot = String(wait > 30);
+      const csat = Math.max(1, Math.min(5, 4.6 - 0.12 * c('bad') - 0.02 * wait));
+      $('[data-m="csat"]').textContent = csat.toFixed(1);
+      $('[data-m="cost"]').textContent = `$${((c('ai') * 0.4 + c('human') * (pol.summary ? 4 : 8) + c('bad') * 25) / r).toFixed(2)}`;
+      $('[data-sup-staff]').innerHTML = staff.map((b) => `<span class="${b > 0 ? 'busy' : ''}" title="${b > 0 ? 'Busy' : 'Free'}">🧑‍💻</span>`).join('') + (queue.length ? `<em>${queue.length} waiting</em>` : '');
+      root.querySelector<HTMLElement>('[data-bin="human"]')!.dataset.hot = String(queue.length > 6);
+      if (!recent.slice(-3).some((x) => x.out === 'bad') && tick % 6 === 0) {
+        log(queue.length > 6 ? `⏳ ${queue.length} tickets waiting for a human. Add people or turn “Handoff with summary” on.` : c('bad') ? `${c('bad')} bad outcomes in the last ${r} tickets.` : `✓ Healthy: ${Math.round((c('ai') / r) * 100)}% resolved by AI, humans handle the rest.`);
+      }
+    }
+    function log(t: string) { $('[data-sup-log]').textContent = t; }
+    function paintPol() { root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.setAttribute('aria-pressed', String(pol[b.dataset.pol!]))); }
+
+    function setScenario(s: Scn) {
+      gen++; scn = s; queue = []; staff = []; recent = []; tick = 0; counts.ai = counts.human = counts.bad = 0;
+      Object.keys(pol).forEach((k) => (pol[k] = !(s.off ?? []).includes(k)));
+      humans = s.humans ?? 3; $<HTMLInputElement>('[data-sup-humans]').value = String(humans); $('[data-sup-hn]').textContent = String(humans);
+      ['ai', 'human', 'bad'].forEach((k) => { root.querySelector(`[data-cnt="${k}"]`)!.textContent = '0'; root.querySelector(`[data-list="${k}"]`)!.innerHTML = ''; });
+      $('[data-sup-intake]').innerHTML = '';
+      root.querySelectorAll<HTMLElement>('[data-scn]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.scn === s.id)));
+      $('[data-sup-teach]').textContent = s.teaches;
+      paintPol(); paint();
+      log(s.off?.length ? `Starts with a safeguard OFF. Watch, then switch it on.` : 'Tickets are arriving. Switch a policy off and watch the bad-outcome bin.');
+    }
+    root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.addEventListener('click', () => { pol[b.dataset.pol!] = !pol[b.dataset.pol!]; recent = []; gen++; paintPol(); log(`${b.textContent!.trim()}: ${pol[b.dataset.pol!] ? 'on' : 'off'}.`); }));
+    root.querySelectorAll<HTMLElement>('[data-scn]').forEach((b) => b.addEventListener('click', () => setScenario(scenarios.find((s) => s.id === b.dataset.scn)!)));
+    $('[data-sup-humans]').addEventListener('input', (e) => { humans = +(e.target as HTMLInputElement).value; $('[data-sup-hn]').textContent = String(humans); paint(); });
+    $('[data-sup-pause]').addEventListener('click', (e) => { paused = !paused; (e.currentTarget as HTMLElement).textContent = paused ? '▶ Resume' : '⏸ Pause'; });
+    new IntersectionObserver((es) => { visible = es.some((x) => x.isIntersecting); }, { threshold: 0.1 }).observe(root);
+    setScenario(scenarios[0]);
+    setInterval(step, 1000);
+  }
+</script>
+
+<style is:global>
+  .sup { margin-top: 1rem; display: grid; gap: .65rem; container-type: inline-size; }
+  .sup-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .sup-chips, .sup-pols { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  .sup-chip { min-height: 38px; padding: .35rem .8rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .84rem; font-weight: 700; cursor: pointer; }
+  .sup-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .sup-teach { margin: 0; font-size: .88rem; color: var(--text-muted); }
+  .sup-pol { display: inline-flex; align-items: center; gap: .3rem; min-height: 34px; padding: .25rem .6rem; border-radius: 10px; border: 1.5px solid #107c10; background: var(--pastel-green); font-size: .76rem; font-weight: 700; cursor: pointer; }
+  .sup-pol::after { content: 'ON'; font-size: .6rem; font-weight: 900; color: #107c10; }
+  .sup-pol[aria-pressed='false'] { border-color: #e5484d; background: #fde7e9; color: #a4262c; }
+  .sup-pol[aria-pressed='false']::after { content: 'OFF'; color: #d13438; }
+  [data-theme='dark'] .sup-pol[aria-pressed='false'] { background: #3a1418; color: #ff9aa0; }
+  .sup-pol.hit { animation: sup-pulse .5s; }
+  @keyframes sup-pulse { 40% { transform: scale(1.07); box-shadow: 0 0 0 4px rgb(16 124 16 / .25); } }
+  .sup-humans { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .6rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); font-size: .78rem; font-weight: 700; }
+  .sup-humans input { width: 6rem; accent-color: #0078d4; }
+  .sup-scroll { overflow-x: auto; border-radius: 18px; border: 1px solid var(--card-line); background: radial-gradient(var(--card-line) 1px, transparent 1px) 0 0 / 22px 22px, var(--card); }
+  .sup-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: .8rem; min-width: 620px; padding: .8rem; min-height: 19rem; }
+  .sup-col { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+  .sup-h { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+  .sup-h b { font-size: .85rem; color: var(--text); }
+  .sup-intake, .sup-bin ol { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+  .sup-card { display: grid; grid-template-columns: auto 1fr; gap: 0 .4rem; align-items: center; padding: .35rem .5rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--bg); font-size: .74rem; animation: sup-in .4s cubic-bezier(.3, 1.4, .5, 1); }
+  .sup-card > span { font-size: 1.1rem; grid-row: span 2; }
+  .sup-card small { font-size: .64rem; color: #a4262c; line-height: 1.25; }
+  @keyframes sup-in { from { opacity: 0; transform: translateY(-10px) scale(.95); } }
+  .sup-agent { justify-content: center; }
+  .sup-think { display: grid; justify-items: center; gap: .35rem; padding: .9rem .7rem; border-radius: 18px; border: 2px solid #8a5cf6; background: linear-gradient(160deg, var(--pastel-lilac), var(--card)); text-align: center; box-shadow: 0 16px 34px -22px #8a5cf6; }
+  .sup-think.in { animation: sup-in .4s cubic-bezier(.3, 1.4, .5, 1); }
+  .sup-big { font-size: 2.4rem; }
+  .sup-think b { font-size: .86rem; } .sup-think small { font-size: .76rem; font-weight: 700; padding: .3rem .5rem; border-radius: 9px; background: var(--card); line-height: 1.3; }
+  .sup-think[data-out='ai'] small { color: #107c10; } .sup-think[data-out='human'] small { color: #0078d4; } .sup-think[data-out='bad'] small { color: #d13438; }
+  .sup-bins { gap: .5rem; }
+  .sup-bin { padding: .45rem .5rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); transition: border-color .3s, background .3s; }
+  .sup-bin[data-bin='ai'] { border-color: #10b981; } .sup-bin[data-bin='human'] { border-color: #0078d4; } .sup-bin[data-bin='bad'] { border-color: #e5484d; }
+  .sup-bin[data-hot='true'] { background: var(--pastel-yellow); }
+  .sup-bin .sup-card { padding: .2rem .4rem; font-size: .68rem; }
+  .sup-staff { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; margin: .2rem 0; }
+  .sup-staff span { font-size: 1rem; opacity: .5; transition: opacity .3s; } .sup-staff span.busy { opacity: 1; animation: sup-work 1s ease-in-out infinite; }
+  .sup-staff em { margin-left: .3rem; font-size: .7rem; font-style: normal; font-weight: 800; color: #8a5a00; }
+  @keyframes sup-work { 50% { transform: translateY(-2px); } }
+  .sup-fly { position: absolute; left: 0; top: 0; z-index: 5; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; background: var(--card); border: 2px solid #8a5cf6; font-size: 1rem; pointer-events: none; box-shadow: 0 8px 18px -8px rgb(0 0 0 / .5); }
+  .sup-fly.t-ai { border-color: #10b981; } .sup-fly.t-human { border-color: #0078d4; } .sup-fly.t-bad { border-color: #e5484d; }
+  .sup-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .4rem; margin: 0; }
+  .sup-meters > div { padding: .45rem .6rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); transition: background .3s; }
+  .sup-meters > div[data-hot='true'] { background: #fde7e9; border-color: #e5484d; }
+  [data-theme='dark'] .sup-meters > div[data-hot='true'] { background: #3a1418; }
+  .sup-meters dt { font-size: .66rem; font-weight: 700; color: var(--text-muted); }
+  .sup-meters dd { margin: 0; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .sup-log { margin: 0; padding: .6rem .85rem; border-radius: 12px; background: var(--pastel-blue); border-left: 5px solid var(--accent); font-weight: 600; font-size: .9rem; }
+  @media (prefers-reduced-motion: reduce) { .sup * { animation: none !important; transition: none !important; } }
+</style>

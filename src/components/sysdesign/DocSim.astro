@@ -1,0 +1,289 @@
+---
+/**
+ * Live document pipeline (AIS-105, animation first). Documents land in the inbox; one at a time
+ * the stage pills light up (Classify → Extract → Validate → Route) while the document card shows
+ * its fields with confidence bars against the threshold, rule checks, and the routing decision.
+ * A chip flies to Posted, Human review, Rejected or Errors in ERP. Five switches, a confidence
+ * threshold and the number of reviewers change straight-through rate, errors and backlog.
+ * Global styles, `doc-` prefix (the script builds the cards).
+ */
+import type { DocDesign, DocSwitch } from '../../data/system-design/doc-pipeline/types';
+interface Props { design: DocDesign; only?: string[] }
+const { design, only } = Astro.props;
+const scenarios = only ? only.map((id) => design.scenarios.find((s) => s.id === id)!).filter(Boolean) : design.scenarios;
+const SW: [DocSwitch, string, string][] = [
+  ['classify', '🗂️', 'Classify first'], ['rules', '📏', 'Validation rules'], ['dup', '♊', 'Duplicate check'],
+  ['review', '👀', 'Human review'], ['queue', '📬', 'Queue + retry'],
+];
+const STAGES = [['classify', '🗂️', 'Classify'], ['extract', '🧾', 'Extract'], ['validate', '📏', 'Validate'], ['route', '🔀', 'Route']];
+---
+<div class="doc" data-doc data-json={JSON.stringify({ types: design.types, scenarios })}>
+  <div class="doc-top">
+    <div class="doc-chips" role="radiogroup" aria-label="Scenario">
+      {scenarios.map((s, i) => <button type="button" role="radio" class="doc-chip" data-scn={s.id} aria-checked={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{s.icon}</span> {s.title}</button>)}
+    </div>
+    <button type="button" class="doc-chip" data-doc-pause>⏸ Pause</button>
+  </div>
+  <p class="doc-teach" data-doc-teach>{scenarios[0].teaches}</p>
+  <div class="doc-ctl">
+    {SW.map(([id, ic, n]) => <button type="button" class="doc-sw" data-sw={id} aria-pressed="true"><span aria-hidden="true">{ic}</span>{n}</button>)}
+    <label class="doc-sl">🎯 Confidence threshold <input type="range" min="50" max="95" step="5" value="80" data-doc-th /><b data-doc-thv>0.80</b></label>
+    <label class="doc-sl">👀 Reviewers <input type="range" min="1" max="5" value="2" data-doc-rv /><b data-doc-rvv>2</b></label>
+  </div>
+
+  <div class="doc-scroll">
+    <div class="doc-stage" data-doc-stage>
+      <div class="doc-inbox">
+        <p class="doc-h">📥 Inbox <b data-doc-backlog>0</b></p>
+        <div class="doc-pile" data-doc-pile></div>
+        <p class="doc-drop" data-doc-drop hidden></p>
+      </div>
+      <div class="doc-mid">
+        <ol class="doc-stages">{STAGES.map(([id, ic, n]) => <li data-stage={id}><span aria-hidden="true">{ic}</span>{n}</li>)}</ol>
+        <div class="doc-card" data-doc-card>
+          <p class="doc-title"><span data-doc-icon>📄</span> <b data-doc-name>Waiting for documents…</b> <em data-doc-model></em></p>
+          <ul class="doc-fields" data-doc-fields></ul>
+          <p class="doc-rule" data-doc-rule></p>
+          <p class="doc-route" data-doc-route></p>
+        </div>
+      </div>
+      <div class="doc-bins">
+        <div class="doc-bin" data-bin="post"><p class="doc-h">✅ Posted to ERP <b data-cnt="post">0</b></p></div>
+        <div class="doc-bin" data-bin="review"><p class="doc-h">👀 Human review <b data-cnt="review">0</b></p><div class="doc-staff" data-doc-staff></div></div>
+        <div class="doc-bin" data-bin="reject"><p class="doc-h">⛔ Rejected <b data-cnt="reject">0</b></p></div>
+        <div class="doc-bin" data-bin="bad"><p class="doc-h">⚠️ Errors in ERP / lost <b data-cnt="bad">0</b></p><small data-doc-badwhy></small></div>
+      </div>
+    </div>
+  </div>
+
+  <dl class="doc-meters">
+    <div><dt>⚡ Straight-through</dt><dd data-m="stp">–</dd></div>
+    <div><dt>👀 To review</dt><dd data-m="rev">–</dd></div>
+    <div data-tone="bad"><dt>⚠️ Errors / lost</dt><dd data-m="bad">0</dd></div>
+    <div><dt>⏳ Review backlog</dt><dd data-m="wait">0</dd></div>
+    <div><dt>💲 Cost / document</dt><dd data-m="cost">–</dd></div>
+  </dl>
+  <p class="doc-log" data-doc-log aria-live="polite">Documents are arriving. Move the threshold, or switch a check off.</p>
+</div>
+
+<script>
+  type DT = { kind: string; icon: string; title: string; fields: [string, number][]; harmful?: boolean; failsRules?: string; duplicate?: boolean; ownModel?: boolean };
+  type Scn = { id: string; icon: string; title: string; teaches: string; mix: Record<string, number>; rate: number; off?: string[]; threshold?: number; reviewers?: number };
+  type Out = 'post' | 'review' | 'reject' | 'bad';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const CAP = 2; // documents the extractor can take per tick (the TPS limit, scaled down)
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-doc]')) {
+    const { types, scenarios } = JSON.parse(root.dataset.json!) as { types: DT[]; scenarios: Scn[] };
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const sw: Record<string, boolean> = { classify: true, rules: true, dup: true, review: true, queue: true };
+    let scn = scenarios[0], th = 0.8, reviewers = 2, paused = false, visible = false, gen = 0, busy = false;
+    let inbox: DT[] = [], reviewQ = 0, staff: number[] = [], recent: Out[] = [], acc = 0;
+    const counts: Record<Out, number> = { post: 0, review: 0, reject: 0, bad: 0 };
+    const type = (k: string) => types.find((t) => t.kind === k)!;
+    function pick(): DT {
+      const e = Object.entries(scn.mix); let r = Math.random() * e.reduce((a, [, w]) => a + w, 0);
+      for (const [k, w] of e) if ((r -= w) <= 0) return type(k);
+      return type(e[0][0]);
+    }
+    const jitter = (c: number) => Math.max(0.05, Math.min(0.99, c + (Math.random() - 0.5) * 0.06));
+
+    function analyse(d: DT) {
+      const wrongModel = !sw.classify && d.ownModel;
+      const fields = d.fields.map(([n, c]) => [n, jitter(wrongModel ? c * 0.45 : c)] as [string, number]);
+      const min = Math.min(...fields.map((f) => f[1]));
+      const low = min < th;
+      const rule = sw.rules && (d.failsRules || wrongModel) ? d.failsRules ?? 'Fields don’t match an invoice' : '';
+      const dup = sw.dup && d.duplicate;
+      let out: Out, why: string;
+      if (dup) { out = 'reject'; why = 'Same vendor, number and amount as last week → rejected as duplicate'; }
+      else if (rule && /bank|vendor/i.test(rule)) { out = sw.review ? 'review' : 'reject'; why = `${rule} → ${sw.review ? 'fraud check by a person' : 'rejected'}`; }
+      else if (low || rule) {
+        if (sw.review) { out = 'review'; why = rule ? `${rule} → human review` : `Lowest confidence ${min.toFixed(2)} < ${th.toFixed(2)} → human review`; }
+        else { out = d.harmful || wrongModel ? 'bad' : 'post'; why = out === 'bad' ? `No review: posted wrong data (${rule || `confidence ${min.toFixed(2)}`})` : 'Posted without review (lucky)'; }
+      } else if (d.harmful || wrongModel || d.duplicate) {
+        out = 'bad'; why = d.duplicate ? 'Paid twice: duplicate posted' : wrongModel ? 'Contract read as an invoice and posted' : d.failsRules ? `Posted: ${d.failsRules}` : 'Confident but wrong value posted';
+      } else { out = 'post'; why = `All fields ≥ ${th.toFixed(2)} and rules pass → posted`; }
+      return { fields, min, rule, out, why, model: d.ownModel && sw.classify ? `${d.kind} model` : 'invoice model' };
+    }
+
+    async function show(d: DT, a: ReturnType<typeof analyse>, g: number) {
+      busy = true;
+      const card = $('[data-doc-card]');
+      card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
+      card.dataset.out = '';
+      $('[data-doc-icon]').textContent = d.icon; $('[data-doc-name]').textContent = d.title; $('[data-doc-model]').textContent = '';
+      $('[data-doc-fields]').innerHTML = ''; $('[data-doc-rule]').textContent = ''; $('[data-doc-route]').textContent = '';
+      const lit = (id: string) => root.querySelectorAll<HTMLElement>('[data-stage]').forEach((s) => (s.dataset.on = String(s.dataset.stage === id)));
+      lit('classify'); $('[data-doc-model]').textContent = sw.classify ? `→ ${a.model}` : '→ invoice model (no classifier)';
+      await wait(350); if (g !== gen) return (busy = false);
+      lit('extract');
+      for (const [n, c] of a.fields) {
+        const li = document.createElement('li');
+        li.innerHTML = `<span></span><i class="bar"><i style="width:${Math.round(c * 100)}%"></i><b style="left:${th * 100}%"></b></i><em>${c.toFixed(2)}</em>`;
+        li.querySelector('span')!.textContent = n; li.dataset.low = String(c < th);
+        $('[data-doc-fields]').append(li); await wait(110);
+      }
+      await wait(150); if (g !== gen) return (busy = false);
+      lit('validate'); $('[data-doc-rule]').textContent = a.rule ? `✗ ${a.rule}` : sw.rules ? '✓ Totals add up, vendor known' : '— rules off'; $('[data-doc-rule]').dataset.fail = String(!!a.rule);
+      await wait(300); if (g !== gen) return (busy = false);
+      lit('route'); card.dataset.out = a.out; $('[data-doc-route]').textContent = a.why;
+      await fly(card, root.querySelector<HTMLElement>(`[data-bin="${a.out}"]`)!, d.icon, a.out);
+      busy = false;
+    }
+    async function fly(from: HTMLElement, to: HTMLElement, icon: string, tone: string) {
+      if (reduce) return;
+      const s = $('[data-doc-stage]').getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+      const chip = document.createElement('span'); chip.className = `doc-fly t-${tone}`; chip.textContent = icon;
+      $('[data-doc-stage]').append(chip);
+      const x0 = a.left - s.left + a.width / 2, y0 = a.top - s.top + a.height / 2, x1 = b.left - s.left + 18, y1 = b.top - s.top + 16;
+      await chip.animate([{ transform: `translate(${x0}px,${y0}px)` }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 26}px) scale(1.3)` }, { transform: `translate(${x1}px,${y1}px) scale(.7)` }], { duration: 600, easing: 'cubic-bezier(.4,0,.3,1)' }).finished.catch(() => {});
+      chip.remove();
+    }
+
+    function record(out: Out, why: string) {
+      counts[out]++; root.querySelector(`[data-cnt="${out}"]`)!.textContent = String(counts[out]);
+      const bin = root.querySelector<HTMLElement>(`[data-bin="${out}"]`)!; bin.classList.remove('bump'); void bin.offsetWidth; bin.classList.add('bump');
+      if (out === 'review') reviewQ++;
+      if (out === 'bad') { $('[data-doc-badwhy]').textContent = why; log(`⚠ ${why}.`); }
+      recent.push(out); recent = recent.slice(-40);
+    }
+
+    async function tick() {
+      if (paused || !visible) return;
+      // reviewers work the review queue (4 ticks per document)
+      staff = staff.slice(0, reviewers); while (staff.length < reviewers) staff.push(0);
+      staff = staff.map((b) => (b > 0 ? b - 1 : reviewQ > 0 ? (reviewQ--, 3) : 0));
+      // arrivals
+      acc += scn.rate;
+      while (acc >= 1) { acc--; inbox.push(pick()); }
+      // capacity: CAP per tick; without a queue the overflow is lost (429, no retry)
+      let take = Math.min(CAP, inbox.length);
+      if (!sw.queue && inbox.length > CAP) {
+        const lost = inbox.length - CAP; inbox = inbox.slice(0, CAP);
+        for (let i = 0; i < lost; i++) record('bad', '429 with no retry: document lost');
+        const dr = $('[data-doc-drop]'); dr.hidden = false; dr.textContent = `💥 ${lost} dropped (429)`;
+      } else $('[data-doc-drop]').hidden = true;
+      const g = gen;
+      for (let i = 0; i < take; i++) {
+        const d = inbox.shift()!;
+        const a = analyse(d);
+        if (i === 0 && !busy) await show(d, a, g);
+        if (g !== gen) return;
+        record(a.out, a.why);
+      }
+      paint();
+    }
+
+    function paint() {
+      const r = recent.length || 1, c = (o: Out) => recent.filter((x) => x === o).length;
+      $('[data-m="stp"]').textContent = `${Math.round((c('post') / r) * 100)}%`;
+      $('[data-m="rev"]').textContent = `${Math.round((c('review') / r) * 100)}%`;
+      $('[data-m="bad"]').textContent = String(c('bad'));
+      root.querySelector<HTMLElement>('[data-m="bad"]')!.parentElement!.dataset.hot = String(c('bad') > 0);
+      $('[data-m="wait"]').textContent = `${reviewQ} docs`;
+      root.querySelector<HTMLElement>('[data-m="wait"]')!.parentElement!.dataset.hot = String(reviewQ > 10);
+      $('[data-m="cost"]').textContent = `$${((c('post') * 0.02 + c('reject') * 0.02 + c('review') * 1.5 + c('bad') * 40) / r).toFixed(2)}`;
+      $('[data-doc-backlog]').textContent = String(inbox.length);
+      $('[data-doc-pile]').innerHTML = inbox.slice(0, 12).map((d) => `<span title="${esc(d.title)}">${d.icon}</span>`).join('') + (inbox.length > 12 ? `<em>+${inbox.length - 12}</em>` : '');
+      $('[data-doc-staff]').innerHTML = staff.map((b) => `<span class="${b > 0 ? 'busy' : ''}">🧑‍💼</span>`).join('') + (reviewQ ? `<em>${reviewQ} waiting</em>` : '');
+      if (!c('bad') && recent.length > 8 && Math.random() < 0.25) log(reviewQ > 10 ? `⏳ ${reviewQ} documents waiting for review. Add reviewers or lower the threshold a little.` : `✓ ${Math.round((c('post') / r) * 100)}% straight-through, no errors posted.`);
+    }
+    function log(t: string) { $('[data-doc-log]').textContent = t; }
+    function paintSw() {
+      root.querySelectorAll<HTMLElement>('[data-sw]').forEach((b) => b.setAttribute('aria-pressed', String(sw[b.dataset.sw!])));
+      $<HTMLInputElement>('[data-doc-th]').value = String(Math.round(th * 100)); $('[data-doc-thv]').textContent = th.toFixed(2);
+      $<HTMLInputElement>('[data-doc-rv]').value = String(reviewers); $('[data-doc-rvv]').textContent = String(reviewers);
+    }
+    function setScenario(s: Scn) {
+      gen++; scn = s; inbox = []; reviewQ = 0; staff = []; recent = []; acc = 0;
+      (Object.keys(counts) as Out[]).forEach((k) => { counts[k] = 0; root.querySelector(`[data-cnt="${k}"]`)!.textContent = '0'; });
+      Object.keys(sw).forEach((k) => (sw[k] = !(s.off ?? []).includes(k)));
+      th = s.threshold ?? 0.8; reviewers = s.reviewers ?? 2;
+      root.querySelectorAll<HTMLElement>('[data-scn]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.scn === s.id)));
+      $('[data-doc-teach]').textContent = s.teaches; $('[data-doc-badwhy]').textContent = '';
+      paintSw(); paint();
+      log(s.off?.length ? 'Starts with a check OFF. Watch the errors bin, then switch it on.' : 'Documents are arriving. Move the threshold, or switch a check off.');
+    }
+    root.querySelectorAll<HTMLElement>('[data-sw]').forEach((b) => b.addEventListener('click', () => { sw[b.dataset.sw!] = !sw[b.dataset.sw!]; gen++; recent = []; paintSw(); log(`${b.textContent!.trim()}: ${sw[b.dataset.sw!] ? 'on' : 'off'}.`); }));
+    $('[data-doc-th]').addEventListener('input', (e) => { th = +(e.target as HTMLInputElement).value / 100; recent = []; gen++; paintSw(); });
+    $('[data-doc-rv]').addEventListener('input', (e) => { reviewers = +(e.target as HTMLInputElement).value; paintSw(); paint(); });
+    root.querySelectorAll<HTMLElement>('[data-scn]').forEach((b) => b.addEventListener('click', () => setScenario(scenarios.find((s) => s.id === b.dataset.scn)!)));
+    $('[data-doc-pause]').addEventListener('click', (e) => { paused = !paused; (e.currentTarget as HTMLElement).textContent = paused ? '▶ Resume' : '⏸ Pause'; });
+    new IntersectionObserver((es) => { visible = es.some((x) => x.isIntersecting); }, { threshold: 0.1 }).observe(root);
+    setScenario(scenarios[0]);
+    let running = false;
+    setInterval(async () => { if (running) return; running = true; try { await tick(); } finally { running = false; } }, 1300);
+  }
+</script>
+
+<style is:global>
+  .doc { margin-top: 1rem; display: grid; gap: .65rem; container-type: inline-size; }
+  .doc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .doc-chips, .doc-ctl { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  .doc-chip { min-height: 38px; padding: .35rem .8rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .84rem; font-weight: 700; cursor: pointer; }
+  .doc-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .doc-teach { margin: 0; font-size: .88rem; color: var(--text-muted); }
+  .doc-sw { display: inline-flex; align-items: center; gap: .3rem; min-height: 34px; padding: .25rem .6rem; border-radius: 10px; border: 1.5px solid #107c10; background: var(--pastel-green); font-size: .76rem; font-weight: 700; cursor: pointer; }
+  .doc-sw::after { content: 'ON'; font-size: .6rem; font-weight: 900; color: #107c10; }
+  .doc-sw[aria-pressed='false'] { border-color: #e5484d; background: #fde7e9; color: #a4262c; }
+  .doc-sw[aria-pressed='false']::after { content: 'OFF'; color: #d13438; }
+  [data-theme='dark'] .doc-sw[aria-pressed='false'] { background: #3a1418; color: #ff9aa0; }
+  .doc-sl { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .6rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--card); font-size: .76rem; font-weight: 700; }
+  .doc-sl input { width: 6rem; accent-color: #0078d4; }
+  .doc-scroll { overflow-x: auto; border-radius: 18px; border: 1px solid var(--card-line); background: radial-gradient(var(--card-line) 1px, transparent 1px) 0 0 / 22px 22px, var(--card); }
+  .doc-stage { position: relative; display: grid; grid-template-columns: .8fr 1.5fr 1fr; gap: .8rem; min-width: 640px; padding: .8rem; min-height: 20rem; }
+  .doc-h { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+  .doc-h b { font-size: .85rem; color: var(--text); }
+  .doc-inbox { display: flex; flex-direction: column; gap: .4rem; }
+  .doc-pile { display: flex; flex-wrap: wrap; gap: .2rem; align-content: flex-start; min-height: 4rem; padding: .4rem; border-radius: 12px; border: 1.5px dashed var(--card-line); }
+  .doc-pile span { display: grid; place-items: center; width: 1.9rem; height: 2.3rem; border-radius: 5px; background: var(--card); border: 1px solid var(--card-line); font-size: 1rem; animation: doc-in .3s; }
+  .doc-pile em { font-size: .72rem; font-weight: 800; font-style: normal; align-self: center; }
+  .doc-drop { margin: 0; padding: .3rem .5rem; border-radius: 8px; background: #fde7e9; color: #a4262c; font-size: .74rem; font-weight: 800; animation: doc-in .3s; }
+  .doc-drop[hidden] { display: none; }
+  .doc-mid { display: flex; flex-direction: column; gap: .5rem; }
+  .doc-stages { display: flex; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+  .doc-stages li { flex: 1; display: grid; justify-items: center; gap: .1rem; padding: .35rem .2rem; border-radius: 10px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .7rem; font-weight: 700; transition: all .25s; }
+  .doc-stages li span { font-size: 1.1rem; }
+  .doc-stages li[data-on='true'] { border-color: #0078d4; background: var(--pastel-blue); transform: translateY(-3px); box-shadow: 0 8px 16px -10px #0078d4; }
+  .doc-card { display: grid; gap: .35rem; padding: .7rem .8rem; border-radius: 14px; border: 2px solid var(--card-line); background: var(--bg); box-shadow: 0 14px 30px -22px rgb(0 0 0 / .6); }
+  .doc-card.in { animation: doc-in .35s cubic-bezier(.3, 1.4, .5, 1); }
+  .doc-card[data-out='post'] { border-color: #10b981; } .doc-card[data-out='review'] { border-color: #0078d4; } .doc-card[data-out='reject'] { border-color: #c19c00; } .doc-card[data-out='bad'] { border-color: #e5484d; }
+  .doc-title { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0; font-size: .86rem; }
+  .doc-title em { font-style: normal; font-size: .7rem; font-weight: 800; color: #8a5cf6; }
+  .doc-fields { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+  .doc-fields li { display: grid; grid-template-columns: 6.5rem 1fr 2.6rem; align-items: center; gap: .4rem; font-size: .74rem; animation: doc-in .25s; }
+  .doc-fields .bar { position: relative; display: block; height: .6rem; border-radius: 999px; background: var(--pastel-grey); }
+  .doc-fields .bar > i { display: block; height: 100%; border-radius: 999px; background: #10b981; }
+  .doc-fields li[data-low='true'] .bar > i { background: #f5a524; }
+  .doc-fields .bar > b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #1b1f24; }
+  .doc-fields em { font: 700 .7rem ui-monospace, SFMono-Regular, Menlo, monospace; font-style: normal; }
+  .doc-fields li[data-low='true'] em { color: #8a5a00; }
+  .doc-rule { margin: 0; font-size: .76rem; font-weight: 700; color: #107c10; min-height: 1rem; }
+  .doc-rule[data-fail='true'] { color: #d13438; }
+  .doc-route { margin: 0; padding: .35rem .5rem; border-radius: 9px; background: var(--card); font-size: .76rem; font-weight: 700; min-height: 1.6rem; }
+  .doc-card[data-out='bad'] .doc-route { color: #d13438; } .doc-card[data-out='post'] .doc-route { color: #107c10; }
+  .doc-bins { display: grid; gap: .4rem; align-content: start; }
+  .doc-bin { padding: .45rem .55rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); }
+  .doc-bin[data-bin='post'] { border-color: #10b981; } .doc-bin[data-bin='review'] { border-color: #0078d4; } .doc-bin[data-bin='reject'] { border-color: #c19c00; } .doc-bin[data-bin='bad'] { border-color: #e5484d; }
+  .doc-bin.bump { animation: doc-bump .4s; }
+  @keyframes doc-bump { 40% { transform: scale(1.04); } }
+  .doc-bin small { display: block; margin-top: .2rem; font-size: .66rem; color: #a4262c; line-height: 1.3; }
+  .doc-staff { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; margin-top: .2rem; }
+  .doc-staff span { opacity: .5; } .doc-staff span.busy { opacity: 1; animation: doc-work 1s ease-in-out infinite; }
+  .doc-staff em { margin-left: .3rem; font-size: .7rem; font-style: normal; font-weight: 800; color: #8a5a00; }
+  @keyframes doc-work { 50% { transform: translateY(-2px); } }
+  .doc-fly { position: absolute; left: 0; top: 0; z-index: 5; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; background: var(--card); border: 2px solid #8a5cf6; pointer-events: none; }
+  .doc-fly.t-post { border-color: #10b981; } .doc-fly.t-review { border-color: #0078d4; } .doc-fly.t-reject { border-color: #c19c00; } .doc-fly.t-bad { border-color: #e5484d; }
+  @keyframes doc-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
+  .doc-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .4rem; margin: 0; }
+  .doc-meters > div { padding: .45rem .6rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); }
+  .doc-meters > div[data-hot='true'] { background: #fde7e9; border-color: #e5484d; }
+  [data-theme='dark'] .doc-meters > div[data-hot='true'] { background: #3a1418; }
+  .doc-meters dt { font-size: .66rem; font-weight: 700; color: var(--text-muted); }
+  .doc-meters dd { margin: 0; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .doc-log { margin: 0; padding: .6rem .85rem; border-radius: 12px; background: var(--pastel-blue); border-left: 5px solid var(--accent); font-weight: 600; font-size: .9rem; }
+  @media (prefers-reduced-motion: reduce) { .doc * { animation: none !important; transition: none !important; } }
+</style>

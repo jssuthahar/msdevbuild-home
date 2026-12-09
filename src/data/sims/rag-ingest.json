@@ -1,0 +1,67 @@
+{
+  "id": "rag-ingest",
+  "title": "RAG ingestion on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Nestly has 5,000 policy documents in SharePoint and Blob Storage. Every chunk must be searchable by meaning and by exact words, carry who may see it, and stay current within minutes of an edit.",
+    "functional": ["Extract text, headings and tables", "Chunk by section with overlap", "Embed every chunk", "Index chunks with groups, version and date", "Pick up edits and deletes"],
+    "nonFunctional": [{ "label": "Edit to searchable", "target": "< 15 min" }, { "label": "Chunks without ACL", "target": "0" }, { "label": "Superseded docs answered", "target": "0" }, { "label": "Re-index cost", "target": "changed docs only" }]
+  },
+  "services": [
+    { "id": "src", "name": "Documents", "icon": "📚", "service": "SharePoint / Blob Storage", "role": "Source of truth with permissions.", "why": "Permissions start here.", "x": 90, "y": 300, "kind": "external" },
+    { "id": "indexer", "name": "Indexer", "icon": "🔄", "service": "Azure AI Search indexer", "role": "Pulls new and changed docs.", "why": "Change tracking, deletes, schedules.", "x": 300, "y": 300 },
+    { "id": "layout", "name": "Layout + chunking", "icon": "🧾", "service": "Document Layout / Text Split skills", "role": "Sections, paragraphs, tables → chunks.", "why": "Coherent chunks answer better.", "x": 520, "y": 120 },
+    { "id": "embed", "name": "Embeddings", "icon": "🧭", "service": "Azure OpenAI embedding skill", "role": "Vector per chunk.", "why": "Search by meaning.", "x": 520, "y": 480 },
+    { "id": "index", "name": "Search index", "icon": "🔎", "service": "Azure AI Search", "role": "Text, vectors, group_ids, version.", "why": "Filterable security and freshness fields.", "x": 800, "y": 300 }
+  ],
+  "links": [{ "from": "src", "to": "indexer" }, { "from": "indexer", "to": "layout" }, { "from": "layout", "to": "embed" }, { "from": "embed", "to": "index" }, { "from": "layout", "to": "index" }],
+  "build": [
+    { "service": "indexer", "blade": "Create indexer", "deploySecs": 2, "fields": [
+      { "key": "schedule", "label": "Schedule", "type": "select", "default": "Every 15 min (change tracking)", "options": ["Every 15 min (change tracking)", "Weekly full rebuild"], "why": "Only changed documents are processed." },
+      { "key": "deletes", "label": "Deletion detection", "type": "toggle", "default": true, "why": "Removed docs leave the index." },
+      { "key": "acl", "label": "Ingest permissions (group_ids / native ACL)", "type": "toggle", "default": true, "why": "Every chunk knows who may see it." } ] },
+    { "service": "layout", "blade": "Skillset: chunking", "deploySecs": 2, "fields": [
+      { "key": "chunk", "label": "Chunking", "type": "select", "default": "By section, ~512 tokens, 25% overlap", "options": ["By section, ~512 tokens, 25% overlap", "Fixed 100 characters", "Whole document"], "why": "Start here, tune with evals." },
+      { "key": "meta", "label": "Copy title, date, version to each chunk", "type": "toggle", "default": true, "why": "Freshness filters need it." } ] }
+  ],
+  "meters": [{ "id": "chunks", "label": "Chunks", "unit": "per document" }],
+  "run": {
+    "request": "HR edits the parental leave policy",
+    "hops": [
+      { "from": "src", "to": "indexer", "label": "Change detected (≤ 15 min)", "ms": 2000, "cost": 0.01, "note": "Next scheduled run." },
+      { "from": "indexer", "to": "layout", "label": "Extract + chunk", "ms": 4000, "cost": 0.5, "values": { "chunks": 6 }, "note": "6 sections → 6 chunks." },
+      { "from": "layout", "to": "embed", "label": "Embed 6 chunks", "ms": 800, "cost": 0.05, "note": "One vector each." },
+      { "from": "embed", "to": "index", "label": "Upsert with groups", "ms": 300, "cost": 0.02, "note": "Old chunks replaced." }
+    ]
+  },
+  "toggles": [
+    { "id": "edit", "label": "Policy edited this morning", "icon": "✏️", "kind": "failure",
+      "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "red", "sound": "error", "message": "Wrong answers for six days until the weekly rebuild." },
+      "guard": { "field": "indexer.schedule", "equals": "Every 15 min (change tracking)", "effect": { "type": "slow", "at": 0, "addMs": 0, "tone": "green", "sound": "coin", "message": "Searchable within 15 minutes." } } },
+    { "id": "delete", "label": "A document is deleted", "icon": "🗑️", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Its chunks still answer questions." },
+      "guard": { "field": "indexer.deletes", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Chunks removed on the next run." } } },
+    { "id": "hr", "label": "HR uploads salary bands", "icon": "🔒", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Indexed with no groups: anyone can retrieve it." },
+      "guard": { "field": "indexer.acl", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "group_ids = [hr] on every chunk." } } },
+    { "id": "split", "label": "An answer spans a page break", "icon": "✂️", "kind": "failure",
+      "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "red", "sound": "error", "message": "Cut mid-sentence: half an answer per chunk." },
+      "guard": { "field": "layout.chunk", "equals": "By section, ~512 tokens, 25% overlap", "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "Section chunks with overlap keep it whole." } } },
+    { "id": "versions", "label": "2023 and 2026 versions both indexed", "icon": "🗓️", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "No version field: search can't tell them apart." },
+      "guard": { "field": "layout.meta", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Version and date on every chunk: superseded filter works." } } }
+  ],
+  "breaks": [
+    { "toggle": "edit", "userSees": "Old answers for days", "why": "Weekly rebuild", "fix": "Change tracking every 15 min" },
+    { "toggle": "delete", "userSees": "Answers from deleted docs", "why": "No deletion detection", "fix": "Deletion detection policy" },
+    { "toggle": "hr", "userSees": "Salary leak", "why": "No ACL on chunks", "fix": "Ingest group_ids or native ACLs" },
+    { "toggle": "split", "userSees": "Half answers", "why": "Bad chunking", "fix": "Section chunks + overlap" },
+    { "toggle": "versions", "userSees": "Old policy quoted", "why": "No version metadata", "fix": "Copy version/date to chunks" }
+  ],
+  "deploy": {
+    "costWarning": "Skills and embeddings are billed per document. Start with 20 test documents.",
+    "steps": ["Upload sample PDFs to Blob Storage.", "Run Import and vectorize data in Azure AI Search.", "Add a group_ids field and a version field.", "Schedule the indexer with change tracking.", "Delete the resource group when done."],
+    "links": [{ "label": "Chunk large documents", "href": "https://learn.microsoft.com/azure/search/vector-search-how-to-chunk-documents" }, { "label": "Integrated vectorization", "href": "https://learn.microsoft.com/azure/search/vector-search-integrated-vectorization" }, { "label": "Document Layout skill chunking", "href": "https://learn.microsoft.com/azure/search/search-how-to-semantic-chunking" }]
+  }
+}

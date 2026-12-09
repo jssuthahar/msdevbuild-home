@@ -1,0 +1,169 @@
+---
+/**
+ * Animated user flow: pick a persona, press play. A phone shows each step of their journey
+ * (screen, what they do) while the "behind the scenes" lane lights up the services that act,
+ * with a timeline, a running clock and a one-line outcome. Autoplays when scrolled into view.
+ * Global styles, `ufl-` prefix (the script rewrites the screen).
+ */
+export interface FlowStep { screen: string; title: string; user: string; system: string; services: string[]; ms: number; tone?: 'ok' | 'fix' | 'bad' }
+export interface UserFlowDef { id: string; icon: string; persona: string; goal: string; steps: FlowStep[]; outcome: string }
+interface Props { flows: UserFlowDef[] }
+const { flows } = Astro.props;
+const services = [...new Set(flows.flatMap((f) => f.steps.flatMap((s) => s.services)))];
+---
+<div class="ufl" data-ufl data-json={JSON.stringify(flows)}>
+  <div class="ufl-top">
+    <div class="ufl-chips" role="radiogroup" aria-label="Pick a user">
+      {flows.map((f, i) => <button type="button" role="radio" class="ufl-chip" data-ufl-flow={f.id} aria-checked={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{f.icon}</span> {f.persona}</button>)}
+    </div>
+    <div class="ufl-ctl">
+      <button type="button" class="ufl-btn ufl-play" data-ufl-play>▶ Play</button>
+      <button type="button" class="ufl-btn" data-ufl-step>⏭ Step</button>
+      <button type="button" class="ufl-btn" data-ufl-reset>↺</button>
+    </div>
+  </div>
+  <p class="ufl-goal"><b>Goal:</b> <span data-ufl-goal>{flows[0].goal}</span></p>
+
+  <div class="ufl-main">
+    <div class="ufl-phone" aria-live="polite">
+      <div class="ufl-notch" aria-hidden="true"></div>
+      <div class="ufl-screen" data-ufl-screen>
+        <span class="ufl-big" data-ufl-big>{flows[0].icon}</span>
+        <b data-ufl-title>Ready</b>
+        <p class="ufl-user" data-ufl-user>Press play to follow {flows[0].persona}.</p>
+      </div>
+      <ol class="ufl-dots" data-ufl-dots aria-hidden="true"></ol>
+    </div>
+    <div class="ufl-behind">
+      <p class="ufl-h">Behind the scenes <span data-ufl-clock>0.0 s</span></p>
+      <p class="ufl-sys" data-ufl-sys>Each step lights up the services that do the work.</p>
+      <ul class="ufl-svcs">{services.map((s) => <li data-svc={s}>{s}</li>)}</ul>
+    </div>
+  </div>
+
+  <ol class="ufl-time" data-ufl-time></ol>
+  <div class="ufl-out" data-ufl-out hidden></div>
+</div>
+
+<script>
+  type Step = { screen: string; title: string; user: string; system: string; services: string[]; ms: number; tone?: string };
+  type Flow = { id: string; icon: string; persona: string; goal: string; steps: Step[]; outcome: string };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  for (const root of document.querySelectorAll<HTMLElement>('[data-ufl]')) {
+    const flows: Flow[] = JSON.parse(root.dataset.json!);
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    let fl = flows[0], i = 0, run = 0, playing = false, started = false, clock = 0;
+    let busy: Promise<unknown> = Promise.resolve();
+    function reset() {
+      run++; playing = false; i = 0; clock = 0; started = false;
+      $('[data-ufl-goal]').textContent = fl.goal;
+      $('[data-ufl-big]').textContent = fl.icon; $('[data-ufl-title]').textContent = 'Ready';
+      $('[data-ufl-user]').textContent = `Press play to follow ${fl.persona}.`;
+      $('[data-ufl-sys]').textContent = 'Each step lights up the services that do the work.';
+      $('[data-ufl-clock]').textContent = '0.0 s';
+      $('[data-ufl-dots]').innerHTML = fl.steps.map(() => '<li></li>').join('');
+      $('[data-ufl-time]').innerHTML = fl.steps.map((s, k) => `<li data-k="${k}"><span>${s.screen}</span><small></small></li>`).join('');
+      fl.steps.forEach((s, k) => (root.querySelector(`[data-ufl-time] [data-k="${k}"] small`)!.textContent = s.title));
+      root.querySelectorAll<HTMLElement>('[data-svc]').forEach((el) => { delete el.dataset.on; el.dataset.used = String(fl.steps.some((s) => s.services.includes(el.dataset.svc!))); });
+      $('[data-ufl-out]').hidden = true;
+      $('[data-ufl-play]').textContent = '▶ Play';
+      $('[data-ufl-screen]').dataset.tone = '';
+    }
+    async function stepOnce(id: number) {
+      if (i >= fl.steps.length) return false;
+      const s = fl.steps[i];
+      const scr = $('[data-ufl-screen]');
+      scr.classList.remove('ufl-in'); void scr.offsetWidth; scr.classList.add('ufl-in');
+      scr.dataset.tone = s.tone ?? '';
+      $('[data-ufl-big]').textContent = s.screen; $('[data-ufl-title]').textContent = s.title; $('[data-ufl-user]').textContent = s.user;
+      root.querySelectorAll('[data-ufl-dots] li').forEach((d, k) => d.classList.toggle('on', k <= i));
+      root.querySelectorAll<HTMLElement>('[data-ufl-time] li').forEach((d, k) => { d.dataset.state = k < i ? 'done' : k === i ? 'now' : ''; });
+      root.querySelectorAll<HTMLElement>('[data-svc]').forEach((el) => delete el.dataset.on);
+      $('[data-ufl-sys]').textContent = s.system;
+      for (const sv of s.services) {
+        if (id !== run) return false;
+        const el = root.querySelector<HTMLElement>(`[data-svc="${CSS.escape(sv)}"]`);
+        if (el) el.dataset.on = s.tone ?? 'ok';
+        await wait(220);
+      }
+      const from = clock; clock += s.ms;
+      const t0 = performance.now();
+      while (!reduce && performance.now() - t0 < 500) { $('[data-ufl-clock]').textContent = `${((from + (clock - from) * ((performance.now() - t0) / 500)) / 1000).toFixed(1)} s`; await wait(30); }
+      $('[data-ufl-clock]').textContent = `${(clock / 1000).toFixed(1)} s`;
+      await wait(1300);
+      if (id !== run) return false;
+      i++;
+      if (i >= fl.steps.length) {
+        root.querySelectorAll<HTMLElement>('[data-ufl-time] li').forEach((d) => (d.dataset.state = 'done'));
+        const o = $('[data-ufl-out]'); o.hidden = false; o.textContent = `✓ ${fl.outcome}`;
+        playing = false; $('[data-ufl-play]').textContent = '↺ Play again';
+      }
+      return true;
+    }
+    async function play() {
+      if (playing) { playing = false; $('[data-ufl-play]').textContent = '▶ Resume'; return; }
+      await busy;
+      if (i >= fl.steps.length) reset();
+      playing = true; started = true; $('[data-ufl-play]').textContent = '⏸ Pause';
+      const id = run;
+      while (playing && id === run && i < fl.steps.length) { if (!(await (busy = stepOnce(id)))) break; }
+    }
+    root.querySelectorAll<HTMLElement>('[data-ufl-flow]').forEach((b) => b.addEventListener('click', () => {
+      fl = flows.find((f) => f.id === b.dataset.uflFlow)!;
+      root.querySelectorAll('[data-ufl-flow]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      reset(); play();
+    }));
+    $('[data-ufl-play]').addEventListener('click', play);
+    $('[data-ufl-step]').addEventListener('click', async () => { playing = false; await busy; if (i >= fl.steps.length) reset(); started = true; await (busy = stepOnce(run)); });
+    $('[data-ufl-reset]').addEventListener('click', reset);
+    reset();
+    if (!reduce && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && !started) { io.disconnect(); play(); } }, { threshold: 0.35 });
+      io.observe($('.ufl-main'));
+    }
+  }
+</script>
+
+<style is:global>
+  .ufl { margin-top: 1rem; display: grid; gap: .75rem; container-type: inline-size; }
+  .ufl-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .ufl-chips, .ufl-ctl { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .ufl-chip, .ufl-btn { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .ufl-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .ufl-play { background: #0078d4; border-color: #0078d4; color: #fff; }
+  .ufl-goal { margin: 0; font-size: .92rem; }
+  .ufl-main { display: grid; gap: 1rem; align-items: center; }
+  @container (min-width: 620px) { .ufl-main { grid-template-columns: 15rem 1fr; } }
+  .ufl-phone { position: relative; justify-self: center; display: flex; flex-direction: column; width: 15rem; height: 22rem; padding: 2rem .9rem .8rem; border-radius: 34px; border: 7px solid #1b1f24; background: linear-gradient(180deg, var(--pastel-blue), var(--bg)); box-shadow: 0 24px 50px -28px rgb(0 0 0 / .7); }
+  .ufl-notch { position: absolute; top: .4rem; left: 50%; width: 5rem; height: .9rem; transform: translateX(-50%); border-radius: 999px; background: #1b1f24; }
+  .ufl-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; text-align: center; }
+  .ufl-screen.ufl-in { animation: ufl-in .45s cubic-bezier(.3, 1.4, .5, 1); }
+  @keyframes ufl-in { from { opacity: 0; transform: translateX(24px); } }
+  .ufl-big { font-size: 3.6rem; line-height: 1; animation: ufl-bob 2.6s ease-in-out infinite; }
+  @keyframes ufl-bob { 50% { transform: translateY(-6px); } }
+  .ufl-screen b { font-size: 1rem; }
+  .ufl-user { margin: 0; padding: .5rem .7rem; border-radius: 14px; background: #0078d4; color: #fff; font-size: .82rem; line-height: 1.35; }
+  .ufl-screen[data-tone='fix'] .ufl-user { background: #107c10; } .ufl-screen[data-tone='bad'] .ufl-user { background: #e5484d; }
+  .ufl-dots { display: flex; justify-content: center; gap: .3rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+  .ufl-dots li { width: .5rem; height: .5rem; border-radius: 999px; background: var(--card-line); transition: background .3s, transform .3s; }
+  .ufl-dots li.on { background: #0078d4; transform: scale(1.2); }
+  .ufl-behind { display: grid; gap: .5rem; padding: .8rem; border-radius: 18px; border: 1px solid var(--card-line); background: radial-gradient(var(--card-line) 1px, transparent 1px) 0 0 / 20px 20px, var(--card); }
+  .ufl-h { display: flex; justify-content: space-between; margin: 0; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .ufl-h span { font-variant-numeric: tabular-nums; color: var(--accent-deep); }
+  .ufl-sys { margin: 0; min-height: 2.8rem; font-weight: 600; line-height: 1.45; }
+  .ufl-svcs { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+  .ufl-svcs li { padding: .3rem .6rem; border-radius: 10px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .74rem; font-weight: 700; transition: all .25s; }
+  .ufl-svcs li[data-used='false'] { display: none; }
+  .ufl-svcs li[data-on] { border-color: #0078d4; background: var(--pastel-blue); transform: translateY(-2px) scale(1.06); box-shadow: 0 8px 16px -10px #0078d4; }
+  .ufl-svcs li[data-on='fix'] { border-color: #107c10; background: var(--pastel-green); }
+  .ufl-svcs li[data-on='bad'] { border-color: #e5484d; background: #fde7e9; }
+  .ufl-time { display: flex; gap: .3rem; margin: 0; padding: 0; list-style: none; overflow-x: auto; }
+  .ufl-time li { flex: 1 0 5.5rem; display: grid; justify-items: center; gap: .15rem; padding: .4rem .3rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); opacity: .55; transition: all .3s; text-align: center; }
+  .ufl-time li span { font-size: 1.2rem; } .ufl-time li small { font-size: .66rem; font-weight: 700; line-height: 1.2; }
+  .ufl-time li[data-state='done'] { opacity: 1; border-color: #107c10; }
+  .ufl-time li[data-state='now'] { opacity: 1; border-color: #0078d4; background: var(--pastel-blue); transform: translateY(-3px); }
+  .ufl-out { padding: .7rem 1rem; border-radius: 14px; border: 2px solid #107c10; background: var(--pastel-green); font-weight: 700; animation: ufl-in .4s; }
+  .ufl-out[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .ufl * { animation: none !important; transition: none !important; } }
+</style>

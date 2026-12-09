@@ -114,8 +114,8 @@ export const SYSTEM_DESIGN: TopicGroup[] = [
     icon: '✦',
     summary: 'Designing with LLMs in the loop: retrieval, agents, cost, latency and guardrails.',
     topics: [
-      { title: 'RAG pipelines', level: 'Intermediate', href: '/system-design/ai-shopping-agent/grounding-product-search/' },
-      { title: 'LLM gateway', level: 'Intermediate' },
+      { title: 'RAG pipelines', level: 'Intermediate', href: '/system-design/ai/rag-assistant/' },
+      { title: 'LLM gateway', level: 'Intermediate', href: '/system-design/ai/llm-gateway/' },
       { title: 'AI System Design: real AI products', level: 'Intermediate', href: '/system-design/ai/' },
       { title: 'AI shopping agent: the full design', level: 'Intermediate', href: '/system-design/ai-shopping-agent/' },
       { title: 'Agent architectures', level: 'Advanced', href: '/system-design/ai-shopping-agent/one-agent-or-many/' },

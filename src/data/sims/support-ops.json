@@ -1,0 +1,67 @@
+{
+  "id": "support-ops",
+  "title": "Handoff, QA and surges on Azure",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Humans handle the hard 40%. They must start fast, upset customers must reach them early, quality must be measured honestly, and outages must not drown the queue.",
+    "functional": ["Warm handoff with summary", "Escalate on sentiment and legal words", "Auto-QA every conversation", "Incident mode during outages"],
+    "nonFunctional": [{ "label": "Human handle time", "target": "< 5 min" }, { "label": "Wait for a human", "target": "< 15 min" }, { "label": "Conversations QA-graded", "target": "100%" }, { "label": "7-day reopen", "target": "< 8%" }]
+  },
+  "services": [
+    { "id": "customer", "name": "Customer", "icon": "🧑", "service": "Chat / email", "role": "Needs help.", "why": "Often upset by now.", "x": 90, "y": 300, "kind": "user" },
+    { "id": "agent", "name": "Support agent", "icon": "🤖", "service": "Foundry Agent Service", "role": "Triage, summary, routing.", "why": "Knows when to step back.", "x": 330, "y": 300 },
+    { "id": "desk", "name": "Human desk", "icon": "🧑‍💻", "service": "Ticketing system", "role": "Skills-routed queues.", "why": "Judgement.", "x": 620, "y": 300, "kind": "external" },
+    { "id": "status", "name": "Status page", "icon": "🌩️", "service": "Incident feed", "role": "Known incidents.", "why": "One answer for all.", "x": 330, "y": 90, "kind": "external" },
+    { "id": "qa", "name": "QA & metrics", "icon": "📈", "service": "Application Insights + evaluations", "role": "Traces, auto-QA, CSAT.", "why": "Resolution, not containment.", "x": 620, "y": 520 }
+  ],
+  "links": [{ "from": "customer", "to": "agent" }, { "from": "agent", "to": "desk" }, { "from": "agent", "to": "status" }, { "from": "agent", "to": "qa" }, { "from": "desk", "to": "qa" }],
+  "build": [
+    { "service": "agent", "blade": "Handoff settings", "deploySecs": 2, "fields": [
+      { "key": "summary", "label": "Handoff with structured summary", "type": "toggle", "default": true, "why": "Humans start in 30 seconds." },
+      { "key": "mood", "label": "Escalate on sentiment, repeats, legal words", "type": "toggle", "default": true, "why": "No bot loops for upset people." },
+      { "key": "incident", "label": "Incident mode from status page", "type": "toggle", "default": true, "why": "One answer for a surge." } ] },
+    { "service": "qa", "blade": "Quality settings", "deploySecs": 2, "fields": [
+      { "key": "kpi", "label": "Main KPI", "type": "select", "default": "Resolution + reopen + CSAT", "options": ["Resolution + reopen + CSAT", "Containment"], "why": "Containment rewards stonewalling." },
+      { "key": "autoqa", "label": "Auto-QA every conversation", "type": "toggle", "default": true, "why": "Catch problems early." } ] }
+  ],
+  "meters": [{ "id": "minutes", "label": "Human minutes", "unit": "per handoff" }],
+  "run": {
+    "request": "“$400 blender never arrived” (needs a human)",
+    "hops": [
+      { "from": "customer", "to": "agent", "label": "Request", "ms": 50, "cost": 0.01, "note": "Over the refund cap." },
+      { "from": "agent", "to": "desk", "label": "Summary + prepared refund", "ms": 100, "cost": 0.3, "values": { "minutes": 4 }, "note": "Billing queue." },
+      { "from": "desk", "to": "customer", "label": "Approved", "ms": 4000, "cost": 4.0, "note": "4 minutes of human time." },
+      { "from": "agent", "to": "qa", "label": "Trace + grade", "ms": 10, "cost": 0.05, "note": "Graded and logged." }
+    ]
+  },
+  "toggles": [
+    { "id": "cold", "label": "Handoff without context", "icon": "🥶", "kind": "failure",
+      "effect": { "type": "slow", "at": 2, "addMs": 5000, "tone": "red", "sound": "error", "message": "Agent re-asks everything: 9 minutes, unhappy customer." },
+      "guard": { "field": "agent.summary", "equals": true, "effect": { "type": "slow", "at": 2, "addMs": 0, "tone": "green", "sound": "coin", "message": "Summary read in 30 s; approved in 4 minutes." } } },
+    { "id": "angry", "label": "“THIRD TIME!!!”", "icon": "😡", "kind": "failure",
+      "effect": { "type": "skip", "at": 1, "skip": [1, 2], "tone": "red", "sound": "error", "message": "Bot loop. The customer churns." },
+      "guard": { "field": "agent.mood", "equals": true, "effect": { "type": "slow", "at": 1, "addMs": 0, "tone": "green", "sound": "coin", "message": "Escalated with priority." } } },
+    { "id": "outage", "label": "Checkout outage: 9,000 tickets", "icon": "🌩️", "kind": "failure",
+      "effect": { "type": "slow", "at": 1, "addMs": 20000, "tone": "red", "sound": "error", "message": "Every ticket to humans; queue lasts two days." },
+      "guard": { "field": "agent.incident", "equals": true, "effect": { "type": "skip", "at": 1, "skip": [1, 2], "tone": "green", "sound": "coin", "message": "Known answer + capped credit from the AI." } } },
+    { "id": "kpi", "label": "Quarterly review", "icon": "📊", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "“85% containment!” CSAT fell; nobody noticed." },
+      "guard": { "field": "qa.kpi", "equals": "Resolution + reopen + CSAT", "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Resolution 71%, reopen 6%, CSAT 4.4: honest." } } },
+    { "id": "drift", "label": "Prompt change ships", "icon": "🆕", "kind": "failure",
+      "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "red", "sound": "error", "message": "Tone got curt; found weeks later." },
+      "guard": { "field": "qa.autoqa", "equals": true, "effect": { "type": "slow", "at": 3, "addMs": 0, "tone": "green", "sound": "coin", "message": "Auto-QA flagged tone drift the same day." } } }
+  ],
+  "breaks": [
+    { "toggle": "cold", "userSees": "Repeat yourself", "why": "No summary", "fix": "Warm handoff" },
+    { "toggle": "angry", "userSees": "Bot loops", "why": "No escalation", "fix": "Sentiment rules" },
+    { "toggle": "outage", "userSees": "Days of waiting", "why": "No incident mode", "fix": "Known answer at scale" },
+    { "toggle": "kpi", "userSees": "False success", "why": "Containment KPI", "fix": "Resolution + reopen + CSAT" },
+    { "toggle": "drift", "userSees": "Quality slips", "why": "No QA", "fix": "Auto-QA" }
+  ],
+  "deploy": {
+    "costWarning": "Use synthetic tickets for testing; never real customer data in a lab.",
+    "steps": ["Add a handoff tool that writes a summary to your ticketing system.", "Add sentiment and keyword escalation.", "Connect the status page for incident mode.", "Trace conversations to Application Insights and grade them.", "Delete the resource group when done."],
+    "links": [{ "label": "Trace agents in Foundry", "href": "https://learn.microsoft.com/azure/foundry/observability/concepts/trace-agent-concept" }, { "label": "Tool approval", "href": "https://learn.microsoft.com/agent-framework/agents/tools/tool-approval" }]
+  }
+}
