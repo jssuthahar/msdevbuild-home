@@ -1,0 +1,143 @@
+---
+/**
+ * Course tiles for the System Design landing page: one designed card per live
+ * course (Mobile + AI tracks). Each card shows the course's own stick-figure
+ * overview scene (plays on hover), its code, what it teaches, lesson count,
+ * hours and the certificate exam. Data comes from the course definitions, so a
+ * new live course appears here on its own.
+ */
+import StickScene from '@msdevbuild/config/components/StickScene.astro';
+import { MOBILE_DOMAINS, domainHref, domainLessons, isLive, type SdDomain } from '../../data/system-design/mobile';
+import { AI_COURSES } from '../../data/system-design/ai';
+
+/** Overview scene + accent per course (slug). New courses fall back to a neutral look. */
+const LOOK: Record<string, { scene?: string; tone: string; ink: string }> = {
+  'taxi-booking': { scene: 'sd-taxi/tx-lose-vs-once', tone: '#f59e0b', ink: '#b45309' },
+  'ai-shopping-agent': { scene: 'sd-shop/sa-real-tools', tone: '#8b5cf6', ink: '#6d28d9' },
+  'llm-gateway': { scene: 'sd-gw/gw-front-door', tone: '#6366f1', ink: '#4338ca' },
+  'rag-assistant': { scene: 'sd-rag/rg-overview', tone: '#0ea5e9', ink: '#0369a1' },
+  'support-agent': { scene: 'sd-sup/su-triage', tone: '#10b981', ink: '#047857' },
+  'doc-pipeline': { scene: 'sd-doc/dp-overview', tone: '#ec4899', ink: '#be185d' },
+};
+
+const card = (d: SdDomain, track: 'Mobile' | 'AI') => ({
+  d,
+  track,
+  href: domainHref(d),
+  lessons: domainLessons(d).length,
+  hours: d.page?.hours,
+  look: LOOK[d.slug] ?? { tone: '#0078d4', ink: '#005a9e' },
+});
+const cards = [
+  ...MOBILE_DOMAINS.filter(isLive).map((d) => card(d, 'Mobile')),
+  ...AI_COURSES.filter(isLive).map((d) => card(d, 'AI')),
+];
+---
+<section class="sdc" aria-labelledby="sdc-h">
+  <div class="sdc-head">
+    <div>
+      <p class="sdc-eyebrow">Full courses · free certificate</p>
+      <h2 id="sdc-h" class="text-2xl font-bold sm:text-3xl">Learn a real system, end to end</h2>
+      <p class="text-sm text-muted">{cards.length} courses, {cards.reduce((n, c) => n + c.lessons, 0)} lessons. Each one has live simulations, a drawing for every lesson and an exam at the end.</p>
+    </div>
+    <nav class="sdc-hubs" aria-label="Course tracks">
+      <a href="/system-design/ai/">✦ AI track →</a>
+      <a href="/system-design/mobile/">📱 Mobile track →</a>
+    </nav>
+  </div>
+
+  <ul class="sdc-grid">
+    {cards.map(({ d, track, href, lessons, hours, look }) => (
+      <li>
+        <a href={href} class="sdc-card" style={`--tone:${look.tone};--ink:${look.ink}`} aria-label={`${d.code} ${d.title}: ${d.line}`}>
+          <div class="sdc-art">
+            <span class="sdc-code">{d.code}</span>
+            <span class="sdc-track">{track === 'AI' ? '✦ AI' : '📱 Mobile'}</span>
+            {look.scene ? <StickScene scene={look.scene} height={150} play="hover" /> : <span class="sdc-big" aria-hidden="true">{d.icon}</span>}
+          </div>
+          <div class="sdc-body">
+            <h3 class="sdc-title"><span aria-hidden="true">{d.icon}</span> {d.title}</h3>
+            <p class="sdc-line">{d.line}</p>
+            <ul class="sdc-tags" aria-label="What you learn">
+              {d.teaches.slice(0, 4).map((t) => <li>{t}</li>)}
+            </ul>
+            <p class="sdc-meta">
+              <span>📚 {lessons} lessons</span>
+              {hours && <span>⏱ {hours} h</span>}
+              {d.exam && <span>🎓 Certificate</span>}
+            </p>
+            <span class="sdc-go">Start course <span aria-hidden="true">→</span></span>
+          </div>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .sdc { margin-top: 2rem; }
+  .sdc-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .8rem 1.5rem; }
+  .sdc-eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-deep); }
+  .sdc-hubs { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .sdc-hubs a { font-size: .85rem; font-weight: 700; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); }
+  .sdc-hubs a:hover { border-color: var(--accent); color: var(--accent-deep); }
+
+  .sdc-grid { display: grid; gap: 1rem; margin-top: 1.1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .sdc-grid > li { display: flex; }
+  .sdc-card {
+    display: flex; flex-direction: column; width: 100%; overflow: hidden;
+    border-radius: 20px; border: 1px solid var(--border); background: var(--card);
+    box-shadow: 0 1px 0 rgb(0 0 0 / .03);
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  .sdc-card:hover, .sdc-card:focus-visible {
+    transform: translateY(-4px); border-color: var(--tone);
+    box-shadow: 0 22px 40px -24px var(--tone);
+  }
+  .sdc-art {
+    position: relative; padding: 2rem .5rem 0;
+    background:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tone) 22%, transparent), transparent 60%),
+      linear-gradient(180deg, color-mix(in srgb, var(--tone) 10%, var(--card)), var(--card));
+    border-bottom: 1px dashed color-mix(in srgb, var(--tone) 35%, var(--border));
+  }
+  .sdc-code, .sdc-track {
+    position: absolute; top: .7rem; z-index: 1;
+    font-size: .7rem; font-weight: 800; letter-spacing: .04em;
+    padding: .2rem .55rem; border-radius: 999px;
+  }
+  .sdc-code { left: .8rem; color: #fff; background: var(--ink); }
+  .sdc-track { right: .8rem; color: var(--ink); background: var(--card); border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent); }
+  /* drawings are dark ink, so the panel stays light paper in dark mode too */
+  :global([data-theme='dark']) .sdc-art {
+    background:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tone) 28%, transparent), transparent 60%),
+      linear-gradient(180deg, color-mix(in srgb, var(--tone) 14%, #f8fafc), #eef2f7);
+  }
+  :global([data-theme='dark']) .sdc-track { background: #fff; color: var(--ink); }
+  .sdc-art { overflow: hidden; }
+  .sdc-art :global(.stick-slot) { margin-bottom: -14px; }
+  .sdc-big { display: grid; place-items: center; height: 150px; font-size: 3.5rem; }
+  /* the scene is decoration here: no frame, no caption, no "tap" hint */
+  .sdc-art :global(.stick-frame) { margin: 0; border: 0; background: transparent; box-shadow: none; padding: 0; }
+  .sdc-art :global(figcaption) { display: none; }
+
+  .sdc-body { display: flex; flex: 1; flex-direction: column; gap: .55rem; padding: 1rem 1.1rem 1.1rem; }
+  .sdc-title { font-size: 1.15rem; font-weight: 800; line-height: 1.25; }
+  .sdc-line { font-size: .9rem; color: var(--muted); }
+  .sdc-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .sdc-tags li {
+    font-size: .72rem; font-weight: 700; padding: .18rem .55rem; border-radius: 999px;
+    color: var(--ink); background: color-mix(in srgb, var(--tone) 12%, transparent);
+  }
+  :global([data-theme='dark']) .sdc-tags li { color: color-mix(in srgb, var(--tone) 70%, #fff); }
+  .sdc-meta { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: auto; padding-top: .3rem; font-size: .8rem; font-weight: 600; color: var(--muted); }
+  .sdc-go {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: .2rem; padding: .55rem .85rem; border-radius: 12px;
+    font-weight: 800; font-size: .9rem; color: #fff; background: var(--ink);
+  }
+  .sdc-go span { transition: transform .2s ease; }
+  .sdc-card:hover .sdc-go span { transform: translateX(4px); }
+  @media (prefers-reduced-motion: reduce) { .sdc-card, .sdc-go span { transition: none; } .sdc-card:hover { transform: none; } }
+</style>

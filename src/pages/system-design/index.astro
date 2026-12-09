@@ -4,6 +4,7 @@ import AdSlot from '../../components/AdSlot.astro';
 import SupportCoffee from '@msdevbuild/config/components/SupportCoffee.astro';
 import { BRAND } from '@msdevbuild/config';
 import { SYSTEM_DESIGN, topicCount, type Level } from '../../data/system-design';
+import SdCourseTiles from '../../components/sysdesign/SdCourseTiles.astro';
 
 const LEVEL_CLASS: Record<Level, string> = { Beginner: 'lv-b', Intermediate: 'lv-i', Advanced: 'lv-a' };
 const schema = [{
@@ -32,18 +33,7 @@ const schema = [{
     <nav class="mt-6 flex flex-wrap gap-2" aria-label="Topic groups">
       {SYSTEM_DESIGN.map((g) => <a href={`#${g.id}`} class="chip hover:border-[var(--accent)]">{g.icon} {g.title}</a>)}
     </nav>
-    <div class="sd-nl-grid">
-    <a href="/system-design/ai/" class="sd-next-level sd-nl-ai">
-      <span class="sd-nl-ic" aria-hidden="true">✦</span>
-      <span class="min-w-0 flex-1"><span class="sd-nl-eyebrow">Next level · New</span><b class="block text-lg">AI System Design</b><span class="text-sm text-muted">Five real AI products on Azure: shopping agent, LLM gateway, RAG assistant, support agent and document pipeline. Live simulations you can break.</span></span>
-      <span class="sd-nl-go">Start →</span>
-    </a>
-    <a href="/system-design/mobile/" class="sd-next-level">
-      <span class="sd-nl-ic" aria-hidden="true">📱</span>
-      <span class="min-w-0 flex-1"><span class="sd-nl-eyebrow">Next level · New</span><b class="block text-lg">Mobile System Design</b><span class="text-sm text-muted">Real apps, designed end to end on Azure. Start with the taxi booking domain: animated flows, build-it games, failure drills.</span></span>
-      <span class="sd-nl-go">Start →</span>
-    </a>
-    </div>
+    <SdCourseTiles />
     <SupportCoffee variant="strip" class="mt-6 max-w-3xl" />
   </section>
 
@@ -87,18 +77,6 @@ const schema = [{
 </BaseLayout>
 
 <style>
-  .sd-nl-grid { display: grid; gap: .8rem; margin-top: 1.4rem; }
-  @media (min-width: 900px) { .sd-nl-grid { grid-template-columns: 1fr 1fr; } }
-  .sd-next-level { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border-radius: 18px; border: 2px solid #0078d4; background: linear-gradient(150deg, var(--pastel-blue), var(--card)); transition: transform .2s, box-shadow .2s; }
-  .sd-next-level:hover { transform: translateY(-3px); box-shadow: 0 16px 32px -20px #0078d4; }
-  .sd-nl-ic { display: grid; place-items: center; flex: none; width: 3.4rem; height: 3.4rem; border-radius: 16px; background: linear-gradient(135deg, #0078d4, #0b2a4a); font-size: 1.7rem; animation: sd-nl 2.4s ease-in-out infinite; }
-  @keyframes sd-nl { 50% { transform: translateY(-4px) rotate(-5deg); } }
-  .sd-nl-eyebrow { font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-deep); }
-  .sd-nl-ai { border-color: #8a5cf6; background: linear-gradient(150deg, var(--pastel-lilac), var(--card)); }
-  .sd-nl-ai .sd-nl-ic { background: linear-gradient(135deg, #8a5cf6, #2a1660); animation-delay: -1.2s; }
-  .sd-nl-ai .sd-nl-go { color: #8a5cf6; }
-  .sd-nl-go { font-weight: 800; color: #0078d4; white-space: nowrap; }
-  @media (prefers-reduced-motion: reduce) { .sd-nl-ic { animation: none; } }
   .topic { display: flex; height: 100%; flex-direction: column; gap: .5rem; padding: 1rem; border-radius: .9rem; border: 1px solid var(--border); background: var(--glass); }
   .topic:not(.topic-live) { opacity: .8; }
   .topic-live:hover { border-color: var(--accent); }
