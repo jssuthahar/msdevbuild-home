@@ -22,6 +22,7 @@ import PyQuest from '../../../components/python/PyQuest.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import AdSlot from '../../../components/AdSlot.astro';
 import StickScene from '@msdevbuild/config/components/StickScene.astro';
+import { PYTHON_SCENES } from '../../../data/lesson-scenes/python';
 import { allLessonRefs, courseLessons, rich, plain, lessonMinutes, courseUpdated, type LessonRef } from '../../../data/python';
 import { highlight } from '../../../lib/python/highlight';
 import { pyLearnCourse, pyLearnChrome } from '../../../lib/python/learn-course';
@@ -55,6 +56,8 @@ const crumbs = [
   { name: l.title, href: ref.href },
 ];
 const lastReviewed = courseUpdated(ref.course.slug);
+// The lesson's stick-figure scene: its own hand-made one, else the template one.
+const sceneSpec = l.scene ? { scene: l.scene.id, caption: l.scene.caption } : PYTHON_SCENES[`${ref.course.slug}/${l.slug}`];
 const updated = new Date(lastReviewed).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const schema = [breadcrumbSchema(crumbs), lessonSchema(ref), quizSchema(`${l.title}: knowledge check`, l.title, l.quiz, ref.course.difficulty), faqSchema(l.faq)];
 const toc = [
@@ -151,7 +154,7 @@ const tabs = [
         <section class="lesson-section lp-step" data-section="eli10" data-icon="🧒">
           <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
           <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
-          {l.scene && <StickScene scene={l.scene.id} caption={l.scene.caption} />}
+          {sceneSpec && <StickScene spec={sceneSpec} />}
         </section>
 
         <section class="lesson-section lp-step" data-section="technical" data-icon="🔧">

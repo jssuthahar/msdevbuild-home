@@ -15,6 +15,7 @@ import LessonQuiz from '../python/LessonQuiz.astro';
 import PyLearnProgress from '../python/PyLearnProgress.astro';
 import AdSlot from '../AdSlot.astro';
 import StickScene from '@msdevbuild/config/components/StickScene.astro';
+import { SD_SCENES } from '../../data/lesson-scenes/system-design';
 import { domainLessons, domainHref, hubOf, type SdLessonRef } from '../../data/system-design/mobile';
 import { rich, plain } from '../../data/python';
 import { sdLearnCourse, sdLearnChrome } from '../../lib/sysdesign/learn-course';
@@ -34,6 +35,8 @@ const next = all[index + 1];
 const key = `${d.slug}/${l.slug}`;
 const x = domainHref(d);
 const hub = hubOf(d);
+// The lesson's stick-figure scene: its own hand-made one, else the template one.
+const sceneSpec = l.scene ? { scene: l.scene.id, caption: l.scene.caption } : SD_SCENES[ref.href.replace(/^\/+|\/+$/g, '')];
 const crumbs = [
   { name: 'Home', href: '/' },
   { name: 'System Design', href: '/system-design/' },
@@ -132,7 +135,7 @@ const tutor = {
         <section class="lesson-section lp-step" data-section="eli10" data-icon="🧒">
           <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
           <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
-          {l.scene && <StickScene scene={l.scene.id} caption={l.scene.caption} />}
+          {sceneSpec && <StickScene spec={sceneSpec} />}
         </section>
 
         <section class="lesson-section lp-step" data-section="technical" data-icon="🔧">
