@@ -1,6 +1,7 @@
 ---
 import ContinueCard from '../../components/python/ContinueCard.astro';
 import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
+import StartLearningPopup from '@msdevbuild/config/components/StartLearningPopup.astro';
 /**
  * /python/: Python home. Why Python matters now, "find your path" picker,
  * career paths (data/python/careers.ts), how the courses work, every course
@@ -84,7 +85,7 @@ const schema = [
         <h1 class="ph-title">Watch Python <span>come alive</span></h1>
         <p class="ph-sub">Every line you write turns into something you can see: variables become jars, loops spin, functions become machines. Learn from zero to job-ready, from a 10-year-old's first program to a career changer's next role.</p>
         <div class="ph-ctas">
-          <a href="/python/py-101/learn/" class="btn btn-accent">Start learning free</a>
+          <a href="/python/py-101/learn/" class="btn btn-accent" data-start-gate>Start learning free</a>
           <a href="/python/roadmaps/" class="btn ph-ghost">🗺️ See the roadmaps</a>
           <a href={`/python/careers/${kids.slug}/`} class="btn ph-ghost">🎈 For kids</a>
         </div>
@@ -200,6 +201,7 @@ const schema = [
       <div class="faq mt-4">{faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}</div>
     </section>
   </div>
+  <StartLearningPopup course={`${pyCourse('py-101')!.code} ${pyCourse('py-101')!.name}`} />
 </BaseLayout>
 
 <style>
