@@ -28,9 +28,12 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
     <!-- Earn -->
     <section id="pc-earn" class="text-center" hidden>
       <div class="pc-badge-prev mx-auto" id="pc-badge-prev"></div>
-      {examCourses.map((c) => (
+      {examCourses.map((c, i) => {
+        // One H1 per page for search engines; the other courses' panels use H2 (same look).
+        const H = i === 0 ? 'h1' : 'h2';
+        return (
         <div data-earn={c.slug} hidden>
-          <h1 class="mt-4 text-4xl font-bold tracking-tight">Get your <span class="pc-code">{c.code}</span> certificate</h1>
+          <H class="mt-4 text-4xl font-bold tracking-tight">Get your <span class="pc-code">{c.code}</span> certificate</H>
           <p class="mx-auto mt-3 max-w-2xl text-lg text-muted">Pass the <strong>{c.code} {c.name} final exam</strong> ({c.exam?.questions} questions, {c.exam?.minutes} minutes) with <strong>{c.exam?.pass}% or more</strong>. Your certificate appears straight away, with your name, the course, the date and a certificate ID anyone can check.</p>
           <div class="mt-6 flex flex-wrap justify-center gap-3">
             <a href={`/python/exam/${c.slug}/`} class="btn btn-accent">Take the final exam</a>
@@ -42,7 +45,8 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
             <li><b>3</b>Type your name, download the PDF</li>
           </ol>
         </div>
-      ))}
+        );
+      })}
       {examCourses.length > 1 && (
         <nav class="mt-6 flex flex-wrap justify-center gap-2" aria-label="Certificates for other courses">
           {examCourses.map((c) => <a href={`/python/certificate/?course=${c.slug}`} class="btn btn-outline btn-sm">{c.icon} {c.code} certificate</a>)}
@@ -54,7 +58,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
     <!-- Claim -->
     <section id="pc-claim" class="mx-auto max-w-xl text-center" hidden>
       <p class="text-5xl" aria-hidden="true">🎉</p>
-      <h1 class="mt-2 text-3xl font-bold">You passed! Claim your certificate</h1>
+      <h2 class="mt-2 text-3xl font-bold">You passed! Claim your certificate</h2>
       <p class="mt-2 text-muted">Best final exam score: <strong id="pc-best"></strong></p>
       <form id="pc-form" class="mt-5 flex flex-col gap-3 sm:flex-row">
         <label class="flex-1"><span class="sr-only">Your name as it should appear on the certificate</span>
@@ -69,7 +73,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
       <p id="pc-warn" class="pc-warn" hidden>⚠️ This link looks edited: its details do not match the certificate checksum, so it cannot be confirmed.</p>
       <p id="pc-ok" class="pc-ok" hidden>✓ Verified: these details match the certificate ID issued by MSDEVBUILD Python.</p>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-3xl font-bold tracking-tight">🏆 <span class="pc-code">{c.code}</span> certificate</h1>
+        <h2 class="text-3xl font-bold tracking-tight">🏆 <span class="pc-code">{c.code}</span> certificate</h2>
         <span id="pc-mine" class="chip" hidden>Your certificate</span>
         <a id="pc-profile" class="chip" href="/profile/#certifications" hidden>✓ Added to your profile</a>
       </div>

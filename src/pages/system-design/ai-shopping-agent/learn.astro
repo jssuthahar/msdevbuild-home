@@ -34,7 +34,7 @@ const tools: [string, string, string, string][] = [
 const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
 const hub = hubOf(d);
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: hub.crumb, href: hub.href }, { name: d.code, href: x }, { name: 'Learn', href: `${x}learn/` }];
-const title = `${d.code} AI Shopping Agent Learning Dashboard`;
+const title = `${d.code} AI Shopping Agent Lessons`;
 const description = `Your ${d.code} AI shopping agent system design learning space: lessons in order, your progress, XP and streak, plus the animated agent runs.`;
 const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, description, url: abs(`${x}learn/`), isPartOf: { '@id': `${abs(x)}#course` } }];
 ---

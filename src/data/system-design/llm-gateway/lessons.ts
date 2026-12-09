@@ -262,7 +262,7 @@ export const GW_DEEP: GwLesson[] = [
     docs: [L.gateway, L.limits],
   },
   {
-    slug: 'streaming-and-latency', title: 'Streaming and latency', seoTitle: 'LLM Streaming and Latency Through a Gateway',
+    slug: 'streaming-and-latency', title: 'Streaming and latency', seoTitle: 'LLM Streaming and Latency via a Gateway',
     description: 'Keep AI apps fast through a gateway: stream tokens with server-sent events, measure time to first token, set timeouts, and keep policies cheap.',
     minutes: 8,
     answer: 'Users judge speed by the **first token**. **Stream** responses through the gateway, keep policies **cheap and ordered**, set **timeouts**, and watch **time to first token** and **p95**.',

@@ -192,7 +192,7 @@ export const DOC_LESSONS: DocLesson[] = [
     docs: [L.limits, L.sb],
   },
   {
-    slug: 'feedback-loop', title: 'The feedback loop', seoTitle: 'Improving Document Models from Human Review',
+    slug: 'feedback-loop', title: 'The feedback loop', seoTitle: 'Improve Document AI from Human Review',
     description: 'Turn human review into better models: corrections become labels, retrain custom models, add layouts, and gate releases on per-field accuracy.',
     minutes: 8,
     answer: 'Every reviewer correction is a **labelled example**. Collect them, **retrain** custom models, add new **layouts** as their own models, and release only if **per-field accuracy** improves on a test set.',

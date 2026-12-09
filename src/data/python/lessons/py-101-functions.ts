@@ -441,7 +441,7 @@ assert __stdout__.strip() == "['fig', 'kiwi', 'apple', 'banana']", "Shortest wor
   {
     slug: 'recursion',
     title: 'Recursion',
-    seoTitle: 'Python Recursion: Functions Calling Themselves',
+    seoTitle: 'Python Recursion: Self-Calling Functions',
     description: 'Python recursion explained: a function that calls itself with a smaller problem until a base case stops it. Watch each call stack up in the live scene.',
     answer: 'Recursion is when a function calls itself to solve a smaller version of the same problem. Every recursive function needs a base case, the simplest input it answers directly, or it would call itself forever. It suits problems that are naturally nested, like folders inside folders.',
     learn: ['Write a recursive function', 'Always include a base case', 'Know when a loop is simpler'],

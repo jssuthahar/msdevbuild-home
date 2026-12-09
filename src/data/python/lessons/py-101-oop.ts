@@ -570,7 +570,7 @@ assert q.name == "Li", "A rejected name must not replace the old one"
   {
     slug: 'dunder-methods',
     title: 'Dunder methods',
-    seoTitle: 'Python Dunder Methods: __str__, __eq__, __len__',
+    seoTitle: 'Python Dunder Methods: __str__ and __eq__',
     description: 'Make your Python classes feel built-in with dunder (magic) methods: __str__ and __repr__ for printing, __eq__ for ==, __len__, __add__ and __lt__ for sorting.',
     answer: 'Dunder methods are special methods with double underscores, like __str__ or __eq__, that Python calls for you in certain situations. Define __str__ and print(obj) shows something readable; define __eq__ and == compares your objects; define __len__ and len(obj) works. They make your own classes behave like built-in types.',
     learn: ['Control printing with __str__ and __repr__', 'Compare with __eq__ and __lt__', 'Support len() and + with __len__ and __add__'],

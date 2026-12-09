@@ -27,7 +27,9 @@ const url = `${SITE.url}/u/${p.username}/`;
 const cur = currentRole(p);
 const role = p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : '');
 // "Asha Rao – Cloud engineer at Contoso" (kept short: titles are cut at ~600px).
-const title = role ? `${p.name} – ${role.length > 48 ? `${role.slice(0, 47).trimEnd()}…` : role}` : `${p.name} (@${p.username})`;
+// Name + role kept to ~50 characters so " | MSDEVBUILD" still fits in Google's 600px title.
+const roleMax = Math.max(16, 38 - p.name.length);
+const title = role ? `${p.name} – ${role.length > roleMax ? `${role.slice(0, roleMax - 1).trimEnd()}…` : role}` : `${p.name} (@${p.username})`;
 const sentence = summarySentence(p, nameOf);
 const description = sentence.length > 150 ? `${sentence.slice(0, 149).trimEnd()}…` : sentence;
 const html = profileHtml(p, { countryName: nameOf, flag: flagOf });
