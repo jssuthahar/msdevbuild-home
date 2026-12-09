@@ -21,6 +21,7 @@ import LessonTools from '@msdevbuild/config/components/learn/LessonTools.astro';
 import PyQuest from '../../../components/python/PyQuest.astro';
 import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
 import AdSlot from '../../../components/AdSlot.astro';
+import StickScene from '@msdevbuild/config/components/StickScene.astro';
 import { allLessonRefs, courseLessons, rich, plain, lessonMinutes, courseUpdated, type LessonRef } from '../../../data/python';
 import { highlight } from '../../../lib/python/highlight';
 import { pyLearnCourse, pyLearnChrome } from '../../../lib/python/learn-course';
@@ -150,6 +151,7 @@ const tabs = [
         <section class="lesson-section lp-step" data-section="eli10" data-icon="🧒">
           <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
           <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
+          {l.scene && <StickScene scene={l.scene.id} caption={l.scene.caption} />}
         </section>
 
         <section class="lesson-section lp-step" data-section="technical" data-icon="🔧">

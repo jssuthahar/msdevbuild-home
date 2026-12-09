@@ -23,6 +23,8 @@ export interface Lesson {
   story: string;
   /** "Explain it like I'm 10": the idea with no jargon. */
   eli10: string;
+  /** Optional stick-figure scene under "Explain it like I'm 10" (msdevbuild-config scenes/<id>.js). */
+  scene?: { id: string; caption: string };
   /** Pro tip: the mistake people make and how to avoid it. */
   tip: string;
   why: string;

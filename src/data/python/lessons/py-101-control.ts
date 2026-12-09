@@ -258,6 +258,7 @@ for d, want in [("sat", "Weekend"), ("mon", "Workday"), ("fri", "Workday")]:
     learn: ['Loop over a list or string', 'Count with range()', 'Use start, stop and step'],
     story: 'You need to send 30 reminder emails. Writing 30 print lines is silly. A loop writes one and repeats it 30 times.',
     eli10: 'A loop is like a teacher calling the register: the same question for every name on the list, one at a time, until the list ends.',
+    scene: { id: 'py-for-loop', caption: 'for fruit in fruits: each item comes along in turn, the same block runs for it, and the loop ends when the list does.' },
     tip: '`range(1, 10)` stops at 9. If you want 1 to 10, write `range(1, 11)`.',
     why: 'Computers are great at repeating work. Every report, every list of results and every game frame uses loops.',
     explain: [

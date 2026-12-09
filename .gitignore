@@ -36,3 +36,6 @@ yarn-error.log*
 # Python bytecode (the lesson checker and build-time traces import public/python/harness.py)
 __pycache__/
 *.pyc
+
+# Shared skill, symlinked from msdevbuild-tools
+.claude/skills/stick-scene

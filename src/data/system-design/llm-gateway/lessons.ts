@@ -106,6 +106,7 @@ export const GW_LESSONS: GwLesson[] = [
     story: 'East US 2 had a bad hour. Every app pointed at it. Every app failed.',
     why: 'One backend is one point of failure.',
     eli10: 'If the main checkout lane is full, open the next one. If the whole shop floods, send people to the branch across town.',
+    scene: { id: 'sd-llm-routing', caption: 'The gateway sends each request to the first backend that can take it: PTU, then pay-as-you-go East, then Sweden if East is down.' },
     explain: ['**Priority:** PTU (reserved, cheap at volume) → PAYG East → PAYG Sweden.', '**Breaker:** after repeated 429/5xx, mark a backend unhealthy for a while.', '**Retry-After:** wait or move on; never hammer.'],
     realWorld: 'Nestly’s second region cost almost nothing on normal days and saved the whole Black Friday morning.',
     tip: 'Pick **Region outage**, then turn the Router off.',

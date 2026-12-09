@@ -205,6 +205,8 @@ export interface SdLesson {
   story: string;
   why: string;
   eli10: string;
+  /** Optional stick-figure scene under "Explain it like I'm 10" (msdevbuild-config scenes/<id>.js). */
+  scene?: { id: string; caption: string };
   explain: string[];
   table?: { head: string[]; rows: string[][] };
   realWorld: string;
