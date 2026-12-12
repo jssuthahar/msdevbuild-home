@@ -10,6 +10,10 @@ export const SITE = {
   host: 'www.msdevbuild.com',
   title: 'MSDEVBUILD',
   tagline: 'Learn. Think. Build.',
+  /** The home page's own <title> and description (search terms first; the tagline stays on the page). */
+  homeTitle: 'Free Azure, Python & System Design Courses | MSDEVBUILD',
+  homeDescription:
+    'Free Azure certification practice (AZ-900, AZ-104), interactive Python and system design courses, built from real projects by Suthahar Jegatheesan.',
   description:
     'Learn cloud, AI, mobile and system design free with Suthahar Jegatheesan. Practise Azure exams, read real engineering stories, share your profile.',
   lang: 'en',

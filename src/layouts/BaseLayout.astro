@@ -31,7 +31,7 @@ const { title, description = SITE.description, noindex = false, schema = [], ima
 const ogImage = new URL(image, SITE.url).href;
 const bigImage = image === '/og-default.png' || image.endsWith('/og.png');
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
-const fullTitle = title === SITE.title ? `${SITE.title}: ${SITE.tagline}` : `${title} | ${SITE.title}`;
+const fullTitle = title === SITE.title ? SITE.homeTitle : `${title} | ${SITE.title}`;
 
 // The same entity graph as the blog: the Person and Organization live on the main domain.
 const graph = {
