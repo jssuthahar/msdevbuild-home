@@ -13,6 +13,7 @@ const { compact = false } = Astro.props as { compact?: boolean };
       <span>© {year} MSDEVBUILD · Python</span>
       <span class="flex flex-wrap gap-4"><a class="hover:underline" href="/python/">Python home</a><a class="hover:underline" href="/sitemap/">Site map</a><a class="hover:underline" href="/privacy/">Privacy</a><a class="hover:underline" href="/data-protection/">Data protection</a></span>
     </div>
+    <p class="px-4 pb-4 text-xs text-muted sm:px-6">{BRAND.independence}</p>
   </footer>
 ) : (
 <footer class="mt-20 border-t border-default">
@@ -58,6 +59,7 @@ const { compact = false } = Astro.props as { compact?: boolean };
       </ul>
     </nav>
   </div>
+  <p class="mx-auto max-w-3xl px-4 pb-2 text-center text-xs text-muted">{BRAND.independence}</p>
   <p class="pb-8 text-center text-xs text-muted">{`© ${year} ${BRAND.org}. ${BRAND.orgFull}.`}</p>
 </footer>
 )}

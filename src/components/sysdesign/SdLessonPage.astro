@@ -1,4 +1,5 @@
 ---
+import { ENTITY } from '@msdevbuild/config';
 /**
  * The shared System Design lesson page (Mobile System Design domains and the AI agent courses), in the
  * same learning environment and fixed flow as Azure and Python lessons (@msdevbuild/config learn components):
@@ -49,7 +50,7 @@ const schema = [
   breadcrumbSchema(crumbs),
   {
     '@type': ['TechArticle', 'LearningResource'], '@id': `${abs(ref.href)}#lesson`, headline: l.seoTitle, name: l.title, description: l.description,
-    abstract: plain(l.answer), url: abs(ref.href), author: { '@id': abs('/#person') }, publisher: { '@id': abs('/#organization') },
+    abstract: plain(l.answer), url: abs(ref.href), author: { '@id': ENTITY.personId }, publisher: { '@id': abs('/#organization') },
     ...(d.page?.updated && { dateModified: d.page.updated }), learningResourceType: 'Lesson', educationalLevel: 'Intermediate',
     timeRequired: `PT${l.minutes}M`, isAccessibleForFree: true, teaches: l.learn, inLanguage: 'en',
     about: [{ '@type': 'Thing', name: topic }, { '@type': 'Thing', name: `${d.title} system design` }],

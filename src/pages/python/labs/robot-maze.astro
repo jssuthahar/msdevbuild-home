@@ -1,4 +1,5 @@
 ---
+import { ENTITY } from '@msdevbuild/config';
 /**
  * Game lab: steer a robot through mazes with real Python. Five levels, from
  * calling a function to while loops with if/else. The robot API is injected
@@ -21,7 +22,7 @@ const faq = [
 ];
 const schema = [
   breadcrumbSchema(crumbs),
-  { '@type': 'LearningResource', name: 'Python Robot Maze', url: abs('/python/labs/robot-maze/'), learningResourceType: 'Game', educationalLevel: 'Beginner', teaches: ['Python functions', 'for loops', 'while loops', 'if/else'], isAccessibleForFree: true, author: { '@id': 'https://www.msdevbuild.com/#person' }, publisher: { '@id': 'https://www.msdevbuild.com/#organization' } },
+  { '@type': 'LearningResource', name: 'Python Robot Maze', url: abs('/python/labs/robot-maze/'), learningResourceType: 'Game', educationalLevel: 'Beginner', teaches: ['Python functions', 'for loops', 'while loops', 'if/else'], isAccessibleForFree: true, author: { '@id': ENTITY.personId }, publisher: { '@id': 'https://www.msdevbuild.com/#organization' } },
   faqSchema(faq),
 ];
 const first = ROBOT_LEVELS[0];

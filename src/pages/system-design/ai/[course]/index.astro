@@ -1,4 +1,5 @@
 ---
+import { ENTITY } from '@msdevbuild/config';
 /**
  * Course details for an AI-track course (/system-design/ai/<course>/), same layout as ASA-101. (same shared CourseDetails layout as
  * Azure, Python and Mobile System Design). Animation first: the agent run plays right on this page.
@@ -167,7 +168,7 @@ const hub = hubOf(d);
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: hub.crumb, href: hub.href }, { name: d.code, href: x }];
 const schema = [breadcrumbSchema(crumbs), {
   '@type': 'Course', '@id': `${abs(x)}#course`, name: `${d.code} ${P.heading}`, courseCode: d.code, description, url: abs(x),
-  provider: { '@id': abs('/#organization') }, creator: { '@id': abs('/#person') }, isAccessibleForFree: true, inLanguage: 'en', teaches: P.objectives,
+  provider: { '@id': abs('/#organization') }, creator: { '@id': ENTITY.personId }, isAccessibleForFree: true, inLanguage: 'en', teaches: P.objectives,
   educationalLevel: 'Intermediate', timeRequired: `PT${P.hours}H`, dateModified: P.updated,
   about: ['AI system design', `${d.title} architecture`, 'Azure API Management AI gateway'],
   syllabusSections: d.modules.map((m) => ({ '@type': 'Syllabus', name: m.title, description: [...m.lessons.map((l) => l.title), ...(m.outline ?? [])].join(', ') })),

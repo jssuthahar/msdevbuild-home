@@ -1,4 +1,5 @@
 ---
+import { ENTITY } from '@msdevbuild/config';
 /**
  * Course details for a Mobile System Design domain: "understand before you start".
  * Same shared layout as Azure's and Python's course pages (CourseDetails from @msdevbuild/config):
@@ -78,7 +79,7 @@ const description = `Free ${d.title.toLowerCase()} app system design course: ${l
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: 'Mobile', href: '/system-design/mobile/' }, { name: d.code, href: x }];
 const schema = [breadcrumbSchema(crumbs), {
   '@type': 'Course', '@id': `${abs(x)}#course`, name: `${d.code} ${P.heading}`, courseCode: d.code, description, url: abs(x),
-  provider: { '@id': abs('/#organization') }, creator: { '@id': abs('/#person') }, isAccessibleForFree: true, inLanguage: 'en', teaches: P.objectives,
+  provider: { '@id': abs('/#organization') }, creator: { '@id': ENTITY.personId }, isAccessibleForFree: true, inLanguage: 'en', teaches: P.objectives,
   educationalLevel: 'Intermediate', timeRequired: `PT${P.hours}H`, dateModified: P.updated,
   about: ['Mobile system design', `${d.title} app system design`, 'Azure architecture'],
   ...(d.exam && { educationalCredentialAwarded: `${d.code} certificate (MSDEVBUILD practice certificate, not a Microsoft certification)` }),

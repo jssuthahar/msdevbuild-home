@@ -6,10 +6,11 @@
 import { SITE } from '../../config';
 import { courseUpdated, DISCLAIMER, type PyCourse } from '../../data/python/courses';
 import { courseLessons, plain, lessonMinutes, type LessonRef, type McqQuestion } from '../../data/python';
+import { ENTITY } from '@msdevbuild/config';
 
 export const abs = (path: string) => new URL(path, SITE.url).href;
 const ORG = { '@id': `${SITE.url}/#organization` };
-const PERSON = { '@id': `${SITE.url}/#person` };
+const PERSON = { '@id': ENTITY.personId };
 
 export interface Crumb { name: string; href: string }
 

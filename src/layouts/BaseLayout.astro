@@ -2,7 +2,7 @@
 import '@fontsource-variable/inter';
 import '../styles/global.css';
 import SiteEngage from '@msdevbuild/config/components/SiteEngage.astro';
-import { BRAND, SOCIAL } from '@msdevbuild/config';
+import { BRAND, SOCIAL, ENTITY, orgNode } from '@msdevbuild/config';
 import Header, { type LearnChrome } from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import InstallApp from '../components/InstallApp.astro';
@@ -33,13 +33,13 @@ const bigImage = image === '/og-default.png' || image.endsWith('/og.png');
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const fullTitle = title === SITE.title ? SITE.homeTitle : `${title} | ${SITE.title}`;
 
-// The same entity graph as the blog: the Person and Organization live on the main domain.
+// One Organization (www) and one Person (author page) for every MSDEVBUILD site: ids from @msdevbuild/config.
 const graph = {
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'WebSite', '@id': `${SITE.url}/#website`, url: SITE.url, name: SITE.title, description: SITE.description, publisher: { '@id': `${SITE.url}/#organization` }, inLanguage: SITE.lang },
-    { '@type': 'Organization', '@id': `${SITE.url}/#organization`, name: BRAND.org, alternateName: BRAND.orgFull, url: SITE.url, logo: `${SITE.url}/icon-512.png`, founder: { '@id': `${SITE.url}/#person` }, sameAs: SOCIAL.filter((s) => s.org).map((s) => s.href) },
-    { '@type': 'Person', '@id': `${SITE.url}/#person`, name: BRAND.author, jobTitle: BRAND.authorTitle, url: SITE.url, image: `${SITE.url}/author.jpg`, sameAs: SOCIAL.filter((s) => !s.org).map((s) => s.href) },
+    { '@type': 'WebSite', '@id': `${SITE.url}/#website`, url: SITE.url, name: SITE.title, alternateName: BRAND.orgFull, description: SITE.description, publisher: { '@id': `${SITE.url}/#organization` }, inLanguage: SITE.lang },
+    orgNode(),
+    { '@type': 'Person', '@id': ENTITY.personId, name: BRAND.author, jobTitle: BRAND.authorTitle, url: BRAND.profile, homeLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressCountry: 'MY' } }, knowsAbout: ['Microsoft Azure', 'Generative AI and AI agents', 'GitHub Copilot', 'System design', '.NET', 'Mobile development', 'Python'], image: `${SITE.url}/author.jpg`, sameAs: SOCIAL.filter((s) => !s.org).map((s) => s.href.split('?')[0]) },
     ...schema,
   ],
 };
