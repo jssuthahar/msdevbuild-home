@@ -1,0 +1,159 @@
+---
+/**
+ * The animated picture that opens an AIC-101 lesson, like the Azure lessons' visual section
+ * (LessonHero): one looping SVG scene, a one-line caption and a 🔊 Listen button that reads the
+ * caption with the browser's own voice. Built-in scenes: meters, buffet, tags, door. Any other scene name is a
+ * file in ./visuals/<name>.astro (one looping SVG with its own aria-label; use the .aiv-* classes below), so
+ * new lessons add pictures without editing this file.
+ */
+export type AicScene = string;
+interface Props { scene: AicScene; caption: string }
+const { scene, caption } = Astro.props;
+const EXTRA = import.meta.glob<{ default: (props: Record<string, unknown>) => unknown }>('./visuals/*.astro', { eager: true });
+const Extra = EXTRA[`./visuals/${scene}.astro`]?.default;
+if (!['meters', 'buffet', 'tags', 'door'].includes(scene) && !Extra) throw new Error(`AicVisual: no scene "${scene}" (add src/components/ai/visuals/${scene}.astro)`);
+const LABEL: Record<string, string> = {
+  meters: 'A prompt goes into the model and an answer comes out. The meter fills slowly for input tokens and fast for output tokens, so the answer costs most.',
+  buffet: 'Three users stay well under the twelve dollar plan line. One heavy user’s cost bar grows far above it.',
+  tags: 'One invoice total splits into bars per feature once every call is tagged. The research agent bar is red.',
+  door: 'Requests from three apps pass one gateway that counts tokens, answers repeats from a cache and sends easy requests to a small model and hard ones to a large model.',
+};
+---
+<figure class="aiv">
+  <div class="aiv-pic">
+    {scene === 'meters' && (
+      <svg viewBox="0 0 640 300" role="img" aria-label={LABEL.meters}>
+        <rect x="40" y="90" width="120" height="70" rx="12" class="aiv-card-blue" />
+        <text x="100" y="120" text-anchor="middle" class="aiv-lbl">📥 Prompt</text>
+        <text x="100" y="142" text-anchor="middle" class="aiv-sub">3,000 tokens</text>
+        <g><rect width="70" height="26" rx="13" fill="#0078d4" /><text x="35" y="17" text-anchor="middle" class="aiv-chip">in</text>
+          <animateMotion dur="8s" repeatCount="indefinite" keyTimes="0;0.05;0.25;1" keyPoints="0;0;1;1" calcMode="linear" path="M130 112 L225 112" />
+          <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.05;0.25;0.3;1" />
+        </g>
+        <rect x="235" y="70" width="140" height="110" rx="18" fill="#2a1660" />
+        <text x="305" y="118" text-anchor="middle" fill="#fff" font-size="30">✨</text>
+        <text x="305" y="152" text-anchor="middle" fill="#ddd6fe" font-size="13" font-weight="700">Model</text>
+        <g><rect width="80" height="26" rx="13" fill="#e5484d" /><text x="40" y="17" text-anchor="middle" class="aiv-chip">out ×4 $</text>
+          <animateMotion dur="8s" repeatCount="indefinite" keyTimes="0;0.3;0.5;1" keyPoints="0;0;1;1" calcMode="linear" path="M300 200 L300 245 L120 245" />
+          <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.29;0.31;0.5;0.55;1" />
+        </g>
+        <text x="100" y="236" text-anchor="middle" class="aiv-lbl">💬 Answer · 600</text>
+        <rect x="410" y="40" width="200" height="210" rx="16" fill="#111827" />
+        <text x="510" y="66" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="800" letter-spacing="3">METER</text>
+        <text x="425" y="100" fill="#93c5fd" font-size="12" font-weight="700">input</text>
+        <rect x="425" y="108" width="170" height="10" rx="5" fill="#334155" />
+        <rect x="425" y="108" width="0" height="10" rx="5" fill="#60a5fa"><animate attributeName="width" dur="8s" repeatCount="indefinite" values="0;0;94;94;94;0" keyTimes="0;0.05;0.27;0.9;0.95;1" /></rect>
+        <text x="595" y="100" text-anchor="end" fill="#e5e7eb" font-size="12">$0.0075</text>
+        <text x="425" y="146" fill="#fca5a5" font-size="12" font-weight="700">output</text>
+        <rect x="425" y="154" width="170" height="10" rx="5" fill="#334155" />
+        <rect x="425" y="154" width="0" height="10" rx="5" fill="#f87171"><animate attributeName="width" dur="8s" repeatCount="indefinite" values="0;0;76;76;0" keyTimes="0;0.31;0.48;0.95;1" /></rect>
+        <text x="595" y="146" text-anchor="end" fill="#e5e7eb" font-size="12">$0.0060</text>
+        <line x1="425" y1="188" x2="595" y2="188" stroke="#475569" />
+        <text x="425" y="216" fill="#fbbf24" font-size="15" font-weight="800">total</text>
+        <text x="595" y="216" text-anchor="end" fill="#fbbf24" font-size="15" font-weight="800">$0.0135<animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.5;0.55;0.95;1" /></text>
+        <text x="510" y="240" text-anchor="middle" fill="#cbd5e1" font-size="11">output: 17% of tokens, 44% of $<animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.58;0.62;0.95;1" /></text>
+      </svg>
+    )}
+    {scene === 'buffet' && (
+      <svg viewBox="0 0 640 300" role="img" aria-label={LABEL.buffet}>
+        <line x1="60" y1="140" x2="600" y2="140" stroke="#0078d4" stroke-width="2" stroke-dasharray="7 6" />
+        <text x="66" y="130" class="aiv-lbl" fill="#0078d4">Plan: $12 / user / month</text>
+        <line x1="60" y1="250" x2="600" y2="250" class="aiv-axis" />
+        {[['🙂', 'Light', '$0.18', 2], ['🙂', 'Typical', '$1.78', 16], ['🙂', 'Typical', '$1.78', 16]].map(([ic, n, v, h], i) => (
+          <g transform={`translate(${110 + i * 120} 0)`}>
+            <rect x="-22" y={250 - (h as number)} width="44" height={h as number} rx="6" fill="#34d399" />
+            <text y="272" text-anchor="middle" class="aiv-lbl">{ic} {n}</text>
+            <text y={240 - (h as number)} text-anchor="middle" class="aiv-sub">{v}</text>
+          </g>
+        ))}
+        <g transform="translate(520 0)">
+          <rect x="-26" y="248" width="52" height="2" rx="6" fill="#34d399">
+            <animate attributeName="height" dur="7s" repeatCount="indefinite" values="2;2;215;215;2" keyTimes="0;0.1;0.6;0.93;1" />
+            <animate attributeName="y" dur="7s" repeatCount="indefinite" values="248;248;35;35;248" keyTimes="0;0.1;0.6;0.93;1" />
+            <animate attributeName="fill" dur="7s" repeatCount="indefinite" values="#34d399;#34d399;#f87171;#f87171;#34d399" keyTimes="0;0.3;0.34;0.93;1" />
+          </rect>
+          <text y="272" text-anchor="middle" class="aiv-lbl">🐋 Heavy</text>
+          <text x="-40" y="60" text-anchor="end" font-size="20" font-weight="900" fill="#e5484d">$24<animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.6;0.64;0.93;1" /></text>
+        </g>
+        {[0, 1, 2, 3, 4, 5].map((k) => (
+          <ellipse cx="440" cy={230 - k * 14} rx="22" ry="6" fill="#fff" stroke="#94a3b8"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values={`0;0;1;1;0`} keyTimes={`0;${(0.12 + k * 0.08).toFixed(2)};${(0.14 + k * 0.08).toFixed(2)};0.93;1`} /></ellipse>
+        ))}
+      </svg>
+    )}
+    {scene === 'tags' && (
+      <svg viewBox="0 0 640 300" role="img" aria-label={LABEL.tags}>
+        <rect x="230" y="30" width="370" height="240" rx="14" class="aiv-paper" />
+        <text x="250" y="60" class="aiv-lbl">AI cost this month</text>
+        <text x="415" y="165" text-anchor="middle" font-size="46" font-weight="900" class="aiv-ink">$31,000<animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="1;1;0;0;1" keyTimes="0;0.3;0.38;0.94;1" /></text>
+        {[['help-chat', 0.16, '#60a5fa'], ['doc-qa', 0.12, '#34d399'], ['summarise', 0.05, '#a78bfa'], ['agent · u-7', 0.67, '#f87171']].map(([n, v, c], i) => {
+          const w = Math.round((v as number) * 420);
+          return (
+            <g opacity="0">
+              <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes={`0;${(0.36 + i * 0.04).toFixed(2)};${(0.4 + i * 0.04).toFixed(2)};0.94;1`} />
+              <rect x="250" y={84 + i * 42} width={w} height="26" rx="6" fill={c as string} />
+              <text x={258 + w} y={102 + i * 42} class="aiv-lbl">{n} · {Math.round((v as number) * 100)}%</text>
+            </g>
+          );
+        })}
+        {['🏷 feature', '🏷 team', '🏷 user'].map((t, i) => (
+          <g>
+            <rect width="92" height="26" rx="13" fill="#fde68a" stroke="#b45309" /><text x="46" y="17" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">{t}</text>
+            <animateMotion dur="8s" repeatCount="indefinite" keyTimes="0;0.3;1" keyPoints="0;1;1" calcMode="linear" path={`M30 ${70 + i * 50} L240 ${70 + i * 50}`} begin={`${i * 0.25}s`} />
+            <animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.05;0.3;0.36;1" />
+          </g>
+        ))}
+        <text x="415" y="262" text-anchor="middle" class="aiv-sub">🚨 alert at the first $0.50 run<animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.6;0.64;0.94;1" /></text>
+      </svg>
+    )}
+    {scene === 'door' && (
+      <svg viewBox="0 0 640 300" role="img" aria-label={LABEL.door}>
+        {['💬 chat', '📄 docs', '🔎 agent'].map((n, i) => (
+          <g transform={`translate(30 ${50 + i * 80})`}><rect width="110" height="44" rx="10" class="aiv-paper" /><text x="55" y="27" text-anchor="middle" class="aiv-lbl">{n}</text></g>
+        ))}
+        <rect x="245" y="30" width="130" height="240" rx="16" fill="#e0e7ff" stroke="#4338ca" stroke-width="2" />
+        <text x="310" y="56" text-anchor="middle" font-size="13" font-weight="800" fill="#3730a3">🚪 AI gateway</text>
+        {['🏷 count', '⚡ cache', '🔀 route'].map((n, i) => (
+          <g transform={`translate(262 ${76 + i * 60})`}><rect width="96" height="40" rx="10" fill="#fff" stroke="#a5b4fc" /><text x="48" y="25" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1b4b">{n}</text></g>
+        ))}
+        <g transform="translate(480 50)"><rect width="130" height="60" rx="12" fill="#d1fae5" stroke="#10b981" stroke-width="2" /><text x="65" y="28" text-anchor="middle" class="aiv-lbl" fill="#065f46">🐇 Small model</text><text x="65" y="46" text-anchor="middle" font-size="11" fill="#065f46">easy · cheap</text></g>
+        <g transform="translate(480 180)"><rect width="130" height="60" rx="12" fill="#dbeafe" stroke="#0078d4" stroke-width="2" /><text x="65" y="28" text-anchor="middle" class="aiv-lbl" fill="#0b2a55">🐘 Large model</text><text x="65" y="46" text-anchor="middle" font-size="11" fill="#0b2a55">hard only</text></g>
+        <circle r="9" fill="#10b981"><animateMotion dur="6s" repeatCount="indefinite" keyTimes="0;0.33;1" keyPoints="0;1;1" calcMode="linear" path="M140 72 L262 196 L480 80" /></circle>
+        <circle r="9" fill="#8b5cf6"><animateMotion dur="6s" begin="-4s" repeatCount="indefinite" keyTimes="0;0.2;1" keyPoints="0;1;1" calcMode="linear" path="M140 152 L310 156" /></circle>
+        <circle r="9" fill="#0078d4"><animateMotion dur="6s" begin="-2s" repeatCount="indefinite" keyTimes="0;0.33;1" keyPoints="0;1;1" calcMode="linear" path="M140 232 L262 196 L480 210" /></circle>
+        <text x="310" y="292" text-anchor="middle" class="aiv-sub">⚡ repeat answered from cache: $0</text>
+      </svg>
+    )}
+    {Extra && <Extra />}
+  </div>
+  <figcaption class="aiv-cap">
+    <span aria-hidden="true">🎬</span>
+    <span class="aiv-cap-t">{caption}</span>
+    <button type="button" class="aiv-say" data-aiv-say={caption} aria-label="Listen to this picture explained">🔊 Listen</button>
+  </figcaption>
+</figure>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-aiv-say]').forEach((b) => b.addEventListener('click', () => {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(b.dataset.aivSay!));
+  }));
+</script>
+
+<style is:global>
+  .aiv { margin: 1.4rem 0; border-radius: 1rem; border: 1px solid var(--card-line); background: linear-gradient(160deg, var(--pastel-blue), var(--card)); overflow: hidden; }
+  .aiv-pic { padding: .8rem 1rem 0; }
+  .aiv-pic svg { display: block; width: 100%; height: auto; }
+  .aiv-lbl { font-size: 13px; font-weight: 650; fill: var(--text); }
+  .aiv-sub { font-size: 11px; fill: var(--text-muted); }
+  .aiv-ink { fill: var(--text); }
+  .aiv-chip { font-size: 12px; font-weight: 800; fill: #fff; }
+  .aiv-axis { stroke: var(--card-line); stroke-width: 2; }
+  .aiv-paper { fill: var(--card); stroke: var(--card-line); stroke-width: 1.5; }
+  .aiv-card-blue { fill: var(--pastel-blue); stroke: #0078d4; stroke-width: 1.5; }
+  .aiv-cap { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem 1rem; border-top: 1px solid var(--card-line); background: var(--card); }
+  .aiv-cap > span:first-child { font-size: 1.25rem; }
+  .aiv-cap-t { flex: 1; min-width: 0; font-size: 1.02rem; font-weight: 500; }
+  .aiv-say { padding: .3rem .8rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); color: var(--accent); font-weight: 700; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .aiv-pic svg * { animation: none !important; } }
+</style>

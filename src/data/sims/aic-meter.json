@@ -1,0 +1,334 @@
+{
+  "id": "aic-meter",
+  "title": "Measure AI cost on Azure: tags, token metrics, budgets",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Brightdesk runs a help chat, doc Q&A and a research agent on Azure OpenAI. Finance wants the AI bill split by feature and team, and a warning the same day something goes wrong.",
+    "functional": [
+      "Every call tagged with feature, team and user",
+      "Tokens and cost logged per call",
+      "Dashboard by feature and team",
+      "Alert on a costly run the same day"
+    ],
+    "nonFunctional": [
+      {
+        "label": "Spend explained",
+        "target": "100%"
+      },
+      {
+        "label": "Time to spot a spike",
+        "target": "< 1 hour"
+      },
+      {
+        "label": "Gateway overhead",
+        "target": "< 20 ms"
+      },
+      {
+        "label": "Tags missing",
+        "target": "0"
+      }
+    ]
+  },
+  "services": [
+    {
+      "id": "app",
+      "name": "Help chat",
+      "icon": "💬",
+      "service": "Container Apps",
+      "role": "Sends questions with its identity.",
+      "why": "No model key in the app.",
+      "x": 90,
+      "y": 300,
+      "kind": "user"
+    },
+    {
+      "id": "apim",
+      "name": "AI gateway",
+      "icon": "🚪",
+      "service": "Azure API Management",
+      "role": "Adds tags, emits token metrics.",
+      "why": "One place, every app covered.",
+      "x": 320,
+      "y": 300
+    },
+    {
+      "id": "aoai",
+      "name": "Model",
+      "icon": "✨",
+      "service": "Azure OpenAI in Foundry",
+      "role": "Answers and reports usage.",
+      "why": "Usage block = exact tokens.",
+      "x": 620,
+      "y": 300
+    },
+    {
+      "id": "appi",
+      "name": "Token metrics",
+      "icon": "📈",
+      "service": "Application Insights",
+      "role": "Tokens and $ by feature, team, user.",
+      "why": "Split the bill any way.",
+      "x": 320,
+      "y": 520
+    },
+    {
+      "id": "budget",
+      "name": "Budgets & alerts",
+      "icon": "🔔",
+      "service": "Cost Management + Azure Monitor alerts",
+      "role": "Budget per resource group, alert on spikes.",
+      "why": "Know the same day.",
+      "x": 620,
+      "y": 520
+    }
+  ],
+  "links": [
+    {
+      "from": "app",
+      "to": "apim"
+    },
+    {
+      "from": "apim",
+      "to": "aoai"
+    },
+    {
+      "from": "apim",
+      "to": "appi"
+    },
+    {
+      "from": "appi",
+      "to": "budget"
+    }
+  ],
+  "build": [
+    {
+      "service": "apim",
+      "blade": "API Management: AI gateway policies",
+      "deploySecs": 3,
+      "fields": [
+        {
+          "key": "tags",
+          "label": "Add feature, team, user headers as dimensions",
+          "type": "toggle",
+          "default": true,
+          "why": "No tag, no answer."
+        },
+        {
+          "key": "metrics",
+          "label": "llm-emit-token-metric",
+          "type": "select",
+          "default": "With feature, team, user dimensions",
+          "options": [
+            "With feature, team, user dimensions",
+            "Totals only",
+            "Off"
+          ],
+          "why": "Totals only = the invoice view."
+        }
+      ]
+    },
+    {
+      "service": "budget",
+      "blade": "Alerts and budgets",
+      "deploySecs": 2,
+      "fields": [
+        {
+          "key": "run",
+          "label": "Alert when one call costs over $0.50",
+          "type": "toggle",
+          "default": true,
+          "why": "Catches a looping agent on its first bad run."
+        },
+        {
+          "key": "budget",
+          "label": "Monthly budget with 80% alert",
+          "type": "toggle",
+          "default": true,
+          "why": "A slow safety net for the whole bill."
+        }
+      ]
+    }
+  ],
+  "meters": [
+    {
+      "id": "tokens",
+      "label": "Tokens",
+      "unit": "per request"
+    }
+  ],
+  "run": {
+    "request": "A customer asks the help chat how to reset a password",
+    "hops": [
+      {
+        "from": "app",
+        "to": "apim",
+        "label": "POST /chat + tags",
+        "ms": 10,
+        "cost": 0.01,
+        "note": "feature=help-chat, team=Support."
+      },
+      {
+        "from": "apim",
+        "to": "aoai",
+        "label": "Managed identity",
+        "ms": 900,
+        "cost": 1.35,
+        "values": {
+          "tokens": 3600
+        },
+        "note": "3,000 in · 600 out."
+      },
+      {
+        "from": "apim",
+        "to": "appi",
+        "label": "3,600 tokens · $0.0135",
+        "ms": 2,
+        "cost": 0.01,
+        "note": "Metric with dimensions."
+      },
+      {
+        "from": "appi",
+        "to": "budget",
+        "label": "spend",
+        "ms": 1,
+        "cost": 0.01,
+        "note": "Under budget."
+      },
+      {
+        "from": "apim",
+        "to": "app",
+        "label": "Answer",
+        "ms": 10,
+        "cost": 0.01,
+        "note": "Done."
+      }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "finance",
+      "label": "Finance asks: which feature doubled?",
+      "icon": "💼",
+      "kind": "feature",
+      "effect": {
+        "type": "skip",
+        "at": 2,
+        "skip": [
+          2
+        ],
+        "tone": "red",
+        "sound": "error",
+        "message": "Only a total per deployment. Nobody can answer."
+      },
+      "guard": {
+        "field": "apim.metrics",
+        "equals": "With feature, team, user dimensions",
+        "effect": {
+          "type": "slow",
+          "at": 2,
+          "addMs": 0,
+          "tone": "green",
+          "sound": "coin",
+          "message": "Dashboard: research-agent is 67%, user u-7."
+        }
+      }
+    },
+    {
+      "id": "loop",
+      "label": "A research agent starts looping",
+      "icon": "🌀",
+      "kind": "failure",
+      "effect": {
+        "type": "slow",
+        "at": 1,
+        "addMs": 30000,
+        "tone": "red",
+        "sound": "error",
+        "message": "60 steps a run, $1.27 each. Found at month end."
+      },
+      "guard": {
+        "field": "budget.run",
+        "equals": true,
+        "effect": {
+          "type": "slow",
+          "at": 3,
+          "addMs": 0,
+          "tone": "green",
+          "sound": "coin",
+          "message": "Alert at the first $1.27 run. Fixed the same afternoon."
+        }
+      }
+    },
+    {
+      "id": "untagged",
+      "label": "A new team ships without tags",
+      "icon": "🏷️",
+      "kind": "failure",
+      "effect": {
+        "type": "slow",
+        "at": 2,
+        "addMs": 0,
+        "tone": "red",
+        "sound": "error",
+        "message": "Their spend shows as “unknown”."
+      },
+      "guard": {
+        "field": "apim.tags",
+        "equals": true,
+        "effect": {
+          "type": "slow",
+          "at": 2,
+          "addMs": 0,
+          "tone": "green",
+          "sound": "coin",
+          "message": "The gateway tags them anyway, from their identity."
+        }
+      }
+    }
+  ],
+  "breaks": [
+    {
+      "toggle": "finance",
+      "userSees": "No cost answers",
+      "why": "Totals only",
+      "fix": "Token metrics with dimensions"
+    },
+    {
+      "toggle": "loop",
+      "userSees": "Surprise bill",
+      "why": "No per-run alert",
+      "fix": "Alert on cost per call or run"
+    },
+    {
+      "toggle": "untagged",
+      "userSees": "Unknown spend",
+      "why": "Tags left to each app",
+      "fix": "Tag at the gateway"
+    }
+  ],
+  "deploy": {
+    "costWarning": "Use a Developer or Basic v2 API Management tier for learning and delete it after.",
+    "steps": [
+      "Create API Management and import your Azure OpenAI API.",
+      "Add llm-emit-token-metric with dimensions for feature, team and user.",
+      "Connect API Management to Application Insights.",
+      "Create a budget and a log alert on cost per call.",
+      "Delete the resource group when done."
+    ],
+    "links": [
+      {
+        "label": "llm-emit-token-metric policy",
+        "href": "https://learn.microsoft.com/azure/api-management/llm-emit-token-metric-policy"
+      },
+      {
+        "label": "Azure OpenAI monitoring data reference",
+        "href": "https://learn.microsoft.com/azure/foundry/openai/monitor-openai-reference"
+      },
+      {
+        "label": "Analyze Foundry costs in Cost Management",
+        "href": "https://learn.microsoft.com/azure/foundry/how-to/analyze-costs-cost-management"
+      }
+    ]
+  }
+}

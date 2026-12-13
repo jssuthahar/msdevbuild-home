@@ -1,0 +1,175 @@
+---
+import { ENTITY } from '@msdevbuild/config';
+/**
+ * AIC-101 AI cost optimization: course details (/ai/cost-optimization/), shared CourseDetails layout.
+ * Animation first: the live AI bill (CostSim) runs right on this page. Lessons are listed as the
+ * curriculum outline until they are written (one part at a time).
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import CourseDetails from '@msdevbuild/config/components/learn/CourseDetails.astro';
+import Curriculum from '@msdevbuild/config/components/learn/Curriculum.astro';
+import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
+import PyLearnProgress from '../../../components/python/PyLearnProgress.astro';
+import AdSlot from '../../../components/AdSlot.astro';
+import CostSim from '../../../components/ai/CostSim.astro';
+import UserFlow from '../../../components/sysdesign/UserFlow.astro';
+import UseCases from '../../../components/sysdesign/UseCases.astro';
+import { AIC_FLOWS, AIC_USECASES } from '../../../data/ai/cost-optimization/design';
+import { AIC_COURSE as C, COST_SCENARIOS, COST_LEVERS, aicLessonCount } from '../../../data/ai/cost-optimization';
+import { domainLessons } from '../../../data/system-design/mobile';
+import { sdLearnCourse } from '../../../lib/sysdesign/learn-course';
+import { AI_SECTION } from '../../../data/ai';
+import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
+
+const x = C.base!;
+const P = C.page!;
+const total = aicLessonCount();
+const lessons = domainLessons(C);
+const first = lessons[0];
+const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
+const updatedText = new Date(P.updated).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const title = 'AI Cost Optimization Course';
+const description = 'Free AI cost optimization course: run a live token bill, then cut it with prompt and semantic caching, context trimming, model routing and agent budgets.';
+const crumbs = [{ name: 'Home', href: '/' }, { name: AI_SECTION.label, href: AI_SECTION.href }, { name: C.code, href: x }];
+
+const includes: [string, string][] = [
+  ['🎬', 'An animated picture opens every lesson'], ['💸', `Live AI bill: ${COST_SCENARIOS.length} scenarios, ${COST_LEVERS.length} cost levers`],
+  ['🧮', 'Token calculator and cost log'], ['☁', 'Simulate on Azure: 2 hands-on labs'], ['🧱', 'Build-it game: place the services'],
+  ['🧩', 'Pattern animations'], ['🧑', '3 animated user flows'], ['💼', '6 use cases with before/after numbers'], ['🎮', 'Free playground'],
+  ['✅', 'Quizzes, exam and certificate'],
+];
+const ways: [string, string, string][] = [
+  ['💸', 'Run the bill', 'Requests flow from four features to the cache, three models and a batch queue. The daily bill updates as you switch levers.'],
+  ['🧾', 'Read the receipts', 'Every few seconds one request shows its token counts and price, so you see exactly where the cents go.'],
+  ['🎯', 'Keep quality', 'Each lever has a small quality cost. Watch the eval score so savings never become worse answers.'],
+  ['🌀', 'Stop the loop', 'An agent that loops resends a growing context on every step. Put a budget on it and watch the run cost drop.'],
+];
+const audience = [
+  { icon: '👩‍💻', title: 'Developers shipping AI features', text: 'Your demo works; now the bill has arrived.' },
+  { icon: '🏛️', title: 'Architects and tech leads', text: 'You choose models, caches and gateways for many teams.' },
+  { icon: '📊', title: 'Engineering managers and FinOps', text: 'You need to explain and forecast AI spend.' },
+  { icon: '🎤', title: 'Interview candidates', text: '“How would you cut this AI system’s cost?” is a common follow-up.' },
+];
+const faq = [
+  { q: 'What is AI cost optimization?', a: 'It is cutting what you pay for model calls while keeping answer quality. You measure tokens per feature, then remove waste: cache repeated work, send less context, cap output, route easy requests to smaller models, batch work that can wait, and put budgets on agents.' },
+  { q: 'Why is output more expensive than input?', a: 'The model reads all input tokens in one parallel pass but writes output one token at a time, so each output token uses far more compute. Providers price output at roughly three to five times input.' },
+  { q: 'Is AIC-101 free?', a: 'Yes. Every lesson, simulation and quiz is free and runs in your browser. No API key or cloud account is needed.' },
+  { q: 'Do I need to know machine learning?', a: 'No. If you have called a model API or used an AI coding tool, you have enough background.' },
+];
+const schema = [breadcrumbSchema(crumbs), {
+  '@type': 'Course', '@id': `${abs(x)}#course`, name: `${C.code} ${P.heading}`, courseCode: C.code, description, url: abs(x),
+  provider: { '@id': abs('/#organization') }, creator: { '@id': ENTITY.personId }, isAccessibleForFree: true, inLanguage: 'en', teaches: P.objectives,
+  educationalLevel: 'Intermediate', timeRequired: `PT${P.hours}H`, dateModified: P.updated,
+  about: ['AI cost optimization', 'LLM token cost', 'Model routing', 'Prompt caching'],
+  syllabusSections: C.modules.map((m) => ({ '@type': 'Syllabus', name: m.title, description: [...m.lessons.map((l) => l.title), ...(m.outline ?? [])].join(', ') })),
+  hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: `PT${P.hours}H`, inLanguage: 'en' },
+  hasPart: lessons.map((r, i) => ({ '@type': 'LearningResource', position: i + 1, name: r.lesson.title, url: abs(r.href) })),
+  offers: { '@type': 'Offer', category: 'Free', price: 0, priceCurrency: 'USD' },
+}, faqSchema(faq)];
+
+const course = sdLearnCourse(C);
+---
+<BaseLayout title={title} description={description} schema={schema}>
+  <CourseDetails eyebrow={`AI · ${C.code}`} heading={P.heading} subtitle={P.subtitle} breadcrumbs={crumbs.map((b) => ({ name: b.name, url: b.href }))}>
+    <Fragment slot="hero">
+      <ul class="cd-badges">
+        <li class="cd-badge cd-badge-free">Free</li>
+        <li class="cd-badge">Intermediate</li>
+        <li class="cd-badge">Simulation first</li>
+        <li class="cd-badge">{total} lessons</li>
+        <li class="cd-badge">{lessons.length} live now</li>
+        <li class="cd-badge">No API key needed</li>
+      </ul>
+      <p class="cd-by">Updated {updatedText} · English · by Suthahar Jegatheesan</p>
+    </Fragment>
+
+    <Fragment slot="card">
+      <div class="cd-banner">
+        <span class="aic-icon" aria-hidden="true">{C.icon}</span>
+        <span class="cd-banner-code">{C.code}</span>
+        <span class="cd-banner-name">{C.title}</span>
+      </div>
+      <div class="cd-card-in">
+        <p class="cd-price">Free <span>· every lesson, simulation and quiz</span></p>
+        <a href={`${x}learn/`} class="btn btn-accent cd-card-btn" data-start-learning>Start learning</a>
+        <a href={first.href} class="btn btn-outline cd-card-btn mt-2">Open lesson 1</a>
+        <a href={`${x}playground/`} class="btn btn-outline cd-card-btn mt-2">🎮 Free playground</a>
+        <div class="cd-progress" data-cd-progress hidden>
+          <div class="flex justify-between text-sm"><span>Your progress</span><strong data-cd-pct>0%</strong></div>
+          <div class="bar mt-1.5"><span data-cd-bar style="width:0%"></span></div>
+        </div>
+        <h2 class="cd-inc-h">This course includes</h2>
+        <ul class="cd-inc">{includes.map(([ic, t]) => <li><span aria-hidden="true">{ic}</span>{t}</li>)}</ul>
+        <h2 class="cd-inc-h">At a glance</h2>
+        <dl class="cd-facts">
+          <div><dt>Level</dt><dd>Intermediate</dd></div>
+          <div><dt>Time</dt><dd>≈ {P.hours} hours</dd></div>
+          <div><dt>Models</dt><dd>Any provider</dd></div>
+          <div><dt>Prerequisites</dt><dd>Called a model API once</dd></div>
+        </dl>
+        <p class="cd-note">The cheapest token is the one you never send.</p>
+      </div>
+    </Fragment>
+
+    <section id="try" class="cd-sec scroll-mt-28" aria-labelledby="try-h">
+      <h2 id="try-h" class="cd-h2">Run a live AI bill</h2>
+      <p class="cd-p">Four features, seven cost levers, three models. Every lever starts off, like a first launch. Switch them on one at a time and watch the daily bill, the latency and the eval score.</p>
+      <CostSim scenarios={COST_SCENARIOS} />
+    </section>
+
+    <section class="cd-sec" aria-labelledby="flow-h">
+      <h2 id="flow-h" class="cd-h2">User flows</h2>
+      <p class="cd-p">Follow one request, one finance question and one heavy customer, step by step.</p>
+      <UserFlow flows={AIC_FLOWS} />
+    </section>
+
+    <section class="cd-sec" aria-labelledby="uc-h">
+      <h2 id="uc-h" class="cd-h2">Use cases</h2>
+      <p class="cd-p">Where these techniques pay. Tap a card to see the patterns behind it. Numbers are illustrative.</p>
+      <UseCases cases={AIC_USECASES} />
+    </section>
+
+    <ProfilePromo href="/profile/" topic={C.code} />
+    <section class="cd-sec" aria-labelledby="learn-h">
+      <div class="cd-learn">
+        <h2 id="learn-h" class="cd-h2">What you'll learn</h2>
+        <ul class="cd-learn-list">{P.objectives.map((o) => <li><span aria-hidden="true">✓</span>{o}</li>)}</ul>
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="who-h">
+      <h2 id="who-h" class="cd-h2">Who this course is for</h2>
+      <div class="cd-who">
+        {audience.map((a) => <div class="cd-who-card"><span class="text-3xl" aria-hidden="true">{a.icon}</span><h3 class="mt-2 font-semibold">{a.title}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{a.text}</p></div>)}
+      </div>
+    </section>
+
+    <section id="curriculum" class="cd-sec scroll-mt-28" aria-labelledby="cur-h">
+      <h2 id="cur-h" class="cd-h2">Course curriculum</h2>
+      <p class="cd-p">Every lesson opens with a live tool (the AI bill, the token calculator, the cost log), then the story, the explanation, a pro tip and a quiz. Module 1 is live; the rest follows module by module.</p>
+      <div class="mt-4"><Curriculum course={course} summary={`${C.modules.length} modules · ${lessons.length} of ${total} lessons live · ${questions} practice questions`} unit="modules" /></div>
+    </section>
+
+    <div class="cd-sec"><AdSlot unit="display" /></div>
+
+    <section class="cd-sec" aria-labelledby="feat-h">
+      <h2 id="feat-h" class="cd-h2">How you'll learn</h2>
+      <p class="cd-p">Watch first, read second. Everything runs in your browser.</p>
+      <div class="mt-5 grid gap-4 sm:grid-cols-2">
+        {ways.map(([ic, t, dsc]) => <div class="card p-5"><span class="text-3xl" aria-hidden="true">{ic}</span><h3 class="mt-2 text-lg font-semibold">{t}</h3><p class="mt-1 text-sm leading-relaxed text-muted">{dsc}</p></div>)}
+      </div>
+    </section>
+
+    <section class="cd-sec" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="cd-h2">Frequently asked questions</h2>
+      <div class="faq mt-4">
+        {faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}
+      </div>
+    </section>
+  </CourseDetails>
+  <PyLearnProgress />
+</BaseLayout>
+
+<style>
+  .aic-icon { grid-row: span 2; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: rgb(255 255 255 / .18); font-size: 1.9rem; }
+</style>

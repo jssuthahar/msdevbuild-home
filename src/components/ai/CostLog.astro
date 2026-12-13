@@ -1,0 +1,137 @@
+---
+/**
+ * Cost log (AIC-101 observability): one day of model calls from four features. Without tags you
+ * can only group by model and hour, like an invoice; with tags you can group by feature, team and
+ * user and find the looping agent. A per-run alert shows when it would have fired.
+ * Data is generated in the browser from a fixed seed, so it is the same for everyone. Prefix `clg-`.
+ */
+const GROUPS = [['model', '🧠 Model'], ['hour', '🕒 Hour'], ['feature', '🧩 Feature'], ['team', '👥 Team'], ['user', '👤 User']];
+---
+<div class="clg" data-clg>
+  <div class="clg-top">
+    <label class="clg-switch"><input type="checkbox" data-tag /> <span>🏷️ Tag every call with feature, team and user</span></label>
+    <label class="clg-switch"><input type="checkbox" data-alert /> <span>🚨 Alert when one call costs over $0.50</span></label>
+  </div>
+  <div class="clg-groups" role="radiogroup" aria-label="Group cost by">
+    <span class="clg-lbl">Group today’s cost by</span>
+    {GROUPS.map(([id, label], i) => <button type="button" role="radio" class="clg-g" data-g={id} aria-checked={i === 0 ? "true" : "false"}>{label}</button>)}
+  </div>
+  <div class="clg-chart" data-chart></div>
+  <p class="clg-say" data-say aria-live="polite"></p>
+  <div class="clg-scroll">
+    <table class="clg-table">
+      <thead><tr><th>Time</th><th>Feature</th><th>Team</th><th>User</th><th>Model</th><th>In</th><th>Out</th><th>Cost</th></tr></thead>
+      <tbody data-rows></tbody>
+    </table>
+  </div>
+  <p class="clg-small">Showing the 10 most expensive calls of <span data-n></span>. Illustrative data.</p>
+</div>
+
+<script>
+  type Row = { t: number; feature: string; team: string; user: string; model: string; inT: number; outT: number; cost: number };
+  const PRICE: Record<string, [number, number]> = { 'small': [0.15, 0.6], 'large': [2.5, 10], 'reasoning': [2, 8] };
+  const FEATURES: [string, string, string, number, number, number][] = [
+    // feature, team, model, calls per hour, input, output
+    ['help-chat', 'Support', 'large', 14, 3200, 450], ['doc-qa', 'Sales', 'large', 6, 6500, 350],
+    ['summarise', 'Ops', 'small', 10, 5000, 400], ['research-agent', 'Research', 'reasoning', 1, 30000, 9000],
+  ];
+  function day(): Row[] {
+    let seed = 42; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const rows: Row[] = [];
+    for (let h = 0; h < 24; h++) {
+      const busy = h >= 8 && h <= 18 ? 1 : 0.25;
+      for (const [feature, team, model, perH, inT, outT] of FEATURES) {
+        const looping = feature === 'research-agent' && h >= 14 && h <= 17;
+        const n = looping ? 6 : Math.max(feature === 'research-agent' ? 1 : 0, Math.round(perH * busy * (0.7 + rnd() * 0.6)));
+        for (let k = 0; k < n; k++) {
+          const user = `u-${1 + Math.floor(rnd() * 9)}`;
+          const loop = feature === 'research-agent' && h >= 14 && h <= 17; // u-7's agent starts looping at 14:00
+          const u = loop ? 'u-7' : user === 'u-7' ? 'u-3' : user;
+          const i = Math.round(inT * (0.6 + rnd() * 0.8) * (loop ? 14 : 1)), o = Math.round(outT * (0.6 + rnd() * 0.8) * (loop ? 6 : 1));
+          const [pi, po] = PRICE[model];
+          rows.push({ t: h * 60 + Math.floor(rnd() * 60), feature, team, user: u, model, inT: i, outT: o, cost: (i * pi + o * po) / 1e6 });
+        }
+      }
+    }
+    return rows.sort((a, b) => a.t - b.t);
+  }
+  const money = (x: number) => (x >= 10 ? `$${x.toFixed(0)}` : x >= 1 ? `$${x.toFixed(2)}` : `$${x.toFixed(3)}`);
+  const hhmm = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-clg]')) {
+    const rows = day();
+    const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
+    const tag = $<HTMLInputElement>('[data-tag]'), alert = $<HTMLInputElement>('[data-alert]');
+    let g = 'model';
+    const total = rows.reduce((a, r) => a + r.cost, 0);
+    $('[data-n]').textContent = `${rows.length} calls · ${money(total)} today`;
+    function paint() {
+      const tagged = tag.checked;
+      root.querySelectorAll<HTMLButtonElement>('[data-g]').forEach((b) => {
+        const needs = ['feature', 'team', 'user'].includes(b.dataset.g!);
+        b.disabled = needs && !tagged; b.title = b.disabled ? 'Not logged: switch tagging on' : '';
+        b.setAttribute('aria-checked', String(b.dataset.g === g));
+      });
+      const key = (r: Row) => (g === 'hour' ? hhmm(Math.floor(r.t / 60) * 60) : (r as unknown as Record<string, string>)[g]);
+      const sums = new Map<string, number>();
+      rows.forEach((r) => sums.set(key(r), (sums.get(key(r)) ?? 0) + r.cost));
+      const list = [...sums.entries()].sort((a, b) => (g === 'hour' ? a[0].localeCompare(b[0]) : b[1] - a[1]));
+      const max = Math.max(...list.map(([, v]) => v));
+      const fired = alert.checked ? rows.find((r) => r.cost > 0.5) : undefined;
+      $('[data-chart]').dataset.mode = g === 'hour' ? 'cols' : 'rows';
+      $('[data-chart]').innerHTML = list.map(([k, v]) => {
+        const hot = v / total > 0.3 || (g === 'hour' && v / max > 0.6);
+        return `<div class="clg-item" data-hot="${hot}"><span class="clg-k">${k}</span><span class="clg-track"><i style="${g === 'hour' ? 'height' : 'width'}:${(v / max) * 100}%"></i></span><span class="clg-v">${money(v)}</span></div>`;
+      }).join('');
+      const top = list.slice().sort((a, b) => b[1] - a[1])[0];
+      const share = Math.round((top[1] / total) * 100);
+      $('[data-say]').textContent =
+        g === 'model' ? `The invoice view: “reasoning model” is ${Math.round(((sums.get('reasoning') ?? 0) / total) * 100)}% of the cost. Which feature? Which user? Without tags you can’t tell.`
+        : g === 'hour' ? `Something started at 14:00 and stopped after 17:00. Tagging would tell you what.`
+        : g === 'feature' ? `${top[0]} is ${share}% of today’s cost. Now group by user.`
+        : g === 'team' ? `${top[0]} is ${share}% of today’s cost: that is who you call, and who pays in chargeback.`
+        : `${top[0]} alone is ${share}% of today’s cost: one user’s agent run looping. Cap the steps per run.`;
+      if (fired) $('[data-say]').textContent += ` 🚨 The $0.50 alert would have fired at ${hhmm(fired.t)}, on the first looping run. Without it the loop spent ${money(rows.filter((r) => r.t > fired.t && r.cost > 0.5).reduce((a, r) => a + r.cost, 0))} more today, and nobody would know until the invoice.`;
+      const show = rows.slice().sort((a, b) => b.cost - a.cost).slice(0, 10);
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: { tagged, group: g, alert: alert.checked, top: top[0], topShare: share } }));
+      $('[data-rows]').innerHTML = show.map((r) => `<tr data-hot="${r.cost > 0.5}"><td>${hhmm(r.t)}</td><td>${tagged ? r.feature : '—'}</td><td>${tagged ? r.team : '—'}</td><td>${tagged ? r.user : '—'}</td><td>${r.model}</td><td>${r.inT.toLocaleString()}</td><td>${r.outT.toLocaleString()}</td><td><b>${money(r.cost)}</b></td></tr>`).join('');
+    }
+    tag.addEventListener('change', () => { if (!tag.checked && ['feature', 'team', 'user'].includes(g)) g = 'model'; else if (tag.checked) g = 'feature'; paint(); });
+    alert.addEventListener('change', paint);
+    root.querySelectorAll<HTMLButtonElement>('[data-g]').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) { g = b.dataset.g!; paint(); } }));
+    paint();
+  }
+</script>
+
+<style is:global>
+  .clg { margin-top: 1rem; display: grid; gap: .7rem; }
+  .clg-top { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .clg-switch { display: flex; align-items: center; gap: .45rem; padding: .45rem .75rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .84rem; font-weight: 700; cursor: pointer; }
+  .clg-switch:has(input:checked) { border-color: #107c10; background: var(--pastel-green); }
+  .clg-switch input { width: 1.1rem; height: 1.1rem; accent-color: #107c10; }
+  .clg-groups { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+  .clg-lbl { font-size: .78rem; font-weight: 700; color: var(--text-muted); margin-right: .2rem; }
+  .clg-g { min-height: 36px; padding: .3rem .75rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .82rem; font-weight: 700; cursor: pointer; }
+  .clg-g[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .clg-g:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+  .clg-chart { padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); display: grid; gap: .35rem; }
+  .clg-item { display: grid; grid-template-columns: 8rem 1fr 4rem; gap: .5rem; align-items: center; font-size: .8rem; }
+  .clg-k { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clg-track { height: .9rem; border-radius: 999px; background: var(--pastel-grey); overflow: hidden; }
+  .clg-track i { display: block; height: 100%; background: #0078d4; border-radius: 999px; transition: width .4s, height .4s; }
+  .clg-item[data-hot='true'] .clg-track i { background: #e5484d; }
+  .clg-v { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .clg-chart[data-mode='cols'] { grid-template-columns: repeat(24, 1fr); align-items: end; gap: 3px; height: 11rem; }
+  .clg-chart[data-mode='cols'] .clg-item { display: flex; flex-direction: column-reverse; height: 100%; gap: .2rem; }
+  .clg-chart[data-mode='cols'] .clg-k { font-size: .55rem; transform: rotate(-60deg); height: 1.4rem; }
+  .clg-chart[data-mode='cols'] .clg-v { display: none; }
+  .clg-chart[data-mode='cols'] .clg-track { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 4px; }
+  .clg-chart[data-mode='cols'] .clg-track i { width: 100%; border-radius: 4px; }
+  .clg-say { margin: 0; padding: .6rem .85rem; border-radius: 12px; background: var(--pastel-blue); border-left: 5px solid var(--accent); font-weight: 600; font-size: .88rem; }
+  .clg-scroll { overflow-x: auto; border-radius: 12px; border: 1px solid var(--card-line); }
+  .clg-table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: .76rem; font-variant-numeric: tabular-nums; }
+  .clg-table th, .clg-table td { padding: .35rem .55rem; text-align: left; border-bottom: 1px solid var(--card-line); }
+  .clg-table th { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); background: var(--card); }
+  .clg-table tr[data-hot='true'] td { background: #fde7e9; } [data-theme='dark'] .clg-table tr[data-hot='true'] td { background: #3a1418; }
+  .clg-small { margin: 0; font-size: .72rem; color: var(--text-muted); }
+</style>

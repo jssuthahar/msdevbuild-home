@@ -1,0 +1,31 @@
+---
+/**
+ * One simulation tool for a lesson's 🎮 Simulation or 🧪 Practice Lab tab. Built-in ids: calc (TokenCalc),
+ * logs (CostLog), bill (CostSim), gateway (GatewaySim). Any other id is a file in ./tools/<id>.astro that takes
+ * `preset` and fires a bubbling `tool-state` CustomEvent with its numbers after every change (Practice Lab
+ * goals read them), so new lessons add tools without editing shared files.
+ */
+import TokenCalc from './TokenCalc.astro';
+import CostLog from './CostLog.astro';
+import CostSim from './CostSim.astro';
+import GatewaySim from '../sysdesign/GatewaySim.astro';
+import { COST_SCENARIOS, type CostLever } from '../../data/ai/cost-optimization/sim';
+import { GATEWAY_DESIGN } from '../../data/system-design/llm-gateway';
+interface Props {
+  id: string;
+  calc?: { model?: 'small' | 'large' | 'reason'; inT?: number; cachedT?: number; outT?: number; thinkT?: number; perDay?: number };
+  aic?: string[];
+  levers?: CostLever[];
+  gw?: string[];
+  preset?: Record<string, unknown>;
+}
+const { id, calc, aic, levers, gw, preset } = Astro.props;
+const TOOLS = import.meta.glob<{ default: (props: Record<string, unknown>) => unknown }>('./tools/*.astro', { eager: true });
+const Custom = TOOLS[`./tools/${id}.astro`]?.default;
+if (!['calc', 'logs', 'bill', 'gateway'].includes(id) && !Custom) throw new Error(`AicTool: no tool "${id}" (add src/components/ai/tools/${id}.astro)`);
+---
+{id === 'calc' && <TokenCalc preset={calc} />}
+{id === 'logs' && <CostLog />}
+{id === 'bill' && <CostSim scenarios={COST_SCENARIOS} only={aic} levers={levers} />}
+{id === 'gateway' && <GatewaySim scenarios={GATEWAY_DESIGN.scenarios} only={gw} />}
+{Custom && <Custom preset={preset ?? {}} />}

@@ -1,0 +1,112 @@
+---
+/**
+ * Agent loop meter (AIC-101, "Why agents cost more"): every step of an agent is a model call that resends
+ * the prefix plus everything gathered so far. Sliders for steps, prefix and growth per step, a caching
+ * switch, and one bar per step showing the tokens sent. Large model ($2.50 in / $10 out per 1M, cached
+ * input at 10%), 300 tokens written per step. Fires `tool-state`: steps, prefix, growth, cache, inTotal,
+ * cachedTotal, outTotal, cost (per run), perDay, lastStep, resend. Prefix `agl-`.
+ */
+interface Props { preset?: { steps?: number; prefix?: number; growth?: number; cache?: boolean; runs?: number } }
+const p = { steps: 10, prefix: 1500, growth: 1200, cache: false, runs: 300, ...Astro.props.preset };
+const SL: [string, string, number, number, number][] = [
+  ['steps', '🔁 Steps in one run', 1, 60, 1],
+  ['prefix', '📌 Prefix (system prompt + tools)', 500, 4000, 100],
+  ['growth', '📚 New tokens added each step', 100, 2000, 100],
+];
+---
+<div class="agl" data-agl data-preset={JSON.stringify(p)}>
+  <div class="agl-grid">
+    <div class="agl-panel">
+      {SL.map(([id, label, min, max, step]) => (
+        <label class="agl-sl"><span>{label} <output data-out={id}></output></span><input type="range" min={min} max={max} step={step} value={(p as Record<string, unknown>)[id] as number} data-sl={id} /></label>
+      ))}
+      <button type="button" class="agl-cache" data-cache aria-pressed="false">📌 Prompt caching: <b data-cache-t>off</b></button>
+      <p class="agl-small">Large model, $2.50 in / $10 out per 1M. Each step writes 300 tokens. Cached input costs 10%. {p.runs} runs a day.</p>
+    </div>
+    <div class="agl-panel agl-out">
+      <p class="agl-h">One run</p>
+      <p class="agl-big" data-cost>$0</p>
+      <dl class="agl-rows">
+        <div><dt>Input tokens sent</dt><dd data-in>0</dd></div>
+        <div><dt>of which cached</dt><dd data-cached>0</dd></div>
+        <div><dt>Tokens written</dt><dd data-outT>0</dd></div>
+        <div><dt>Step 1 sends</dt><dd data-first>0</dd></div>
+        <div><dt>Last step sends</dt><dd data-last>0</dd></div>
+        <div data-tone="hot"><dt>Sent vs new content</dt><dd data-resend>0×</dd></div>
+        <div><dt>Per day ({p.runs} runs)</dt><dd data-day>$0</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="agl-chart" aria-label="Tokens sent at each step">
+    <p class="agl-h">Tokens sent at each step <span class="agl-leg"><i class="agl-new"></i>new<i class="agl-old"></i>cached</span></p>
+    <div class="agl-bars" data-bars></div>
+  </div>
+  <p class="agl-say" data-say aria-live="polite"></p>
+</div>
+
+<script>
+  const money = (x: number) => (x >= 100 ? `$${Math.round(x).toLocaleString()}` : x >= 1 ? `$${x.toFixed(2)}` : `$${x.toFixed(4)}`);
+  const n = (x: number) => Math.round(x).toLocaleString();
+  for (const root of document.querySelectorAll<HTMLElement>('[data-agl]')) {
+    const s = JSON.parse(root.dataset.preset!) as { steps: number; prefix: number; growth: number; cache: boolean; runs: number };
+    const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
+    const OUT = 300;
+    function paint() {
+      let inT = 0, cached = 0;
+      const rows: [number, number][] = [];
+      for (let k = 0; k < s.steps; k++) {
+        const sent = s.prefix + s.growth * k;
+        const hit = s.cache ? (k === 0 ? s.prefix : s.prefix + s.growth * (k - 1)) : 0;
+        inT += sent; cached += hit; rows.push([sent, hit]);
+      }
+      const outT = s.steps * OUT;
+      const cost = ((inT - cached) * 2.5 + cached * 0.25 + outT * 10) / 1e6;
+      const fresh = s.prefix + s.growth * (s.steps - 1);
+      const resend = inT / fresh;
+      const last = rows[rows.length - 1][0];
+      $('[data-cost]').textContent = money(cost);
+      $('[data-in]').textContent = n(inT); $('[data-cached]').textContent = n(cached); $('[data-outT]').textContent = n(outT);
+      $('[data-first]').textContent = n(rows[0][0]); $('[data-last]').textContent = n(last);
+      $('[data-resend]').textContent = `${resend.toFixed(1)}×`;
+      $('[data-day]').textContent = money(cost * s.runs);
+      const max = last;
+      $('[data-bars]').innerHTML = rows.map(([sent, hit], i) => `<span class="agl-bar" title="step ${i + 1}: ${n(sent)} tokens" style="height:${(sent / max) * 100}%"><i class="agl-old" style="height:${(hit / sent) * 100}%"></i></span>`).join('');
+      for (const id of ['steps', 'prefix', 'growth']) $(`[data-out="${id}"]`).textContent = n((s as unknown as Record<string, number>)[id]);
+      $('[data-cache]').setAttribute('aria-pressed', String(s.cache)); $('[data-cache-t]').textContent = s.cache ? 'on' : 'off';
+      $('[data-say]').textContent = s.steps < 3
+        ? 'With one or two steps the prefix is most of the bill. Add steps and watch the bars climb.'
+        : `Step ${s.steps} sends ${n(last)} tokens, ${(last / rows[0][0]).toFixed(1)}× step 1. The run sends ${n(inT)} input tokens to carry ${n(fresh)} tokens of new content: ${resend.toFixed(1)}× resent.${s.cache ? ' Caching bills the repeated part at 10%, but the climb is still there.' : ''}`;
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: { steps: s.steps, prefix: s.prefix, growth: s.growth, cache: s.cache, inTotal: inT, cachedTotal: cached, outTotal: outT, cost, perDay: cost * s.runs, lastStep: last, resend } }));
+    }
+    root.querySelectorAll<HTMLInputElement>('[data-sl]').forEach((i) => i.addEventListener('input', () => { (s as unknown as Record<string, number>)[i.dataset.sl!] = +i.value; paint(); }));
+    $('[data-cache]').addEventListener('click', () => { s.cache = !s.cache; paint(); });
+    paint();
+  }
+</script>
+
+<style is:global>
+  .agl { margin-top: 1rem; display: grid; gap: .7rem; }
+  .agl-grid { display: grid; gap: .8rem; }
+  @media (min-width: 760px) { .agl-grid { grid-template-columns: 1fr 1fr; } }
+  .agl-panel, .agl-chart { padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .agl-sl { display: grid; gap: .2rem; margin-bottom: .55rem; font-size: .82rem; font-weight: 700; }
+  .agl-sl span { display: flex; justify-content: space-between; gap: .5rem; }
+  .agl-sl output { font-variant-numeric: tabular-nums; color: var(--accent-deep); }
+  .agl-sl input { width: 100%; accent-color: var(--accent); }
+  .agl-cache { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .agl-cache[aria-pressed='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .agl-small { margin: .6rem 0 0; font-size: .72rem; color: var(--text-muted); }
+  .agl-h { margin: 0; display: flex; justify-content: space-between; align-items: center; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .agl-big { margin: .1rem 0 .4rem; font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .agl-rows { display: grid; gap: .3rem; margin: 0; }
+  .agl-rows div { display: flex; justify-content: space-between; gap: .5rem; padding: .3rem .5rem; border-radius: 8px; background: var(--pastel-blue); font-size: .8rem; }
+  .agl-rows dt { color: var(--text-muted); font-weight: 700; } .agl-rows dd { margin: 0; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .agl-rows [data-tone='hot'] { background: #fde7e9; } [data-theme='dark'] .agl-rows [data-tone='hot'] { background: #3a1418; }
+  .agl-leg { display: inline-flex; align-items: center; gap: .3rem; text-transform: none; letter-spacing: 0; font-weight: 700; }
+  .agl-leg i { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; }
+  .agl-bars { display: flex; align-items: flex-end; gap: 2px; height: 9rem; margin-top: .5rem; }
+  .agl-bar { position: relative; flex: 1; min-width: 2px; display: flex; flex-direction: column-reverse; border-radius: 3px 3px 0 0; background: #0078d4; overflow: hidden; transition: height .25s; }
+  .agl-bar .agl-old { display: block; width: 100%; }
+  .agl .agl-old { background: #7dd3fc; } .agl .agl-new { background: #0078d4; }
+  .agl-say { margin: 0; padding: .5rem .7rem; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--pastel-blue); font-size: .84rem; font-weight: 600; }
+</style>

@@ -1,0 +1,21 @@
+---
+/** AIC-101 M3 L3: an eval gate stands between the router cut-off and production; the score has to clear the bar. */
+const LABEL = 'A row of test chats runs through the router cut-off. The eval score rises as the cut-off moves, then drops. Cut-off at band 4 scores 98 percent and passes the 98 percent bar. Cut-off at band 7 scores 92 percent and is stopped by the gate.';
+---
+<svg viewBox="0 0 640 300" role="img" aria-label={LABEL}>
+  <text x="320" y="24" text-anchor="middle" class="aiv-lbl">Eval score by router cut-off (100 test chats)</text>
+  <line x1="50" y1="250" x2="600" y2="250" class="aiv-axis" />
+  <line x1="50" y1="77.2" x2="600" y2="77.2" stroke="#107c10" stroke-width="2" stroke-dasharray="7 5" />
+  <text x="598" y="70" text-anchor="end" font-size="12" font-weight="800" fill="#107c10">bar: 98%</text>
+  {[['0', 100, '🐘'], ['2', 100, ''], ['3', 99, ''], ['4', 98, ''], ['5', 96, ''], ['7', 92, ''], ['9', 88, '']].map(([n, q, ic], i) => (
+    <g transform={`translate(${95 + i * 77} 0)`}>
+      <rect x="-22" y={250 - ((q as number) - 80) * 9.6} width="44" height={((q as number) - 80) * 9.6} rx="6" fill={(q as number) >= 98 ? '#34d399' : '#f87171'}>
+        <animate attributeName="height" dur="8s" repeatCount="indefinite" values={`0;${((q as number) - 80) * 9.6};${((q as number) - 80) * 9.6};0`} keyTimes={`0;${(0.1 + i * 0.08).toFixed(2)};0.92;1`} />
+        <animate attributeName="y" dur="8s" repeatCount="indefinite" values={`250;${250 - ((q as number) - 80) * 9.6};${250 - ((q as number) - 80) * 9.6};250`} keyTimes={`0;${(0.1 + i * 0.08).toFixed(2)};0.92;1`} />
+      </rect>
+      <text y={244 - ((q as number) - 80) * 9.6} text-anchor="middle" class="aiv-sub">{q}%</text>
+      <text y="270" text-anchor="middle" class="aiv-lbl">{n}</text>
+    </g>
+  ))}
+  <text x="320" y="292" text-anchor="middle" class="aiv-sub">bands sent to the small model (0 = all large). Cut at 4: pass, $87 a day. Cut at 7: stopped, 92%.</text>
+</svg>

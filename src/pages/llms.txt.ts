@@ -10,6 +10,8 @@ import { FAQ } from '../data/faq';
 import { loadCatalog } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain, DISCLAIMER } from '../data/python';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { AIC_COURSE } from '../data/ai/cost-optimization';
+import { AI_PLANNED } from '../data/ai';
 
 export const GET: APIRoute = async () => {
   const { azure, series } = await loadCatalog();
@@ -67,6 +69,16 @@ export const GET: APIRoute = async () => {
     '### Python career paths',
     ...CAREERS.map((c) => `- [${c.title}](${SITE.url}/python/careers/${c.slug}/): ${c.tagline}`),
     `- Planned Python courses: ${PY_COURSES.filter((c) => c.status !== 'live').map((c) => `${c.code} ${c.name}`).join('; ')}`,
+    '',
+    '## AI',
+    `- [AI courses](${SITE.url}/ai/): hands-on AI engineering, one skill per course, learned in live simulations`,
+    `- [${AIC_COURSE.code} ${AIC_COURSE.title}](${SITE.url}${AIC_COURSE.base}): ${AIC_COURSE.line}`,
+    `- [${AIC_COURSE.title} playground](${SITE.url}${AIC_COURSE.base}playground/): live token bill, token calculator, cost log and platform builder`,
+    ...(AIC_COURSE.exam ? [`- [${AIC_COURSE.code} certificate](${SITE.url}${AIC_COURSE.base}certificate/): pass the final exam (70%+) for a free certificate with a verifiable ID`] : []),
+    `- Planned AI courses: ${AI_PLANNED.map((c) => c.title).join('; ')}`,
+    '',
+    `### ${AIC_COURSE.code} ${AIC_COURSE.title} lessons (30-second answers)`,
+    ...domainLessons(AIC_COURSE).map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
     '',
     '## Blog series',
     ...series.map((s) => `- [${s.title}](${s.url}): ${s.description} (${s.parts} parts)`),

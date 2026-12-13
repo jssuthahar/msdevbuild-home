@@ -1,0 +1,115 @@
+---
+/**
+ * Plan and parallel tools (AIC-101, "Planning, parallel tools and speed"): the same research task done as a
+ * step-by-step loop, with a plan written once, with independent tools run together, or both. Every model call
+ * resends the prefix (1,500 tokens) plus every tool result so far (1,200 tokens each); each call writes 300
+ * tokens (the plan writes 400, the final answer 300). Model call = 3 s, one tool round = 1 s. Large model
+ * ($2.50 in / $10 out per 1M). Fires `tool-state`: tools, indep, plan, parallel, calls, rounds, inTotal, cost,
+ * perDay, seconds. Prefix `agp-`.
+ */
+interface Props { preset?: { tools?: number; indep?: number; plan?: boolean; parallel?: boolean; runs?: number } }
+const p = { tools: 6, indep: 4, plan: false, parallel: false, runs: 300, ...Astro.props.preset };
+---
+<div class="agp" data-agp data-preset={JSON.stringify(p)}>
+  <div class="agp-grid">
+    <div class="agp-panel">
+      <label class="agp-sl"><span>🧰 Tool calls the task needs <output data-out="tools"></output></span><input type="range" min="2" max="12" step="1" value={p.tools} data-sl="tools" /></label>
+      <label class="agp-sl"><span>🔀 of them independent (can run together) <output data-out="indep"></output></span><input type="range" min="0" max="12" step="1" value={p.indep} data-sl="indep" /></label>
+      <div class="agp-btns">
+        <button type="button" class="agp-btn" data-tog="plan" aria-pressed="false">🗺 Plan once: <b data-tog-t="plan">off</b></button>
+        <button type="button" class="agp-btn" data-tog="parallel" aria-pressed="false">⚡ Parallel tools: <b data-tog-t="parallel">off</b></button>
+      </div>
+      <p class="agp-small">Large model, $2.50 in / $10 out per 1M. Prefix 1,500 tokens, each tool result adds 1,200. One model call takes 3 s, one round of tools 1 s. {p.runs} runs a day.</p>
+    </div>
+    <div class="agp-panel agp-out">
+      <p class="agp-h">One run</p>
+      <p class="agp-big" data-cost>$0</p>
+      <dl class="agp-rows">
+        <div><dt>Model calls</dt><dd data-calls>0</dd></div>
+        <div><dt>Tool rounds</dt><dd data-rounds>0</dd></div>
+        <div><dt>Input tokens sent</dt><dd data-in>0</dd></div>
+        <div data-tone="hot"><dt>Time to answer</dt><dd data-sec>0 s</dd></div>
+        <div><dt>Per day ({p.runs} runs)</dt><dd data-day>$0</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="agp-chart">
+    <p class="agp-h">Timeline <span class="agp-leg"><i class="agp-m"></i>model call (3 s)<i class="agp-t"></i>tools (1 s)</span></p>
+    <div class="agp-line" data-line></div>
+  </div>
+  <p class="agp-say" data-say aria-live="polite"></p>
+</div>
+
+<script>
+  const money = (x: number) => (x >= 100 ? `$${Math.round(x).toLocaleString()}` : x >= 1 ? `$${x.toFixed(2)}` : `$${x.toFixed(4)}`);
+  const n = (x: number) => Math.round(x).toLocaleString();
+  for (const root of document.querySelectorAll<HTMLElement>('[data-agp]')) {
+    const s = JSON.parse(root.dataset.preset!) as { tools: number; indep: number; plan: boolean; parallel: boolean; runs: number };
+    const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
+    const P = 1500, R = 1200;
+    function paint() {
+      s.indep = Math.min(s.indep, s.tools);
+      const rounds = s.parallel ? s.tools - s.indep + (s.indep > 0 ? 1 : 0) : s.tools;
+      let inT = 0, outT = 0, calls: number;
+      const line: string[] = [];
+      if (s.plan) {
+        calls = 2; inT = P + (P + R * s.tools); outT = 400 + 300;
+        line.push('m');
+        for (let r = 0; r < rounds; r++) line.push('t');
+        line.push('m');
+      } else {
+        calls = rounds + 1;
+        let done = 0;
+        for (let j = 0; j <= rounds; j++) {
+          inT += P + R * done; outT += 300; line.push('m');
+          if (j < rounds) { line.push('t'); done += s.parallel && j === rounds - 1 && s.indep > 0 ? s.indep : 1; }
+        }
+      }
+      const cost = (inT * 2.5 + outT * 10) / 1e6;
+      const sec = calls * 3 + rounds;
+      $('[data-cost]').textContent = money(cost);
+      $('[data-calls]').textContent = String(calls); $('[data-rounds]').textContent = String(rounds);
+      $('[data-in]').textContent = n(inT); $('[data-sec]').textContent = `${sec} s`; $('[data-day]').textContent = money(cost * s.runs);
+      $('[data-line]').innerHTML = line.map((k) => `<i class="agp-${k}" style="flex:${k === 'm' ? 3 : 1}" title="${k === 'm' ? 'model call, 3 s' : 'tools, 1 s'}"></i>`).join('');
+      $('[data-out="tools"]').textContent = String(s.tools); $('[data-out="indep"]').textContent = String(s.indep);
+      (root.querySelector('[data-sl="indep"]') as HTMLInputElement).value = String(s.indep);
+      for (const k of ['plan', 'parallel'] as const) { $(`[data-tog="${k}"]`).setAttribute('aria-pressed', String(s[k])); $(`[data-tog-t="${k}"]`).textContent = s[k] ? 'on' : 'off'; }
+      $('[data-say]').textContent = s.plan
+        ? `The plan costs one call up front, then the tools run with no model call between them. Only 2 calls resend the prefix. Use it when the steps are known; re-plan if one fails.`
+        : s.parallel
+          ? `${s.indep} independent tools ran in one round, so the agent needed ${calls} calls instead of ${s.tools + 1}. Fewer round trips means fewer resends and less waiting.`
+          : `Every tool call is its own round trip: ${calls} model calls, each resending everything gathered so far. Try planning once, or running the independent tools together.`;
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: { tools: s.tools, indep: s.indep, plan: s.plan, parallel: s.parallel, calls, rounds, inTotal: inT, cost, perDay: cost * s.runs, seconds: sec } }));
+    }
+    root.querySelectorAll<HTMLInputElement>('[data-sl]').forEach((i) => i.addEventListener('input', () => { (s as unknown as Record<string, number>)[i.dataset.sl!] = +i.value; paint(); }));
+    root.querySelectorAll<HTMLElement>('[data-tog]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.tog as 'plan' | 'parallel'; s[k] = !s[k]; paint(); }));
+    paint();
+  }
+</script>
+
+<style is:global>
+  .agp { margin-top: 1rem; display: grid; gap: .7rem; }
+  .agp-grid { display: grid; gap: .8rem; }
+  @media (min-width: 760px) { .agp-grid { grid-template-columns: 1fr 1fr; } }
+  .agp-panel, .agp-chart { padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .agp-sl { display: grid; gap: .2rem; margin-bottom: .55rem; font-size: .82rem; font-weight: 700; }
+  .agp-sl span { display: flex; justify-content: space-between; gap: .5rem; }
+  .agp-sl output { font-variant-numeric: tabular-nums; color: var(--accent-deep); }
+  .agp-sl input { width: 100%; accent-color: var(--accent); }
+  .agp-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .agp-btn { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .agp-btn[aria-pressed='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .agp-small { margin: .6rem 0 0; font-size: .72rem; color: var(--text-muted); }
+  .agp-h { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .agp-big { margin: .1rem 0 .4rem; font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .agp-rows { display: grid; gap: .3rem; margin: 0; }
+  .agp-rows div { display: flex; justify-content: space-between; gap: .5rem; padding: .3rem .5rem; border-radius: 8px; background: var(--pastel-blue); font-size: .8rem; }
+  .agp-rows dt { color: var(--text-muted); font-weight: 700; } .agp-rows dd { margin: 0; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .agp-rows [data-tone='hot'] { background: #fde7e9; } [data-theme='dark'] .agp-rows [data-tone='hot'] { background: #3a1418; }
+  .agp-leg { display: inline-flex; align-items: center; gap: .3rem; text-transform: none; letter-spacing: 0; font-weight: 700; }
+  .agp-leg i { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; }
+  .agp-line { display: flex; gap: 2px; height: 2.2rem; margin-top: .5rem; }
+  .agp-line i { display: block; min-width: 4px; border-radius: 4px; }
+  .agp .agp-m { background: #0078d4; } .agp .agp-t { background: #f5a524; }
+  .agp-say { margin: 0; padding: .5rem .7rem; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--pastel-blue); font-size: .84rem; font-weight: 600; }
+</style>

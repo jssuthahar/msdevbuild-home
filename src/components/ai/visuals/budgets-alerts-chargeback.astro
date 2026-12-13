@@ -1,0 +1,43 @@
+---
+/** Animated picture for "Budgets, alerts and chargeback": the Research budget bar fills, a forecast alert rings on day 12, the 100% alert is two days late. 9 s loop. */
+const L = 'The Research team has a four thousand dollar monthly budget. Its spend bar grows. On day twelve the bar is at 54 percent and a forecast alert rings. On day fourteen the bar is at 131 percent and the 100 percent alert finally fires, two days late. Showback and chargeback cards appear at the end.';
+---
+<svg viewBox="0 0 640 300" role="img" aria-label={L}>
+  <text x="40" y="44" class="aiv-lbl">🔎 Research · budget $4,000 a month</text>
+  <rect x="40" y="70" width="300" height="34" rx="17" class="aiv-paper" />
+  {[[0.5, '50%'], [0.8, '80%']].map(([f, n]) => (
+    <g><line x1={40 + 300 * (f as number)} y1="64" x2={40 + 300 * (f as number)} y2="110" stroke="#94a3b8" stroke-width="2" stroke-dasharray="3 3" /><text x={40 + 300 * (f as number)} y="124" text-anchor="middle" class="aiv-sub">{n}</text></g>
+  ))}
+  <line x1="340" y1="60" x2="340" y2="114" stroke="#111827" stroke-width="3" /><text x="340" y="128" text-anchor="middle" class="aiv-lbl">100%</text>
+  <rect x="40" y="70" width="0" height="34" rx="17" fill="#0078d4">
+    <animate attributeName="width" dur="9s" repeatCount="indefinite" values="0;45;45;162;162;278;278;393;393;0" keyTimes="0;0.1;0.2;0.3;0.42;0.5;0.6;0.7;0.95;1" />
+    <animate attributeName="fill" dur="9s" repeatCount="indefinite" values="#0078d4;#0078d4;#f5a524;#f5a524;#e5484d;#e5484d" keyTimes="0;0.28;0.3;0.6;0.62;1" calcMode="discrete" />
+  </rect>
+  <g>
+    <text x="40" y="156" class="aiv-sub">day 11 · $618 · 15%<animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.1;0.2;0.22;1" /></text>
+    <text x="40" y="156" class="aiv-lbl">day 12 · $2,162 · 54% · loop starts<animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.28;0.3;0.42;0.46;1" /></text>
+    <text x="40" y="156" class="aiv-lbl">day 13 · $3,706 · 93%<animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.48;0.5;0.6;0.62;1" /></text>
+    <text x="40" y="156" class="aiv-lbl" fill="#e5484d">day 14 · $5,250 · 131% over<animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.68;0.7;0.95;1" /></text>
+  </g>
+  <g opacity="0">
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3;0.34;0.58;0.62;1" />
+    <rect x="360" y="60" width="240" height="62" rx="12" fill="#dcfce7" stroke="#107c10" stroke-width="1.5" />
+    <text x="480" y="84" text-anchor="middle" class="aiv-lbl" fill="#14532d">🔔 Forecast alert · day 12</text>
+    <text x="480" y="106" text-anchor="middle" class="aiv-sub" fill="#14532d">month-end $5,404 &gt; $4,000</text>
+  </g>
+  <g opacity="0">
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.7;0.74;0.95;1" />
+    <rect x="360" y="60" width="240" height="62" rx="12" fill="#fde7e9" stroke="#e5484d" stroke-width="1.5" />
+    <text x="480" y="84" text-anchor="middle" class="aiv-lbl" fill="#7f1d1d">🔔 100% alert · day 14</text>
+    <text x="480" y="106" text-anchor="middle" class="aiv-sub" fill="#7f1d1d">two days late, $1,250 over</text>
+  </g>
+  <g opacity="0">
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.74;0.8;0.95;1" />
+    <rect x="40" y="190" width="270" height="76" rx="14" class="aiv-card-blue" />
+    <text x="175" y="220" text-anchor="middle" class="aiv-lbl">📋 Showback</text>
+    <text x="175" y="244" text-anchor="middle" class="aiv-sub">each team sees its bill</text>
+    <rect x="330" y="190" width="270" height="76" rx="14" class="aiv-paper" />
+    <text x="465" y="220" text-anchor="middle" class="aiv-lbl">💳 Chargeback</text>
+    <text x="465" y="244" text-anchor="middle" class="aiv-sub">the bill moves to its cost center</text>
+  </g>
+</svg>

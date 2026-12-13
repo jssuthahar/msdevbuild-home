@@ -1,0 +1,217 @@
+---
+/**
+ * One learn-by-doing card between lesson sections (same shell as the AZ-900 activities): kind label,
+ * XP chip, ✓ Done tick, title, then the interaction. Kinds: predict, check (true/false), whatif (bars).
+ */
+import { ACT_KIND, actXp, type AicAct } from '../../../data/ai/activities';
+import { rich } from '../../../data/python';
+interface Props { a: AicAct; lessonKey: string }
+const { a, lessonKey } = Astro.props;
+const k = ACT_KIND[a.kind];
+const xp = actXp(a);
+const L = 'ABCDEFGH';
+const money = (v: number) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`);
+const max = a.kind === 'whatif' ? Math.max(a.base.value, ...a.cases.map((c) => c.value)) : 1;
+---
+<section id={`act-${a.id}`} class="aia" data-act={a.id} data-kind={a.kind} data-lesson={lessonKey} data-xp={xp} aria-labelledby={`act-${a.id}-t`}>
+  <div class="aia-head">
+    <span class="aia-kind"><span aria-hidden="true">{k.icon}</span> {k.label}</span>
+    <span class="aia-meta"><span class="aia-xp">⭐ Up to {xp} XP</span><span class="aia-tick">✓ Done</span></span>
+  </div>
+  <h3 id={`act-${a.id}-t`} class="aia-title">{a.title}</h3>
+  {a.intro && <p class="aia-intro">{a.intro}</p>}
+
+  {a.kind === 'predict' && (
+    <div data-answer={a.answer}>
+      <div class="aia-scn"><span class="aia-lbl">The situation</span><p set:html={rich(a.scenario)} /></div>
+      <p class="aia-q">{a.question}</p>
+      <div class="aia-opts" role="group" aria-label={a.question}>
+        {a.options.map((o, i) => (
+          <button type="button" class="aia-opt" data-i={i}>
+            <span class="aia-letter" aria-hidden="true">{L[i]}</span>
+            <span class="aia-ot"><span class="block">{o.text}</span><span class="aia-why" hidden>{o.why}</span></span>
+          </button>
+        ))}
+      </div>
+      <div class="aia-fb" hidden>
+        <p class="aia-verdict" aria-live="polite"></p>
+        <span class="aia-lbl mt-2">What really happens</span>
+        <p set:html={rich(a.reveal)} />
+      </div>
+    </div>
+  )}
+
+  {a.kind === 'check' && (
+    <ol class="aia-tf">
+      {a.items.map((it, i) => (
+        <li class="aia-tfi" data-ok={String(it.ok)} data-i={i}>
+          <p class="aia-tft">{it.text}</p>
+          <div class="aia-tfb">
+            <button type="button" class="aia-tfbtn" data-v="true">✓ True</button>
+            <button type="button" class="aia-tfbtn" data-v="false">✕ False</button>
+          </div>
+          <p class="aia-tfwhy" hidden><b class="aia-tfv"></b> {it.why}</p>
+        </li>
+      ))}
+    </ol>
+  )}
+
+  {a.kind === 'whatif' && (
+    <div class="aia-wi">
+      <div class="aia-wibtns" role="group" aria-label="Pick a change">
+        {a.cases.map((c, i) => <button type="button" class="aia-wibtn" data-i={i} data-v={c.value} data-note={c.note}>{c.label}</button>)}
+      </div>
+      <div class="aia-bars">
+        <div class="aia-barrow"><span class="aia-bl">{a.base.label}</span><span class="aia-bt"><span class="aia-bf aia-base" style={`width:${(a.base.value / max) * 100}%`}></span></span><b class="aia-bv">{money(a.base.value)}</b></div>
+        <div class="aia-barrow"><span class="aia-bl aia-newl">After</span><span class="aia-bt"><span class="aia-bf aia-new" style="width:0"></span></span><b class="aia-bv aia-newv">?</b></div>
+      </div>
+      <p class="aia-winote" aria-live="polite">Pick a change above to see the new {a.unit}.</p>
+      <script type="application/json" set:html={JSON.stringify({ base: a.base.value, max })} />
+    </div>
+  )}
+  <p class="aia-reward" aria-live="polite"></p>
+</section>
+
+<script>
+  import { finishAct, loadActs, actDone } from '../../../lib/ai/acts';
+  const money = (v: number) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`);
+
+  const paintDone = () => {
+    const s = loadActs();
+    document.querySelectorAll<HTMLElement>('.aia').forEach((r) => { r.dataset.done = String(actDone(s, r.dataset.lesson!, r.dataset.act!)); });
+  };
+
+  document.querySelectorAll<HTMLElement>('.aia').forEach((root) => {
+    const lesson = root.dataset.lesson!;
+    const id = root.dataset.act!;
+    const xp = Number(root.dataset.xp);
+    const reward = root.querySelector<HTMLElement>('.aia-reward')!;
+    const finish = (got: number, total: number, msg?: string) => {
+      const earned = Math.round((xp * got) / total);
+      finishAct(lesson, id, earned);
+      reward.textContent = msg ? `⭐ +${earned} XP · ${msg}` : `⭐ ${got} of ${total} right · +${earned} XP${got === total ? ' · Perfect!' : ''}`;
+    };
+
+    if (root.dataset.kind === 'predict') {
+      const box = root.querySelector<HTMLElement>('[data-answer]')!;
+      const ans = Number(box.dataset.answer);
+      root.querySelectorAll<HTMLButtonElement>('.aia-opt').forEach((btn) => btn.addEventListener('click', () => {
+        const pick = Number(btn.dataset.i);
+        root.querySelectorAll<HTMLButtonElement>('.aia-opt').forEach((b) => {
+          const i = Number(b.dataset.i);
+          b.disabled = true;
+          b.dataset.state = i === ans ? (i === pick ? 'correct' : 'missed') : i === pick ? 'wrong' : '';
+          b.querySelector<HTMLElement>('.aia-why')!.hidden = false;
+        });
+        const v = root.querySelector<HTMLElement>('.aia-verdict')!;
+        const ok = pick === ans;
+        v.textContent = ok ? '✓ Good prediction.' : `✕ Not quite. The answer is ${'ABCDEFGH'[ans]}.`;
+        v.className = `aia-verdict ${ok ? 'aia-good' : 'aia-bad'}`;
+        root.querySelector<HTMLElement>('.aia-fb')!.hidden = false;
+        // Predicting is the point, right or wrong.
+        finish(1, 1, 'for making a prediction');
+      }));
+    }
+
+    if (root.dataset.kind === 'check') {
+      const items = [...root.querySelectorAll<HTMLElement>('.aia-tfi')];
+      let answered = 0, right = 0;
+      items.forEach((li) => li.querySelectorAll<HTMLButtonElement>('.aia-tfbtn').forEach((b) => b.addEventListener('click', () => {
+        const ok = b.dataset.v === li.dataset.ok;
+        li.querySelectorAll<HTMLButtonElement>('.aia-tfbtn').forEach((x) => { x.disabled = true; });
+        b.dataset.state = ok ? 'correct' : 'wrong';
+        li.dataset.state = ok ? 'correct' : 'wrong';
+        const why = li.querySelector<HTMLElement>('.aia-tfwhy')!;
+        why.hidden = false;
+        why.querySelector('.aia-tfv')!.textContent = ok ? '✓ Right.' : `✕ It's ${li.dataset.ok === 'true' ? 'true' : 'false'}.`;
+        answered++;
+        if (ok) right++;
+        if (answered === items.length) finish(right, items.length);
+      })));
+    }
+
+    if (root.dataset.kind === 'whatif') {
+      const cfg = JSON.parse(root.querySelector('.aia-wi script')!.textContent!) as { base: number; max: number };
+      const btns = [...root.querySelectorAll<HTMLButtonElement>('.aia-wibtn')];
+      const seen = new Set<number>();
+      btns.forEach((b) => b.addEventListener('click', () => {
+        btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        const v = Number(b.dataset.v);
+        const fill = root.querySelector<HTMLElement>('.aia-new')!;
+        fill.style.width = `${(v / cfg.max) * 100}%`;
+        fill.dataset.dir = v > cfg.base ? 'up' : 'down';
+        const pct = Math.round(((v - cfg.base) / cfg.base) * 100);
+        root.querySelector('.aia-newv')!.textContent = money(v);
+        root.querySelector('.aia-newl')!.textContent = `${pct > 0 ? '+' : ''}${pct}%`;
+        root.querySelector('.aia-winote')!.textContent = b.dataset.note!;
+        seen.add(Number(b.dataset.i));
+        b.dataset.seen = '';
+        if (seen.size === btns.length) finish(1, 1, 'you tried every change');
+        else reward.textContent = `Tried ${seen.size} of ${btns.length}. Try them all for the XP.`;
+      }));
+    }
+  });
+  paintDone();
+  window.addEventListener('aic-acts-change', paintDone);
+</script>
+
+<style>
+  .aia { margin: 1.5rem 0; border-radius: 1rem; border: 1px solid var(--card-line); background: var(--card); padding: 1rem 1.15rem; box-shadow: 0 1px 2px rgba(0,0,0,0.04); scroll-margin-top: 7rem; }
+  .aia[data-done='true'] { border-color: var(--ok, #107c10); }
+  .aia-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; }
+  .aia-kind { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-deep, var(--accent)); }
+  .aia-meta { display: inline-flex; gap: 0.4rem; font-size: 0.78rem; font-weight: 700; }
+  .aia-xp { border-radius: 999px; background: var(--pastel-yellow); padding: 0.1rem 0.6rem; }
+  .aia-tick { display: none; border-radius: 999px; background: rgba(16,124,16,0.1); padding: 0.1rem 0.6rem; color: var(--ok, #107c10); }
+  .aia[data-done='true'] .aia-tick { display: inline-block; }
+  .aia-title { margin-top: 0.35rem !important; font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+  .aia-intro { margin-top: 0.3rem; color: var(--text-muted); }
+  .aia-lbl { display: block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-deep, var(--accent)); }
+  .aia-scn { margin-top: 0.85rem; border-radius: 0.65rem; border-left: 4px solid #8764b8; background: var(--pastel-lilac); padding: 0.65rem 0.85rem; }
+  .aia-scn p { margin-top: 0.2rem; }
+  .aia-q { margin-top: 0.85rem; font-size: 1.05rem; font-weight: 700; }
+  .aia-opts { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
+  .aia-opt { display: flex; align-items: flex-start; gap: 0.6rem; width: 100%; text-align: left; border-radius: 0.65rem; border: 1px solid var(--border); background: var(--card); padding: 0.6rem 0.75rem; transition: border-color 0.2s, background 0.2s; }
+  .aia-opt:not(:disabled):hover { border-color: var(--accent); background: var(--accent-soft); }
+  .aia-ot { min-width: 0; flex: 1; }
+  .aia-letter { display: inline-grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 999px; background: var(--bg-subtle); border: 1px solid var(--border); font-size: 0.8rem; font-weight: 800; }
+  .aia-opt[data-state='correct'], .aia-tfbtn[data-state='correct'] { border-color: #107c10; background: rgba(16,124,16,0.1); }
+  .aia-opt[data-state='correct'] .aia-letter { background: #107c10; border-color: #107c10; color: #fff; }
+  .aia-opt[data-state='wrong'], .aia-tfbtn[data-state='wrong'] { border-color: #c4314b; background: rgba(196,49,75,0.08); }
+  .aia-opt[data-state='wrong'] .aia-letter { background: #c4314b; border-color: #c4314b; color: #fff; }
+  .aia-opt[data-state='missed'] { border-color: #107c10; border-style: dashed; }
+  .aia-why { display: block; margin-top: 0.2rem; font-size: 0.88rem; color: var(--text-muted); }
+  .aia-why[hidden] { display: none; }
+  .aia-fb { margin-top: 0.75rem; border-radius: 0.65rem; border: 1px solid var(--border); background: var(--bg-subtle); padding: 0.7rem 0.9rem; }
+  .aia-verdict { font-weight: 700; }
+  .aia-good { color: #107c10; }
+  .aia-bad { color: #c4314b; }
+  .aia-tf { display: grid; gap: 0.6rem; margin-top: 0.85rem; padding: 0; list-style: none; counter-reset: tf; }
+  .aia-tfi { border-radius: 0.65rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; }
+  .aia-tfi[data-state='correct'] { border-color: #107c10; }
+  .aia-tfi[data-state='wrong'] { border-color: #c4314b; }
+  .aia-tft { font-weight: 600; }
+  .aia-tfb { display: flex; gap: 0.5rem; margin-top: 0.45rem; }
+  .aia-tfbtn { border-radius: 999px; border: 1px solid var(--border); background: var(--card); padding: 0.25rem 0.9rem; font-size: 0.88rem; font-weight: 700; }
+  .aia-tfbtn:not(:disabled):hover { border-color: var(--accent); }
+  .aia-tfwhy { margin-top: 0.4rem; font-size: 0.9rem; color: var(--text-muted); }
+  .aia-wibtns { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.85rem; }
+  .aia-wibtn { border-radius: 999px; border: 1px solid var(--border); background: var(--card); padding: 0.4rem 0.85rem; font-size: 0.88rem; font-weight: 650; }
+  .aia-wibtn:hover { border-color: var(--accent); }
+  .aia-wibtn[data-seen] { background: var(--bg-subtle); }
+  .aia-wibtn[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+  .aia-bars { display: grid; gap: 0.5rem; margin-top: 0.9rem; }
+  .aia-barrow { display: grid; grid-template-columns: 4.5rem 1fr 4.5rem; align-items: center; gap: 0.6rem; }
+  .aia-bl { font-size: 0.85rem; font-weight: 700; }
+  .aia-bt { height: 1.4rem; border-radius: 0.4rem; background: var(--bg-subtle); overflow: hidden; }
+  .aia-bf { display: block; height: 100%; border-radius: 0.4rem; transition: width 0.6s cubic-bezier(.2,.8,.2,1), background 0.3s; }
+  .aia-base { background: #8a8886; }
+  .aia-new { background: #0078d4; }
+  .aia-new[data-dir='up'] { background: #c4314b; }
+  .aia-new[data-dir='down'] { background: #107c10; }
+  .aia-bv { text-align: right; font-variant-numeric: tabular-nums; }
+  .aia-winote { margin-top: 0.7rem; border-radius: 0.65rem; background: var(--bg-subtle); padding: 0.6rem 0.85rem; font-weight: 600; }
+  .aia-reward { margin-top: 0.75rem; border-radius: 0.65rem; background: var(--pastel-yellow); padding: 0.55rem 0.85rem; font-weight: 700; }
+  .aia-reward:empty { margin: 0; padding: 0; }
+  @media (prefers-reduced-motion: reduce) { .aia-bf, .aia-opt { transition: none; } }
+</style>

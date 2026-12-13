@@ -1,0 +1,62 @@
+---
+/**
+ * AIC-101 AI cost optimization examination: certification (strict) and practice modes, on the shared exam screen and
+ * engine (@msdevbuild/config ExamRunner), same as the AI System Design courses. Bank: data/ai/cost-optimization/exam.ts.
+ * Ad-free: config.ts adFreePaths has a rule for /ai/<course>/exam/.
+ */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../../components/python/Breadcrumbs.astro';
+import ExamRunner from '@msdevbuild/config/components/exam/ExamRunner.astro';
+import { domainHref, hubOf, type SdDomain } from '../../../../data/system-design/mobile';
+import { AIC_COURSE } from '../../../../data/ai/cost-optimization';
+import { AIC_EXAM } from '../../../../data/ai/cost-optimization/exam';
+import { breadcrumbSchema } from '../../../../lib/python/schema';
+import { sdLearnChrome } from '../../../../lib/sysdesign/learn-course';
+
+const d: SdDomain = AIC_COURSE;
+const spec = AIC_EXAM;
+const cert = spec.modes.cert;
+const x = domainHref(d);
+const crumbs = [{ name: 'Home', href: '/' }, { name: hubOf(d).crumb, href: hubOf(d).href }, { name: d.code, href: x }, { name: 'Examination', href: `${x}exam/` }];
+---
+<BaseLayout
+  title={`${d.code} Exam: ${d.title}`}
+  description={`${d.code} ${d.title.toLowerCase()} exam: scenarios, ordering, matching and spot-the-bug questions, a ${cert.minutes}-minute timer, ${cert.pass}% to pass.`}
+  schema={[breadcrumbSchema(crumbs)]}
+  learn={sdLearnChrome(d)}
+>
+  <ExamRunner
+    course={d.slug}
+    code={d.code}
+    name={d.title}
+    title={spec.title}
+    bankSize={spec.bank.length}
+    modes={spec.modes}
+    paperUrl={`${x}exam/paper.json`}
+    revisionHref={`${x}{lesson}/`}
+    certHref={`${x}certificate/`}
+    courseHref={x}
+    note="Practice certification from MSDEVBUILD, not a Microsoft certification. Questions are original and written for MSDEVBUILD AI."
+  >
+    <Breadcrumbs items={crumbs} />
+  </ExamRunner>
+</BaseLayout>
+
+<script>
+  import { mountExam } from '@msdevbuild/config/exam';
+  import { update, XP } from '../../../../lib/python/progress';
+  import { pushToPublicProfile } from '../../../../lib/python/achievements';
+
+  mountExam({
+    // Certification results feed the domain certificate (same store as Python exams).
+    onResult: ({ course, certifies, result }) => {
+      if (!certifies) return;
+      update((p) => {
+        const firstPass = result.passed && !(p.exams[course] ?? []).some((a) => a.passed);
+        (p.exams[course] ??= []).push({ score: result.score, total: result.max, pct: result.pct, passed: result.passed, secs: result.secs, at: result.at });
+        if (firstPass) p.xp += XP.examPass;
+      });
+      if (result.passed) void pushToPublicProfile();
+    },
+  });
+</script>

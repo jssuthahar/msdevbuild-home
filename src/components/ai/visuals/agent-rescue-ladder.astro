@@ -1,0 +1,24 @@
+---
+/** Picture for the capstone: the runaway day's bill steps down as each fix is added. */
+const D = 10;
+const LABEL = 'A ladder of five bars for the runaway agent day. The bill starts at 1,999 dollars, falls to 532 with a step cap, 397 with prompt caching, 278 with trimmed tool results and 120 with a model router.';
+const steps = [['Runaway', 1999, '#e5484d'], ['+ guard', 532, '#f5a524'], ['+ cache', 397, '#f5a524'], ['+ trim', 278, '#34d399'], ['+ router', 120, '#10b981']] as [string, number, string][];
+---
+<svg viewBox="0 0 640 300" role="img" aria-label={LABEL}>
+  <line x1="30" y1="250" x2="610" y2="250" class="aiv-axis" />
+  {steps.map(([n, v, c], i) => {
+    const h = Math.max(8, Math.round(v / 1999 * 190));
+    const x = 50 + i * 112, t0 = 0.05 + i * 0.15;
+    return (
+      <g opacity="0">
+        <animate attributeName="opacity" dur={`${D}s`} repeatCount="indefinite" values="0;0;1;1;0" keyTimes={`0;${t0.toFixed(2)};${(t0 + 0.04).toFixed(2)};0.94;1`} />
+        <rect x={x} y={250 - h} width="80" height={h} rx="6" fill={c} />
+        <text x={x + 40} y={242 - h} text-anchor="middle" class="aiv-lbl">${v.toLocaleString()}</text>
+        <text x={x + 40} y="270" text-anchor="middle" class="aiv-sub">{n}</text>
+      </g>
+    );
+  })}
+  <text x="50" y="40" class="aiv-lbl">🔎 Research agent rescue: bill per day</text>
+  <text x="610" y="40" text-anchor="end" fill="#047857" font-size="18" font-weight="900" opacity="0">−94%
+    <animate attributeName="opacity" dur={`${D}s`} repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.8;0.85;0.95;1" /></text>
+</svg>

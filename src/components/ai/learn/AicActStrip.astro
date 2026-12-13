@@ -1,0 +1,64 @@
+---
+/**
+ * "Learn by doing" strip under the 30-second answer (same idea as the AZ-900 lessons):
+ * how many activities the lesson has, how many are done, XP on offer, and a jump chip to each.
+ */
+import { ACT_KIND, actXp, type LessonActs } from '../../../data/ai/activities';
+interface Props { set: LessonActs; lessonKey: string }
+const { set, lessonKey } = Astro.props;
+const acts = set.acts;
+const maxXp = acts.reduce((n, a) => n + actXp(a), 0);
+---
+{acts.length > 0 && (
+  <aside class="aas" data-lesson={lessonKey} data-ids={acts.map((a) => a.id).join(',')} aria-labelledby="aas-title">
+    <div class="aas-top">
+      <p id="aas-title" class="font-bold">🎮 Learn by doing: {acts.length} activities in this lesson</p>
+      <span class="aas-xp">⭐ Up to {maxXp} XP</span>
+    </div>
+    <div class="aas-prog">
+      <div class="aas-bar" role="progressbar" aria-label="Activities done" aria-valuemin="0" aria-valuemax={acts.length} aria-valuenow="0"><span class="aas-fill"></span></div>
+      <span class="aas-count">0 of {acts.length} done</span>
+    </div>
+    <ul class="aas-list">
+      {acts.map((a) => (
+        <li data-for={a.id}><a href={`#act-${a.id}`} class="aas-chip"><span aria-hidden="true">{ACT_KIND[a.kind].icon}</span> {a.title}<span class="aas-ok" aria-hidden="true"> ✓</span></a></li>
+      ))}
+    </ul>
+  </aside>
+)}
+<script>
+  import { loadActs, actDone } from '../../../lib/ai/acts';
+  document.querySelectorAll<HTMLElement>('.aas').forEach((box) => {
+    const ids = box.dataset.ids!.split(',');
+    const lesson = box.dataset.lesson!;
+    const paint = () => {
+      const s = loadActs();
+      let done = 0;
+      ids.forEach((id) => {
+        const ok = actDone(s, lesson, id);
+        if (ok) done++;
+        box.querySelector<HTMLElement>(`li[data-for="${id}"]`)!.dataset.done = String(ok);
+      });
+      box.querySelector<HTMLElement>('.aas-fill')!.style.width = `${(done / ids.length) * 100}%`;
+      box.querySelector('[role=progressbar]')!.setAttribute('aria-valuenow', String(done));
+      box.querySelector('.aas-count')!.textContent = done === ids.length ? `🎉 All ${done} done` : `${done} of ${ids.length} done`;
+    };
+    paint();
+    window.addEventListener('aic-acts-change', paint);
+  });
+</script>
+<style>
+  .aas { margin-top: 1.1rem; border-radius: 0.85rem; border: 1px solid var(--card-line); background: linear-gradient(135deg, var(--pastel-lilac), var(--pastel-blue)); padding: 0.85rem 1rem; }
+  .aas-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .aas-xp { border-radius: 999px; background: var(--pastel-yellow); padding: 0.1rem 0.6rem; font-size: 0.82rem; font-weight: 700; }
+  .aas-prog { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; }
+  .aas-bar { flex: 1; height: 0.5rem; border-radius: 999px; background: var(--card); overflow: hidden; }
+  .aas-fill { display: block; height: 100%; width: 0; background: var(--ok, #107c10); transition: width 0.4s; }
+  .aas-count { font-size: 0.85rem; font-weight: 600; }
+  .aas-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; list-style: none; padding: 0; }
+  .aas-chip { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.25rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card); padding: 0.25rem 0.75rem; font-size: 0.85rem; font-weight: 600; color: inherit; text-decoration: none; }
+  .aas-chip:hover { border-color: var(--accent); }
+  .aas-ok { display: none; color: var(--ok, #107c10); font-weight: 800; }
+  li[data-done='true'] .aas-chip { border-color: var(--ok, #107c10); background: rgba(16, 124, 16, 0.08); }
+  li[data-done='true'] .aas-ok { display: inline; }
+</style>

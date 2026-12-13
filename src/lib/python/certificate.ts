@@ -18,7 +18,7 @@ export interface Cert {
   date: string;     // YYYY-MM-DD
 }
 
-/** Branding per track: Python courses (py-*) or Mobile System Design domains (everything else). */
+/** Branding per track: Python courses (py-*), AI section courses (SD_TRACKS track 'AI') or System Design domains. */
 export function brandFor(course: string) {
   return course.startsWith('py-')
     ? { badge: 'PYTHON', line: 'MSDEVBUILD · PYTHON', by: 'MSDEVBUILD · Python', path: '/python/certificate/', li: 'Python',
@@ -26,6 +26,8 @@ export function brandFor(course: string) {
     : (() => {
         const t = SD_TRACKS.find((x) => x.slug === course);
         const li = t?.track ?? 'Mobile System Design';
+        if (li === 'AI') return { badge: 'AI', line: 'MSDEVBUILD · AI', by: 'MSDEVBUILD · AI', path: `${t!.base}certificate/`, li: 'AI',
+          note: ['Course completion certificate from MSDEVBUILD AI, issued after a browser-based final exam.', 'It is not a Microsoft or vendor certification.'] };
         return { badge: 'SYSTEM DESIGN', line: 'MSDEVBUILD · SYSTEM DESIGN', by: 'MSDEVBUILD · System Design', path: `${t?.base ?? `/system-design/mobile/${course}/`}certificate/`, li,
           note: [`Course completion certificate from MSDEVBUILD ${li}, issued after a browser-based final exam.`, 'It is not a Microsoft or vendor certification.'] };
       })();

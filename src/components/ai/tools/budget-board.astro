@@ -1,0 +1,171 @@
+---
+/**
+ * Budget board (AIC-101 FinOps): one month of Brightdesk's AI spend, four teams, a monthly budget each.
+ * Slide through the month, switch alert thresholds (actual 50 / 80 / 100 % and forecast), tag calls or not,
+ * pick showback or chargeback, and cap the research agent. The Research agent starts looping on day 12
+ * ($1,544 a day instead of $56.16) unless it has a step and dollar cap ($77.40 a day).
+ * Daily rates are the course's illustrative bill (CostSim, "normal" and "runaway" scenarios).
+ * Fires `tool-state`: tagged, mode, day, guard, thr50, thr80, thr100, thrF, spent, forecastTotal, budgetTotal,
+ * researchAlert (first alert day on the Research budget, 99 if none), researchPct, unallocated (0..1). Prefix `bgt-`.
+ */
+interface Props { preset?: { tagged?: boolean; mode?: 'showback' | 'chargeback'; day?: number; thr?: string[]; guard?: boolean } }
+const p = Astro.props.preset ?? {};
+const cfg = { tagged: p.tagged ?? true, mode: p.mode ?? 'showback', day: p.day ?? 15, thr: p.thr ?? ['a100'], guard: p.guard ?? false };
+---
+<div class="bgt" data-bgt data-cfg={JSON.stringify(cfg)}>
+  <div class="bgt-ctl">
+    <label class="bgt-day"><span>📅 Today is day <b data-day-n>15</b> of 30</span><input type="range" min="1" max="30" step="1" data-day aria-label="Day of the month" /></label>
+    <label class="bgt-sw"><input type="checkbox" data-tag /> <span>🏷️ Tag every call with its team</span></label>
+    <label class="bgt-sw"><input type="checkbox" data-guard /> <span>🛑 Cap the research agent (10 steps or $0.50 a run)</span></label>
+  </div>
+  <div class="bgt-ctl" role="group" aria-label="Budget alerts">
+    <span class="bgt-lbl">🔔 Alert at</span>
+    <label class="bgt-chip"><input type="checkbox" data-thr="a50" /> <span>50% spent</span></label>
+    <label class="bgt-chip"><input type="checkbox" data-thr="a80" /> <span>80% spent</span></label>
+    <label class="bgt-chip"><input type="checkbox" data-thr="a100" /> <span>100% spent</span></label>
+    <label class="bgt-chip"><input type="checkbox" data-thr="aF" /> <span>100% forecast</span></label>
+  </div>
+  <div class="bgt-ctl" role="radiogroup" aria-label="Showback or chargeback">
+    <span class="bgt-lbl">💼 Cost model</span>
+    <button type="button" role="radio" class="bgt-mode" data-mode="showback" aria-checked="true">📋 Showback</button>
+    <button type="button" role="radio" class="bgt-mode" data-mode="chargeback" aria-checked="false">💳 Chargeback</button>
+  </div>
+  <div class="bgt-rows" data-rows></div>
+  <dl class="bgt-sum" data-sum></dl>
+  <p class="bgt-say" data-mode-say aria-live="polite"></p>
+  <div class="bgt-alerts"><p class="bgt-h">🔔 Alerts fired by today</p><ul data-alerts></ul></div>
+  <p class="bgt-small">Illustrative spend. A real Azure budget is checked about every 24 hours and only notifies: it does not stop the spend.</p>
+</div>
+
+<script>
+  type Team = { id: string; name: string; feat: string; unit: string; vol: number; rate: number; budget: number };
+  const TEAMS: Team[] = [
+    { id: 'support', name: 'Support', feat: 'help-chat', unit: 'chat', vol: 20000, rate: 320, budget: 10000 },
+    { id: 'sales', name: 'Sales', feat: 'doc-qa', unit: 'question', vol: 5000, rate: 98.75, budget: 3500 },
+    { id: 'research', name: 'Research', feat: 'research-agent', unit: 'run', vol: 300, rate: 56.16, budget: 4000 },
+    { id: 'finance', name: 'Finance', feat: 'nightly-reports', unit: 'report', vol: 2000, rate: 36, budget: 1200 },
+  ];
+  const LOOP_FROM = 12, LOOP_RATE = 1544, GUARD_RATE = 77.4, MONTH = 30;
+  const money = (x: number) => `$${Math.round(x).toLocaleString('en-US')}`;
+  const unitMoney = (x: number) => (x >= 1 ? `$${x.toFixed(2)}` : `$${x.toFixed(3)}`);
+  const THR: Record<string, [string, number]> = { a50: ['50%', 0.5], a80: ['80%', 0.8], a100: ['100%', 1] };
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-bgt]')) {
+    const cfg = JSON.parse(root.dataset.cfg!) as { tagged: boolean; mode: string; day: number; thr: string[]; guard: boolean };
+    const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
+    const dayEl = $<HTMLInputElement>('[data-day]'), tag = $<HTMLInputElement>('[data-tag]'), guard = $<HTMLInputElement>('[data-guard]');
+    const thr = [...root.querySelectorAll<HTMLInputElement>('[data-thr]')];
+    let mode = cfg.mode;
+    dayEl.value = String(cfg.day); tag.checked = cfg.tagged; guard.checked = cfg.guard;
+    thr.forEach((c) => (c.checked = cfg.thr.includes(c.dataset.thr!)));
+
+    const rate = (t: Team, d: number) => (t.id === 'research' && d >= LOOP_FROM ? (guard.checked ? GUARD_RATE : LOOP_RATE) : t.rate);
+    const cum = (t: Team, d: number) => { let s = 0; for (let i = 1; i <= d; i++) s += rate(t, i); return s; };
+    type Ent = { id: string; name: string; sub: string; budget: number; at: (d: number) => number; unit?: string };
+    function entities(): Ent[] {
+      if (tag.checked) return TEAMS.map((t) => ({ id: t.id, name: t.name, sub: t.feat, budget: t.budget, at: (d) => cum(t, d), unit: `${unitMoney(rate(t, Number(dayEl.value)) / t.vol)} / ${t.unit}` }));
+      return [{ id: 'all', name: 'Everything', sub: 'untagged, one pool', budget: TEAMS.reduce((a, t) => a + t.budget, 0), at: (d) => TEAMS.reduce((a, t) => a + cum(t, d), 0) }];
+    }
+    /** First day the alert fires, or 0. */
+    function alertDay(e: Ent, kind: string): number {
+      for (let d = 1; d <= MONTH; d++) {
+        const s = e.at(d);
+        if (kind === 'aF' ? (s / d) * MONTH >= e.budget : s >= THR[kind][1] * e.budget) return d;
+      }
+      return 0;
+    }
+
+    function paint() {
+      const day = Number(dayEl.value);
+      $('[data-day-n]').textContent = String(day);
+      const ents = entities();
+      const on = thr.filter((c) => c.checked).map((c) => c.dataset.thr!);
+      root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
+      $('[data-rows]').innerHTML = `<div class="bgt-row bgt-head"><span>Budget</span><span>Spent against the monthly budget</span><span>Forecast</span><span>Unit cost today</span></div>` + ents.map((e) => {
+        const s = e.at(day), pct = s / e.budget, fc = (s / day) * MONTH;
+        const st = pct > 1 ? 'over' : fc > e.budget ? 'warn' : 'ok';
+        return `<div class="bgt-row" data-st="${st}"><span class="bgt-name"><b>${e.name}</b><small>${e.sub}</small></span>
+          <span class="bgt-bar"><i style="width:${Math.min(pct, 1.5) / 1.5 * 100}%"></i><u style="left:33.3%"></u><u style="left:53.3%"></u><u class="bgt-100" style="left:66.7%"></u></span>
+          <span class="bgt-fc"><b>${money(s)}</b> of ${money(e.budget)} · ${Math.round(pct * 100)}%<small>month-end at this pace ${money(fc)}</small></span>
+          <span class="bgt-unit">${e.unit ?? '<small>no split: untagged</small>'}</span></div>`;
+      }).join('');
+      const spent = TEAMS.reduce((a, t) => a + cum(t, day), 0), fcTotal = (spent / day) * MONTH, budgetTotal = TEAMS.reduce((a, t) => a + t.budget, 0);
+      $('[data-sum]').innerHTML = `<div><dt>Spent so far</dt><dd>${money(spent)}</dd></div><div data-hot="${fcTotal > budgetTotal}"><dt>Month-end forecast</dt><dd>${money(fcTotal)}</dd></div><div><dt>Total budgets</dt><dd>${money(budgetTotal)}</dd></div>`;
+      // alerts fired by today
+      const fired: { d: number; text: string }[] = [];
+      for (const e of ents) for (const k of on) {
+        const d = alertDay(e, k);
+        if (!d || d > day) continue;
+        fired.push({ d, text: k === 'aF'
+          ? `<b>${e.name}</b> is forecast to end the month at <b>${money((e.at(d) / d) * MONTH)}</b>, over its ${money(e.budget)} budget. Spent so far: ${money(e.at(d))}.`
+          : `<b>${e.name}</b> passed <b>${THR[k][0]}</b> of its ${money(e.budget)} budget. Spent so far: ${money(e.at(d))} (${Math.round((e.at(d) / e.budget) * 100)}%).` });
+      }
+      fired.sort((a, b) => a.d - b.d);
+      $('[data-alerts]').innerHTML = fired.length ? fired.map((f) => `<li><span>Day ${f.d}</span><p>${f.text}</p></li>`).join('') : `<li class="bgt-none"><p>${on.length ? 'No alert has fired yet.' : 'No alert is switched on. Nobody will hear about this until the invoice.'}</p></li>`;
+      // showback vs chargeback
+      const tot = money(spent);
+      $('[data-mode-say]').innerHTML = mode === 'showback'
+        ? `📋 <b>Showback:</b> each team sees its own number${tag.checked ? '' : ' (but nothing is tagged, so there is only one number)'}. Nobody is billed; the platform team pays the whole ${tot} invoice.`
+        : tag.checked ? `💳 <b>Chargeback:</b> the cost moves to each team’s own cost center: ${TEAMS.map((t) => `${t.name} ${money(cum(t, day))}`).join(' · ')}. The platform team’s share is ${money(0)}.`
+        : `💳 <b>Chargeback:</b> nothing is tagged, so all ${tot} is <b>unallocated</b>. Nobody can be charged until calls carry a team tag.`;
+      // lab state
+      const rs = ents.find((e) => e.id === 'research');
+      const rAlert = rs ? on.map((k) => alertDay(rs, k)).filter(Boolean) : [];
+      const state = {
+        tagged: tag.checked, mode, day, guard: guard.checked,
+        thr50: on.includes('a50'), thr80: on.includes('a80'), thr100: on.includes('a100'), thrF: on.includes('aF'),
+        spent, forecastTotal: fcTotal, budgetTotal,
+        researchAlert: rAlert.length ? Math.min(...rAlert) : 99,
+        researchPct: Math.round((cum(TEAMS[2], day) / TEAMS[2].budget) * 100),
+        unallocated: tag.checked ? 0 : 1,
+      };
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: state }));
+    }
+    [dayEl, tag, guard, ...thr].forEach((c) => c.addEventListener('input', paint));
+    root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode!; paint(); }));
+    paint();
+    setTimeout(paint, 0);
+  }
+</script>
+
+<style is:global>
+  .bgt { margin-top: 1rem; display: grid; gap: .7rem; }
+  .bgt-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .bgt-lbl { font-size: .78rem; font-weight: 700; color: var(--text-muted); margin-right: .2rem; }
+  .bgt-day { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; flex: 1 1 18rem; padding: .45rem .8rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; }
+  .bgt-day input { flex: 1 1 8rem; min-width: 8rem; accent-color: #0078d4; }
+  .bgt-sw, .bgt-chip { display: flex; align-items: center; gap: .45rem; padding: .45rem .75rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .82rem; font-weight: 700; cursor: pointer; }
+  .bgt-sw:has(input:checked), .bgt-chip:has(input:checked) { border-color: #107c10; background: var(--pastel-green); }
+  .bgt-sw input, .bgt-chip input { width: 1.05rem; height: 1.05rem; accent-color: #107c10; }
+  .bgt-mode { min-height: 36px; padding: .3rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .82rem; font-weight: 700; cursor: pointer; }
+  .bgt-mode[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .bgt-rows { display: grid; gap: .4rem; padding: .7rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .bgt-row { display: grid; grid-template-columns: 8.5rem 1fr 11rem 8rem; gap: .7rem; align-items: center; font-size: .8rem; }
+  .bgt-head { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 800; }
+  .bgt-name { display: grid; line-height: 1.2; } .bgt-name small, .bgt-fc small, .bgt-unit small { font-size: .68rem; color: var(--text-muted); font-weight: 500; }
+  .bgt-fc { display: grid; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .bgt-unit { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .bgt-bar { position: relative; height: 1.1rem; border-radius: 999px; background: var(--pastel-grey); overflow: hidden; }
+  .bgt-bar i { position: absolute; inset: 0 auto 0 0; background: #0078d4; border-radius: 999px; transition: width .35s; }
+  .bgt-bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(0, 0, 0, .28); }
+  .bgt-bar u.bgt-100 { background: #111; width: 3px; }
+  [data-theme='dark'] .bgt-bar u { background: rgba(255, 255, 255, .4); } [data-theme='dark'] .bgt-bar u.bgt-100 { background: #fff; }
+  .bgt-row[data-st='warn'] .bgt-bar i { background: #f5a524; }
+  .bgt-row[data-st='over'] .bgt-bar i { background: #e5484d; }
+  .bgt-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0; }
+  .bgt-sum > div { padding: .55rem .8rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); }
+  .bgt-sum dt { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 800; }
+  .bgt-sum dd { margin: 0; font-size: 1.2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .bgt-sum > div[data-hot='true'] dd { color: #e5484d; }
+  .bgt-say { margin: 0; padding: .6rem .85rem; border-radius: 12px; background: var(--pastel-blue); border-left: 5px solid var(--accent); font-weight: 600; font-size: .88rem; }
+  .bgt-alerts ul { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .35rem; }
+  .bgt-alerts li { display: grid; grid-template-columns: 4.2rem 1fr; gap: .6rem; padding: .45rem .7rem; border-radius: 10px; background: #fde7e9; font-size: .82rem; } [data-theme='dark'] .bgt-alerts li { background: #3a1418; }
+  .bgt-alerts li span { font-weight: 900; } .bgt-alerts li p { margin: 0; }
+  .bgt-alerts li.bgt-none { background: var(--pastel-grey); grid-template-columns: 1fr; }
+  .bgt-h { margin: 0; font-size: .8rem; font-weight: 800; }
+  .bgt-small { margin: 0; font-size: .72rem; color: var(--text-muted); }
+  @media (max-width: 720px) {
+    .bgt-row { grid-template-columns: 1fr 1fr; } .bgt-head { display: none; }
+    .bgt-bar { grid-column: 1 / -1; order: 3; } .bgt-sum { grid-template-columns: 1fr; }
+  }
+</style>

@@ -1,0 +1,348 @@
+{
+  "id": "aic-levers",
+  "title": "Cut AI cost on Azure: cache, route, cap, batch",
+  "currency": "USD",
+  "pricesNote": "Illustrative prices to compare designs, not a quote.",
+  "requirement": {
+    "story": "Brightdesk’s help chat costs $270 a day. Cut it by more than half without hurting answers.",
+    "functional": [
+      "Repeated questions answered from cache",
+      "Easy questions on a small model",
+      "Shorter answers",
+      "Night reports in batch"
+    ],
+    "nonFunctional": [
+      {
+        "label": "Daily cost",
+        "target": "< $120"
+      },
+      {
+        "label": "Eval score",
+        "target": ">= 96%"
+      },
+      {
+        "label": "Chat latency",
+        "target": "< 2 s"
+      },
+      {
+        "label": "Personal answers cached",
+        "target": "0"
+      }
+    ]
+  },
+  "services": [
+    {
+      "id": "app",
+      "name": "Help chat",
+      "icon": "💬",
+      "service": "Container Apps",
+      "role": "Sends questions.",
+      "why": "Keeps its prompt short.",
+      "x": 90,
+      "y": 300,
+      "kind": "user"
+    },
+    {
+      "id": "apim",
+      "name": "AI gateway",
+      "icon": "🚪",
+      "service": "Azure API Management",
+      "role": "Cache lookup, routing, max tokens.",
+      "why": "Savings for every app at once.",
+      "x": 320,
+      "y": 300
+    },
+    {
+      "id": "redis",
+      "name": "Semantic cache",
+      "icon": "⚡",
+      "service": "Azure Managed Redis",
+      "role": "Stores answers by meaning.",
+      "why": "Repeats cost almost nothing.",
+      "x": 320,
+      "y": 520
+    },
+    {
+      "id": "small",
+      "name": "Small model",
+      "icon": "🐇",
+      "service": "Azure OpenAI (mini)",
+      "role": "Easy questions.",
+      "why": "About 1/15 of the price.",
+      "x": 620,
+      "y": 160
+    },
+    {
+      "id": "large",
+      "name": "Large model",
+      "icon": "🐘",
+      "service": "Azure OpenAI (standard)",
+      "role": "Hard questions.",
+      "why": "Quality where it matters.",
+      "x": 620,
+      "y": 360
+    },
+    {
+      "id": "batch",
+      "name": "Batch",
+      "icon": "🌙",
+      "service": "Azure OpenAI Batch",
+      "role": "Night reports.",
+      "why": "50% off for work that can wait.",
+      "x": 620,
+      "y": 540
+    }
+  ],
+  "links": [
+    {
+      "from": "app",
+      "to": "apim"
+    },
+    {
+      "from": "apim",
+      "to": "redis"
+    },
+    {
+      "from": "apim",
+      "to": "small"
+    },
+    {
+      "from": "apim",
+      "to": "large"
+    },
+    {
+      "from": "apim",
+      "to": "batch"
+    }
+  ],
+  "build": [
+    {
+      "service": "apim",
+      "blade": "API Management: cost policies",
+      "deploySecs": 3,
+      "fields": [
+        {
+          "key": "cache",
+          "label": "Semantic cache (public questions only)",
+          "type": "toggle",
+          "default": true,
+          "why": "Never cache answers with personal data."
+        },
+        {
+          "key": "route",
+          "label": "Route easy questions to the small model",
+          "type": "toggle",
+          "default": true,
+          "why": "Most help questions are easy."
+        },
+        {
+          "key": "cap",
+          "label": "max_tokens for chat",
+          "type": "select",
+          "default": "300",
+          "options": [
+            "300",
+            "No limit"
+          ],
+          "why": "Long answers cost 4× per token."
+        }
+      ]
+    },
+    {
+      "service": "batch",
+      "blade": "Batch deployment",
+      "deploySecs": 2,
+      "fields": [
+        {
+          "key": "on",
+          "label": "Send nightly reports as a batch job",
+          "type": "toggle",
+          "default": true,
+          "why": "Nobody reads them before morning."
+        }
+      ]
+    }
+  ],
+  "meters": [
+    {
+      "id": "tokens",
+      "label": "Tokens",
+      "unit": "per request"
+    }
+  ],
+  "run": {
+    "request": "A customer asks: How do I export my invoices?",
+    "hops": [
+      {
+        "from": "app",
+        "to": "apim",
+        "label": "POST /chat",
+        "ms": 10,
+        "cost": 0.01,
+        "note": "Tagged."
+      },
+      {
+        "from": "apim",
+        "to": "redis",
+        "label": "seen it?",
+        "ms": 8,
+        "cost": 0.01,
+        "note": "No close match."
+      },
+      {
+        "from": "apim",
+        "to": "small",
+        "label": "easy → small",
+        "ms": 700,
+        "cost": 0.08,
+        "values": {
+          "tokens": 2800
+        },
+        "note": "2,600 in · 200 out."
+      },
+      {
+        "from": "apim",
+        "to": "redis",
+        "label": "store answer",
+        "ms": 4,
+        "cost": 0.01,
+        "note": "Next person gets it free."
+      },
+      {
+        "from": "apim",
+        "to": "app",
+        "label": "Answer",
+        "ms": 10,
+        "cost": 0.01,
+        "note": "0.05 ¢ instead of 1.35 ¢."
+      }
+    ]
+  },
+  "toggles": [
+    {
+      "id": "faq",
+      "label": "Launch day: everyone asks the same 5 questions",
+      "icon": "📣",
+      "kind": "feature",
+      "effect": {
+        "type": "slow",
+        "at": 2,
+        "addMs": 900,
+        "tone": "red",
+        "sound": "error",
+        "message": "60,000 identical model calls. $400 for the day."
+      },
+      "guard": {
+        "field": "apim.cache",
+        "equals": true,
+        "effect": {
+          "type": "skip",
+          "at": 2,
+          "skip": [
+            2,
+            3
+          ],
+          "tone": "green",
+          "sound": "coin",
+          "message": "60% answered from cache in 8 ms."
+        }
+      }
+    },
+    {
+      "id": "ramble",
+      "label": "The model writes 900-word answers",
+      "icon": "📜",
+      "kind": "failure",
+      "effect": {
+        "type": "slow",
+        "at": 2,
+        "addMs": 6000,
+        "tone": "red",
+        "sound": "error",
+        "message": "Output is 70% of the bill and users skim it."
+      },
+      "guard": {
+        "field": "apim.cap",
+        "equals": "300",
+        "effect": {
+          "type": "slow",
+          "at": 2,
+          "addMs": 0,
+          "tone": "green",
+          "sound": "coin",
+          "message": "Answers fit in 300 tokens: faster and cheaper."
+        }
+      }
+    },
+    {
+      "id": "nightly",
+      "label": "Finance runs 20,000 reports tonight",
+      "icon": "📊",
+      "kind": "feature",
+      "effect": {
+        "type": "slow",
+        "at": 2,
+        "addMs": 0,
+        "tone": "red",
+        "sound": "error",
+        "message": "Real-time prices for work nobody reads until 9 am."
+      },
+      "guard": {
+        "field": "batch.on",
+        "equals": true,
+        "effect": {
+          "type": "slow",
+          "at": 2,
+          "addMs": 0,
+          "tone": "green",
+          "sound": "coin",
+          "message": "Batch: half price, ready by morning."
+        }
+      }
+    }
+  ],
+  "breaks": [
+    {
+      "toggle": "faq",
+      "userSees": "Slow and costly on launch day",
+      "why": "No cache",
+      "fix": "Semantic cache for public questions"
+    },
+    {
+      "toggle": "ramble",
+      "userSees": "Walls of text",
+      "why": "No output cap",
+      "fix": "max_tokens + answer briefly"
+    },
+    {
+      "toggle": "nightly",
+      "userSees": "Huge night bill",
+      "why": "Real-time pricing",
+      "fix": "Batch jobs"
+    }
+  ],
+  "deploy": {
+    "costWarning": "Use small test volumes and delete the resource group after.",
+    "steps": [
+      "Deploy a small and a large model in Microsoft Foundry.",
+      "Add a semantic cache lookup and store policy in API Management.",
+      "Route by a simple rule (task type) to the small model.",
+      "Set max_tokens per route.",
+      "Submit a test batch job for the nightly reports."
+    ],
+    "links": [
+      {
+        "label": "Semantic cache lookup policy",
+        "href": "https://learn.microsoft.com/azure/api-management/llm-semantic-cache-lookup-policy"
+      },
+      {
+        "label": "Prompt caching",
+        "href": "https://learn.microsoft.com/azure/foundry/openai/how-to/prompt-caching"
+      },
+      {
+        "label": "Optimize cost for AI workloads on Azure",
+        "href": "https://learn.microsoft.com/startups/build/ai/ai-cost-optimization"
+      }
+    ]
+  }
+}

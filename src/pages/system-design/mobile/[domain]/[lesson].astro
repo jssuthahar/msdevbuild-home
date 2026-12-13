@@ -36,7 +36,7 @@ const { ref } = Astro.props as { ref: SdLessonRef };
 const { domain: d, lesson: l } = ref;
 const D = d.design!;
 const x = domainHref(d);
-const TAB: Record<SimId, { icon: string; label: string }> = {
+const TAB: Record<Exclude<SimId, "bill" | "calc" | "logs">, { icon: string; label: string }> = {
   azure: { icon: '☁', label: 'Simulate on Azure' },
   playground: { icon: '🎮', label: 'Playground' },
   load: { icon: '🎛', label: 'Size the load' },
@@ -66,7 +66,7 @@ const TAB: Record<SimId, { icon: string; label: string }> = {
   support: { icon: '🎧', label: 'Live support queue' },
   docs: { icon: '🧾', label: 'Live pipeline' },
 };
-const tabs = l.tabs.map((id) => ({ id, ...TAB[id] }));
+const tabs = l.tabs.filter((id): id is keyof typeof TAB => id in TAB).map((id) => ({ id, ...TAB[id] }));
 ---
 <SdLessonPage ref={ref} tabs={tabs} topic="Mobile system design">
   <SimTabs slot="tryit" tabs={tabs} title="Try it" intro="Play with the design before you read about it. Everything runs on this page.">

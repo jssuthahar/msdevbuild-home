@@ -9,5 +9,6 @@ export const SD_TRACKS: readonly { slug: string; code: string; name: string; les
   { slug: 'llm-gateway', code: 'AIS-102', name: 'LLM gateway platform system design', lessons: 10, base: '/system-design/ai/llm-gateway/', track: 'AI System Design' },
   { slug: 'rag-assistant', code: 'AIS-103', name: 'RAG knowledge assistant system design', lessons: 10, base: '/system-design/ai/rag-assistant/', track: 'AI System Design' },
   { slug: 'support-agent', code: 'AIS-104', name: 'Customer support agent system design', lessons: 10, base: '/system-design/ai/support-agent/', track: 'AI System Design' },
+  { slug: 'cost-optimization', code: 'AIC-101', name: 'AI cost optimization', lessons: 20, base: '/ai/cost-optimization/', track: 'AI' },
   { slug: 'doc-pipeline', code: 'AIS-105', name: 'Document intelligence pipeline system design', lessons: 10, base: '/system-design/ai/doc-pipeline/', track: 'AI System Design' },
 ];

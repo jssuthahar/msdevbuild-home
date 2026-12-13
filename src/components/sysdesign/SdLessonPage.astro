@@ -36,11 +36,14 @@ const next = all[index + 1];
 const key = `${d.slug}/${l.slug}`;
 const x = domainHref(d);
 const hub = hubOf(d);
+/** A page that fills the "hero" slot gets the AZ-900 style opening: a Simulate it button and its own picture. */
+const hasHero = Astro.slots.has('hero');
 // The lesson's stick-figure scene: its own hand-made one, else the template one.
 const sceneSpec = l.scene ? { scene: l.scene.id, caption: l.scene.caption } : SD_SCENES[ref.href.replace(/^\/+|\/+$/g, '')];
 const crumbs = [
   { name: 'Home', href: '/' },
-  { name: 'System Design', href: '/system-design/' },
+  // Courses outside System Design (e.g. the /ai/ section) skip the System Design crumb.
+  ...(hub.href.startsWith('/system-design/') ? [{ name: 'System Design', href: '/system-design/' }] : []),
   { name: hub.crumb, href: hub.href },
   { name: d.code, href: x },
   { name: l.title, href: ref.href },
@@ -96,7 +99,7 @@ const tutor = {
           <p class="lh-chips">
             <span>⏱ {l.minutes} min</span>
             <span>🎮 Hands-on</span>
-            <span>☁ Azure</span>
+            {hub.href.startsWith('/system-design/') && <span>☁ Azure</span>}
             <span><time datetime={d.page?.updated}>Updated {updated}</time></span>
             <span class="lh-done" data-done-chip hidden>✓ Completed</span>
           </p>
@@ -111,6 +114,7 @@ const tutor = {
         <p class="answer-label">⚡ The 30-second answer</p>
         <p class="answer-text" set:html={rich(l.answer)} />
         <ul class="pyl-learn">{l.learn.map((t) => <li set:html={rich(t)} />)}</ul>
+        {hasHero && <a href="#simulations" class="sim-go" data-slide-skip>▶ Simulate it »</a>}
       </div>
 
       <slot name="tryit" />
@@ -119,6 +123,9 @@ const tutor = {
 
       <p class="lesson-step" aria-hidden="true" data-slide-title="Explanation" data-slide-join>📘 Explanation</p>
       <div class="lesson">
+        {hasHero ? (
+          <section class="lesson-section" data-section="visual" aria-label="The idea in motion"><slot name="hero" /></section>
+        ) : (
         <section class="lesson-section" data-section="visual" aria-label="The idea in three steps">
           <ol class="ps">
             <li class="ps-card ps-problem"><span class="ps-ic" aria-hidden="true">😩</span><b>The problem</b><span set:html={rich(l.story)} /></li>
@@ -126,18 +133,22 @@ const tutor = {
             <li class="ps-card ps-result"><span class="ps-ic" aria-hidden="true">🎉</span><b>In real life</b><span set:html={rich(l.realWorld)} /></li>
           </ol>
         </section>
+        )}
+        <slot name="after-hero" />
 
         <section class="lesson-section lp-step" data-section="story" data-icon="🤔">
           <h2 id="start-with-a-question">Start with a question</h2>
           <div class="pyl-story"><span aria-hidden="true">🤔</span><p set:html={rich(l.story)} /></div>
           <p set:html={rich(l.why)} />
         </section>
+        <slot name="after-story" />
 
         <section class="lesson-section lp-step" data-section="eli10" data-icon="🧒">
           <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
           <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
           {sceneSpec && <StickScene spec={sceneSpec} />}
         </section>
+        <slot name="after-eli10" />
 
         <section class="lesson-section lp-step" data-section="technical" data-icon="🔧">
           <h2 id="the-technical-explanation">The technical explanation</h2>
@@ -152,11 +163,13 @@ const tutor = {
           )}
           <p class="mt-3">{tabs.map((t) => <a href="#simulations" class="sim-jump" data-sim-tab={t.id}>{t.icon} {t.label}</a>)}</p>
         </section>
+        <slot name="after-technical" />
 
         <section class="lesson-section lp-step" data-section="scenario" data-icon="🏢">
           <h2 id="real-world-scenario">Real-world scenario</h2>
           <div class="pyl-scenario"><span aria-hidden="true">🏢</span><p set:html={rich(l.realWorld)} /></div>
         </section>
+        <slot name="after-scenario" />
 
         <div class="simple-only pyl-more" data-slide-skip>
           <span class="text-4xl" aria-hidden="true">🎓</span>
@@ -260,6 +273,8 @@ const tutor = {
   .pyl-done p { margin: 0; font-weight: 700; }
   .pyl-done :global(.btn) { max-width: 100%; white-space: normal; text-align: center; }
   .pyl-done[data-done='true'] { border-style: solid; border-color: var(--ok); background: var(--pastel-green); }
+  .sim-go { display: inline-flex; margin-top: .8rem; border-radius: 6px; background: #107c10; padding: .5rem 1.1rem; font-size: .95rem; font-weight: 700; color: #fff !important; text-decoration: none !important; }
+  .sim-go:hover { background: #0b5a0b; }
   .sim-jump { display: inline-flex; align-items: center; gap: .4rem; margin: .2rem .3rem .2rem 0; border-radius: 6px; background: #107c10; padding: .5rem 1rem; font-size: .9rem; font-weight: 600; color: #fff !important; text-decoration: none !important; }
   :global(html:not([data-view='simple'])) .pyl-more { display: none; }
   .lh { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.1rem; margin-top: 1rem; padding: 1.3rem 1.4rem; border-radius: 22px; overflow: hidden; color: #fff; background: radial-gradient(30rem 14rem at 100% 0%, rgb(0 183 195 / .45), transparent 70%), radial-gradient(24rem 12rem at 0% 100%, rgb(255 215 94 / .25), transparent 70%), linear-gradient(135deg, #0b2a4a, #0b1526); box-shadow: 0 24px 50px -28px rgb(0 30 70 / .7); }

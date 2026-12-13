@@ -1,0 +1,72 @@
+---
+/**
+ * A lesson of AIC-101 AI cost optimization (/ai/cost-optimization/<lesson>/).
+ *
+ * FIXED PATTERN (same as the AZ-900 lessons; checklist in .claude/agents/ai-lesson-agent.md):
+ *   30-second answer + ▶ Simulate it → 🎮 Learn by doing strip →
+ *   Simulations [ 🎮 Simulation | 🧪 Practice Lab | ☁ Try it on Azure (only if the lesson teaches an Azure service) ] →
+ *   📘 Explanation: animated picture → animation video → Problem → Solution →
+ *   Start with a question → Explain it like I'm 10 → The technical explanation → Real-world scenario
+ *   (activity cards placed after the idea they practise) → Pro tip → Quiz → FAQ → Interview → Revision → Docs.
+ * What each tab contains comes from the lesson's topic (lessons.ts: live, lab, azure). Do not add tabs here.
+ */
+import SdLessonPage from '../../../components/sysdesign/SdLessonPage.astro';
+import SimTabs from '@msdevbuild/config/components/learn/SimTabs.astro';
+import SimulateOnAzure from '@msdevbuild/config/components/sim/SimulateOnAzure.astro';
+import type { SimLesson } from '@msdevbuild/config/sim';
+import ArchFlow from '../../../components/sysdesign/ArchFlow.astro';
+import AicVisual from '../../../components/ai/AicVisual.astro';
+import AicTool from '../../../components/ai/AicTool.astro';
+import AicActStrip from '../../../components/ai/learn/AicActStrip.astro';
+import AicAct from '../../../components/ai/learn/AicAct.astro';
+import AicProblem from '../../../components/ai/learn/AicProblem.astro';
+import AicVideoCard from '../../../components/ai/learn/AicVideoCard.astro';
+import AicPracticeLab from '../../../components/ai/learn/AicPracticeLab.astro';
+import AIC_METER from '../../../data/sims/aic-meter.json';
+import AIC_LEVERS from '../../../data/sims/aic-levers.json';
+import { AIC_DESIGN } from '../../../data/ai/cost-optimization/design';
+import { AIC_ACTS } from '../../../data/ai/cost-optimization/activities';
+import type { ActSpot } from '../../../data/ai/activities';
+import { domainLessons, type SdLessonRef } from '../../../data/system-design/mobile';
+import { AIC_COURSE, type AicLesson } from '../../../data/ai/cost-optimization';
+
+export function getStaticPaths() {
+  return domainLessons(AIC_COURSE).map((ref) => ({ params: { lesson: ref.lesson.slug }, props: { ref } }));
+}
+const { ref } = Astro.props as { ref: SdLessonRef };
+const l = ref.lesson as AicLesson;
+
+/** Simulation tabs, always in this order; the Azure tab only for lessons that teach an Azure service. */
+const tabs = [
+  { id: 'live', icon: '🎮', label: 'Simulation' },
+  { id: 'lab', icon: '🧪', label: 'Practice Lab' },
+  ...(l.azure ? [{ id: 'azure', icon: '☁', label: 'Try it on Azure' }] : []),
+];
+const SIMS: Record<string, SimLesson> = { 'aic-meter': AIC_METER as SimLesson, 'aic-levers': AIC_LEVERS as SimLesson };
+const set = AIC_ACTS[l.slug];
+const lessonKey = `${AIC_COURSE.slug}/${l.slug}`;
+const at = (spot: ActSpot) => (set?.acts ?? []).filter((a) => a.after === spot);
+---
+<SdLessonPage ref={ref} tabs={tabs} topic="AI cost optimization">
+  <Fragment slot="tryit">
+    {set && <AicActStrip set={set} lessonKey={lessonKey} />}
+    <SimTabs tabs={tabs} title="Simulations" intro="Feel it before you read it. Everything runs on this page.">
+      <Fragment slot="tab-live"><AicTool id={l.live} calc={l.calc} aic={l.aic} levers={l.levers} gw={l.gw} preset={l.livePreset} /></Fragment>
+      <Fragment slot="tab-lab">
+        {l.lab ? <AicPracticeLab lab={l.lab} lessonKey={lessonKey} />
+          : <ArchFlow nodes={AIC_DESIGN.nodes} steps={AIC_DESIGN.steps} mode="build" slots={AIC_DESIGN.buildSlots} label="Build the cost-aware AI platform" />}
+      </Fragment>
+      <Fragment slot="tab-azure">{l.azure && <SimulateOnAzure sim={SIMS[l.azure]} />}</Fragment>
+    </SimTabs>
+  </Fragment>
+  <Fragment slot="hero">
+    {l.visual && <AicVisual scene={l.visual.scene} caption={l.visual.caption} />}
+    {set?.video && <AicVideoCard v={set.video} />}
+    {set?.problem && <AicProblem p={set.problem} />}
+  </Fragment>
+  {at('hero').length > 0 && <Fragment slot="after-hero">{at('hero').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}</Fragment>}
+  {at('story').length > 0 && <Fragment slot="after-story">{at('story').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}</Fragment>}
+  {at('eli10').length > 0 && <Fragment slot="after-eli10">{at('eli10').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}</Fragment>}
+  {at('technical').length > 0 && <Fragment slot="after-technical">{at('technical').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}</Fragment>}
+  {at('scenario').length > 0 && <Fragment slot="after-scenario">{at('scenario').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}</Fragment>}
+</SdLessonPage>

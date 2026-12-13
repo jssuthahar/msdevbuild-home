@@ -11,6 +11,7 @@ import { FAQ } from '../data/faq';
 import { loadCatalog, KIND_LABEL } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain } from '../data/python';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { AIC_COURSE } from '../data/ai/cost-optimization';
 
 export interface Entry { t: string; u: string; k: string; x: string }
 
@@ -56,6 +57,20 @@ export const GET: APIRoute = async () => {
       out.push({ t: `${d.code} certificate`, u: `${x}certificate/`, k: 'Mobile System Design', x: `${words} certificate free verifiable pdf linkedin` });
     }
     for (const r of domainLessons(d)) out.push({ t: `${d.code}: ${r.lesson.title}`, u: r.href, k: `Mobile System Design lesson · ${d.code}`, x: `${r.lesson.title} ${r.lesson.seoTitle} ${plain(r.lesson.answer)} ${r.lesson.learn.join(' ')} mobile system design`.toLowerCase() });
+  }
+  // AI section
+  out.push({ t: 'AI courses', u: '/ai/', k: 'AI', x: 'ai courses llm prompt rag agents evaluation security cost optimization hands-on' });
+  {
+    const d = AIC_COURSE, x = d.base!;
+    const words = `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} ai llm tokens`.toLowerCase();
+    out.push({ t: `${d.code} ${d.page?.heading ?? d.title}`, u: x, k: 'AI course', x: `${words} ${(d.page?.objectives ?? []).join(' ')}`.toLowerCase() });
+    out.push({ t: `${d.code} learning dashboard`, u: `${x}learn/`, k: 'AI', x: `${words} dashboard progress lessons` });
+    out.push({ t: `${d.title} playground`, u: `${x}playground/`, k: 'AI', x: `${words} playground live bill token calculator simulation` });
+    if (d.exam) {
+      out.push({ t: `${d.code} exam`, u: `${x}exam/`, k: 'AI exam', x: `${words} exam test practice certification` });
+      out.push({ t: `${d.code} certificate`, u: `${x}certificate/`, k: 'AI', x: `${words} certificate free verifiable pdf linkedin` });
+    }
+    for (const r of domainLessons(d)) out.push({ t: `${d.code}: ${r.lesson.title}`, u: r.href, k: `AI lesson · ${d.code}`, x: `${r.lesson.title} ${r.lesson.seoTitle} ${plain(r.lesson.answer)} ${r.lesson.learn.join(' ')} ai cost`.toLowerCase() });
   }
   const { items } = await loadCatalog();
   for (const it of items) {

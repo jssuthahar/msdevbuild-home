@@ -1,0 +1,27 @@
+---
+/** AIC-101 M3 L2: a router sorts requests to the small or large model; a cascade tries small first and escalates. */
+const LABEL = 'Requests arrive at a router. Seven in ten easy requests go to the small model. Three in ten hard requests go to the large model. Below, a cascade sends everything to the small model first and escalates unsure answers to the large model.';
+---
+<svg viewBox="0 0 640 300" role="img" aria-label={LABEL}>
+  <text x="30" y="26" class="aiv-lbl">🔀 Router: classify first</text>
+  <rect x="30" y="50" width="90" height="44" rx="10" class="aiv-paper" /><text x="75" y="77" text-anchor="middle" class="aiv-lbl">💬 chats</text>
+  <rect x="250" y="40" width="110" height="64" rx="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="2" />
+  <text x="305" y="68" text-anchor="middle" font-size="12" font-weight="800" fill="#3730a3">🏷 classifier</text><text x="305" y="88" text-anchor="middle" class="aiv-sub">easy or hard?</text>
+  <rect x="480" y="30" width="130" height="38" rx="10" fill="#d1fae5" stroke="#10b981" stroke-width="2" /><text x="545" y="54" text-anchor="middle" class="aiv-lbl" fill="#065f46">🐇 small · 70%</text>
+  <rect x="480" y="78" width="130" height="38" rx="10" fill="#dbeafe" stroke="#0078d4" stroke-width="2" /><text x="545" y="102" text-anchor="middle" class="aiv-lbl" fill="#0b2a55">🐘 large · 30%</text>
+  {[0, 1, 2, 3, 4].map((i) => (
+    <circle r="7" fill={i % 3 === 2 ? '#0078d4' : '#10b981'}>
+      <animateMotion dur="6s" begin={`${i * 1.2}s`} repeatCount="indefinite" path={i % 3 === 2 ? 'M120 72 L250 72 L480 98' : 'M120 72 L250 72 L480 50'} keyTimes="0;0.6;1" keyPoints="0;1;1" calcMode="linear" />
+    </circle>
+  ))}
+  <line x1="30" y1="150" x2="610" y2="150" class="aiv-axis" />
+  <text x="30" y="178" class="aiv-lbl">🪜 Cascade: try small, escalate if unsure</text>
+  <rect x="30" y="200" width="90" height="44" rx="10" class="aiv-paper" /><text x="75" y="227" text-anchor="middle" class="aiv-lbl">💬 chats</text>
+  <rect x="230" y="196" width="130" height="52" rx="12" fill="#d1fae5" stroke="#10b981" stroke-width="2" /><text x="295" y="226" text-anchor="middle" class="aiv-lbl" fill="#065f46">🐇 small answers</text>
+  <rect x="480" y="196" width="130" height="52" rx="12" fill="#dbeafe" stroke="#0078d4" stroke-width="2" /><text x="545" y="226" text-anchor="middle" class="aiv-lbl" fill="#0b2a55">🐘 large retries</text>
+  <text x="420" y="214" text-anchor="middle" font-size="11" font-weight="700" fill="#b45309">unsure 30%</text>
+  <line x1="360" y1="222" x2="480" y2="222" stroke="#f5a524" stroke-width="3" stroke-dasharray="6 4" />
+  <circle r="7" fill="#10b981"><animateMotion dur="5s" repeatCount="indefinite" path="M120 222 L230 222" keyTimes="0;0.5;1" keyPoints="0;1;1" calcMode="linear" /></circle>
+  <circle r="7" fill="#f5a524"><animateMotion dur="5s" begin="-2.5s" repeatCount="indefinite" path="M120 222 L230 222 L360 222 L480 222" keyTimes="0;0.8;1" keyPoints="0;1;1" calcMode="linear" /></circle>
+  <text x="320" y="280" text-anchor="middle" class="aiv-sub">Router $93 a day · cascade $97 a day · all large $270 a day</text>
+</svg>

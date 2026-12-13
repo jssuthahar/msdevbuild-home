@@ -1,0 +1,363 @@
+---
+/**
+ * Live AI bill simulation (AIC-101, animation first). Four features send requests through seven
+ * cost levers to a cache, three models and a batch queue. Requests are dots on a canvas: size =
+ * tokens, colour = where they were answered. The meters are the expected daily bill for the
+ * scenario's volume (illustrative prices), so a lever change shows its effect at once.
+ * An agent run is one dot that loops between the levers and the model once per step.
+ * Global styles with the `aic-` prefix (the script draws and updates them).
+ */
+import { COST_LEVERS, COST_MODELS, type CostScenario, type CostLever } from '../../data/ai/cost-optimization/sim';
+interface Props { scenarios: CostScenario[]; only?: string[]; levers?: CostLever[] }
+const { scenarios: all, only, levers } = Astro.props;
+const scenarios = only ? only.map((id) => all.find((s) => s.id === id)!).filter(Boolean) : all;
+const LEV = levers ? COST_LEVERS.filter((l) => levers.includes(l.id)) : COST_LEVERS;
+const APPS = [['chat', '💬', 'Chat assistant'], ['docs', '📄', 'Doc Q&A'], ['agent', '🔎', 'Research agent'], ['report', '📊', 'Nightly reports']];
+const DEST = [['cache', '⚡', 'Cache', 'no model call'], ['small', '🐇', 'Small model', `$${COST_MODELS.small.in} / $${COST_MODELS.small.out}`], ['large', '🐘', 'Large model', `$${COST_MODELS.large.in} / $${COST_MODELS.large.out}`], ['reason', '🧠', 'Reasoning model', `$${COST_MODELS.reason.in} / $${COST_MODELS.reason.out} + thinking`], ['batch', '🌙', 'Batch queue', '50% off, ready by morning']];
+---
+<div class="aic" data-aic data-json={JSON.stringify({ scenarios, models: COST_MODELS, levers: LEV.map((l) => l.id) })}>
+  <div class="aic-top">
+    <div class="aic-chips" role="radiogroup" aria-label="Scenario">
+      {scenarios.map((s, i) => <button type="button" role="radio" class="aic-chip" data-aic-scn={s.id} aria-checked={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{s.icon}</span> {s.title}</button>)}
+    </div>
+    <div class="aic-acts">
+      <button type="button" class="aic-btn" data-aic-all>✨ All levers on</button>
+      <button type="button" class="aic-btn" data-aic-none>↺ All off</button>
+      <button type="button" class="aic-btn" data-aic-pause>⏸ Pause</button>
+    </div>
+  </div>
+  <p class="aic-teach" data-aic-teach>{scenarios[0].teaches}</p>
+
+  <div class="aic-scroll">
+    <div class="aic-stage" data-aic-stage>
+      <canvas data-aic-canvas aria-hidden="true"></canvas>
+      <div class="aic-col">
+        {APPS.map(([id, ic, n]) => <div class="aic-box" data-app={id}><span aria-hidden="true">{ic}</span><b>{n}</b><small data-vol={id}></small><em data-appc={id}>$0</em></div>)}
+      </div>
+      <div class="aic-lev" data-lev>
+        <p class="aic-lev-h">💰 Cost levers <small>tap to switch</small></p>
+        {LEV.map((l) => <button type="button" class="aic-pol" data-pol={l.id} aria-pressed="false" title={l.line}><span aria-hidden="true">{l.icon}</span>{l.name}</button>)}
+      </div>
+      <div class="aic-col">
+        {DEST.map(([id, ic, n, p]) => <div class="aic-box aic-dest" data-dest={id}><span aria-hidden="true">{ic}</span><b>{n}</b><small>{p}</small><em data-destc={id}>$0</em></div>)}
+      </div>
+    </div>
+  </div>
+
+  <dl class="aic-meters">
+    <div class="aic-big"><dt>💸 Bill per day</dt><dd data-m="day">$0</dd><small data-m="month"></small></div>
+    <div data-tone="good"><dt>📉 Saved vs launch</dt><dd data-m="saved">0%</dd></div>
+    <div><dt>💬 Cost per chat</dt><dd data-m="chat">$0</dd></div>
+    <div><dt>🔎 Cost per agent run</dt><dd data-m="run">$0</dd></div>
+    <div><dt>⏱ Chat latency</dt><dd data-m="lat">0 s</dd></div>
+    <div><dt>🎯 Eval score</dt><dd data-m="q">100%</dd></div>
+  </dl>
+  <div class="aic-bars">
+    <div>
+      <p class="aic-h">Where the money goes: token type</p>
+      <div class="aic-bar" data-bar="type"></div>
+      <p class="aic-legend"><span class="t-in"></span>Input <span class="t-cached"></span>Cached input <span class="t-out"></span>Output <span class="t-think"></span>Thinking</p>
+    </div>
+    <div>
+      <p class="aic-h">Where the money goes: feature</p>
+      <div class="aic-bar" data-bar="app"></div>
+      <p class="aic-legend"><span class="f-chat"></span>Chat <span class="f-docs"></span>Doc Q&amp;A <span class="f-agent"></span>Agent <span class="f-report"></span>Reports</p>
+    </div>
+  </div>
+  <p class="aic-receipt" data-aic-receipt aria-live="polite">🧾 Receipts for single requests appear here as they run.</p>
+  <p class="aic-log" data-aic-log aria-live="polite">Every lever is off. Switch one on and watch the bill.</p>
+  <p class="aic-note">Prices are illustrative ($ per 1M input / output tokens) with real-world ratios. The eval score is a stand-in for a real test set.</p>
+</div>
+
+<script>
+  type App = 'chat' | 'docs' | 'agent' | 'report';
+  type Dest = 'cache' | 'small' | 'large' | 'reason' | 'batch';
+  type Scn = { id: string; teaches: string; volume: Record<App, number>; repeat: number; history: number; agentSteps: number; on?: string[] };
+  type Price = { in: number; out: number };
+  /** One priced branch of a request: probability, where it went, token counts. */
+  type Leg = { p: number; dest: Dest; model?: 'small' | 'large' | 'reason'; inT: number; cachedT: number; outT: number; thinkT: number; sec: number };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COLOR: Record<Dest, string> = { cache: '#8a5cf6', small: '#10b981', large: '#0078d4', reason: '#f5a524', batch: '#6b7280' };
+  const APPS: App[] = ['chat', 'docs', 'agent', 'report'];
+  const money = (x: number) => (x >= 100 ? `$${Math.round(x).toLocaleString()}` : x >= 1 ? `$${x.toFixed(2)}` : x >= 0.01 ? `$${x.toFixed(3)}` : `$${x.toFixed(4)}`);
+  const n = (x: number) => Math.round(x).toLocaleString();
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-aic]')) {
+    const cfg = JSON.parse(root.dataset.json!) as { scenarios: Scn[]; models: Record<string, Price & { ms: number }>; levers: string[] };
+    const M = cfg.models;
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const stage = $('[data-aic-stage]'), canvas = $<HTMLCanvasElement>('[data-aic-canvas]'), ctx = canvas.getContext('2d')!;
+    const on: Record<string, boolean> = {};
+    let scn = cfg.scenarios[0], paused = false, visible = false;
+    const pos: Record<string, [number, number]> = {};
+
+    /** Every way one request (or one agent run) can go, with its probability. Pure function of levers + scenario. */
+    function legs(app: App, L: Record<string, boolean>, s: Scn): Leg[] {
+      const out: Leg[] = [];
+      const hit = L.scache && (app === 'chat' || app === 'docs') ? s.repeat * (app === 'docs' ? 0.6 : 1) : 0;
+      if (hit) out.push({ p: hit, dest: 'cache', inT: 0, cachedT: 0, outT: 0, thinkT: 0, sec: 0.05 });
+      const live = 1 - hit;
+      if (app === 'chat' || app === 'docs') {
+        const prefix = app === 'chat' ? 2000 : 800;
+        const ctxT = app === 'chat' ? (L.trim ? Math.min(s.history, 600) + 150 : s.history) : (L.trim ? 2800 : 5600);
+        const q = app === 'chat' ? 200 : 100;
+        const outT = app === 'chat' ? (L.cap ? 250 : 450) : (L.cap ? 200 : 350);
+        const inT = prefix + ctxT + q, cachedT = L.pcache ? prefix : 0;
+        const easy = L.route ? (app === 'chat' ? 0.7 : 0.5) : 0;
+        const lat = (m: 'small' | 'large') => (m === 'small' ? 0.25 : 0.6) + inT * (L.pcache ? 0.00003 : 0.00005) * (m === 'small' ? 0.5 : 1) + outT * (m === 'small' ? 0.004 : 0.012);
+        if (easy) out.push({ p: live * easy, dest: 'small', model: 'small', inT, cachedT, outT, thinkT: 0, sec: lat('small') });
+        out.push({ p: live * (1 - easy), dest: 'large', model: 'large', inT, cachedT, outT, thinkT: 0, sec: lat('large') });
+        return out;
+      }
+      if (app === 'report') {
+        const inT = 4000, cachedT = L.pcache ? 1000 : 0, outT = L.cap ? 550 : 800, easy = L.route ? 0.3 : 0;
+        const dest: Dest = L.batch ? 'batch' : 'large';
+        if (easy) out.push({ p: easy, dest: L.batch ? 'batch' : 'small', model: 'small', inT, cachedT, outT, thinkT: 0, sec: 8 });
+        out.push({ p: 1 - easy, dest, model: 'large', inT, cachedT, outT, thinkT: 0, sec: 20 });
+        return out;
+      }
+      // agent: one run = S steps; step k resends the prefix plus everything gathered so far.
+      const S = L.guard ? Math.min(s.agentSteps, 10) : s.agentSteps;
+      let inT = 0, cachedT = 0, outT = 0, thinkT = 0, sec = 0, small = 0;
+      for (let k = 0; k < S; k++) {
+        const gathered = L.trim ? Math.min(1200 * k, 3000) : 1200 * k;
+        const stepIn = 1500 + gathered;
+        const toSmall = L.route && k % 5 !== 0 && k % 5 !== 4 ? 1 : 0; // 3 of 5 steps are simple tool calls
+        const stepCached = L.pcache ? 1500 + Math.max(0, gathered - 1200) : 0; // older notes are an unchanged prefix
+        const stepOut = L.cap ? 200 : 300;
+        const stepThink = toSmall ? 0 : (L.cap ? 900 : 1200);
+        if (toSmall) { small += (stepIn - stepCached) * M.small.in + stepCached * M.small.in * 0.1 + stepOut * M.small.out; sec += 0.6; }
+        else { inT += stepIn; cachedT += stepCached; outT += stepOut; thinkT += stepThink; sec += 3.5 + stepThink * 0.002; }
+      }
+      // fold the small-model steps in as extra input-equivalent dollars on the reasoning leg (kept simple)
+      return [{ p: 1, dest: 'reason', model: 'reason', inT: inT + small / M.reason.in, cachedT, outT, thinkT, sec }];
+    }
+
+    function price(l: Leg) {
+      if (!l.model) return { inp: 0.00002, cached: 0, out: 0, think: 0 }; // embedding lookup
+      const m = M[l.model], k = l.dest === 'batch' ? 0.5 : 1;
+      return { inp: ((l.inT - l.cachedT) * m.in * k) / 1e6, cached: (l.cachedT * m.in * 0.1 * k) / 1e6, out: (l.outT * m.out * k) / 1e6, think: (l.thinkT * m.out * k) / 1e6 };
+    }
+    const legCost = (l: Leg) => { const p = price(l); return p.inp + p.cached + p.out + p.think; };
+
+    function bill(L: Record<string, boolean>, s: Scn) {
+      const byApp: Record<string, number> = {}, byDest: Record<string, number> = {}, byType = { inp: 0, cached: 0, out: 0, think: 0 };
+      const per: Record<string, number> = {};
+      for (const a of APPS) {
+        let c = 0;
+        for (const l of legs(a, L, s)) {
+          const p = price(l), v = s.volume[a] * l.p;
+          c += l.p * (p.inp + p.cached + p.out + p.think);
+          byType.inp += p.inp * v; byType.cached += p.cached * v; byType.out += p.out * v; byType.think += p.think * v;
+          byDest[l.dest] = (byDest[l.dest] ?? 0) + (p.inp + p.cached + p.out + p.think) * v;
+        }
+        per[a] = c; byApp[a] = c * s.volume[a];
+      }
+      const day = Object.values(byApp).reduce((x, y) => x + y, 0);
+      return { day, byApp, byDest, byType, per };
+    }
+
+    function quality(L: Record<string, boolean>, s: Scn) {
+      let q = 100;
+      if (L.trim) q -= 1; if (L.cap) q -= 0.5; if (L.route) q -= 1.5; if (L.scache) q -= 0.5;
+      if (s.agentSteps > 10 && !L.guard) q -= 2; // a looping agent also gives worse answers: context rot
+      return q;
+    }
+
+    function measure() {
+      const r = stage.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      canvas.width = r.width * dpr; canvas.height = r.height * dpr; canvas.style.width = `${r.width}px`; canvas.style.height = `${r.height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const at = (el: Element, side: 'l' | 'r') => { const b = el.getBoundingClientRect(); return [(side === 'l' ? b.left : b.right) - r.left, (b.top + b.bottom) / 2 - r.top] as [number, number]; };
+      root.querySelectorAll<HTMLElement>('[data-app]').forEach((el) => (pos[`a-${el.dataset.app}`] = at(el, 'r')));
+      root.querySelectorAll<HTMLElement>('[data-dest]').forEach((el) => (pos[`d-${el.dataset.dest}`] = at(el, 'l')));
+      const g = $('[data-lev]');
+      pos.lin = at(g, 'l'); pos.lout = at(g, 'r');
+    }
+
+    function paint() {
+      root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.setAttribute('aria-pressed', String(!!on[b.dataset.pol!])));
+      const none = Object.fromEntries(cfg.levers.map((k) => [k, false]));
+      const b = bill(on, scn), base = bill(none, scn);
+      $('[data-m="day"]').textContent = money(b.day);
+      $('[data-m="month"]').textContent = `≈ ${money(b.day * 30)} a month`;
+      $('[data-m="saved"]').textContent = `${Math.max(0, Math.round((1 - b.day / base.day) * 100))}%`;
+      $('[data-m="chat"]').textContent = money(b.per.chat);
+      $('[data-m="run"]').textContent = money(b.per.agent);
+      const lat = legs('chat', on, scn).reduce((x, l) => x + l.p * l.sec, 0);
+      $('[data-m="lat"]').textContent = `${lat.toFixed(1)} s`;
+      const q = quality(on, scn);
+      $('[data-m="q"]').textContent = `${q.toFixed(1)}%`;
+      $('[data-m="q"]').parentElement!.dataset.hot = String(q < 95);
+      for (const a of APPS) {
+        $(`[data-vol="${a}"]`).textContent = `${n(scn.volume[a])} ${a === 'agent' ? 'runs' : 'requests'}/day`;
+        $(`[data-appc="${a}"]`).textContent = `${money(b.byApp[a])}/day`;
+        $<HTMLElement>(`[data-app="${a}"]`).dataset.hot = String(b.byApp[a] / b.day > 0.5);
+      }
+      root.querySelectorAll<HTMLElement>('[data-destc]').forEach((el) => { const v = b.byDest[el.dataset.destc!] ?? 0; el.textContent = v ? `${money(v)}/day` : '–'; el.parentElement!.dataset.idle = String(!v); });
+      const bar = (sel: string, parts: [string, number][]) => {
+        const t = parts.reduce((x, [, v]) => x + v, 0) || 1;
+        $(sel).innerHTML = parts.map(([c, v]) => `<i class="${c}" style="width:${(v / t) * 100}%" title="${money(v)}/day"></i>`).join('');
+      };
+      bar('[data-bar="type"]', [['t-in', b.byType.inp], ['t-cached', b.byType.cached], ['t-out', b.byType.out], ['t-think', b.byType.think]]);
+      bar('[data-bar="app"]', APPS.map((a) => [`f-${a}`, b.byApp[a]]));
+      advise(b, base);
+      const levers = Object.fromEntries(cfg.levers.map((k) => [`lever_${k}`, !!on[k]]));
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: { scenario: scn.id, day: b.day, saved: Math.round((1 - b.day / base.day) * 100), chat: b.per.chat, run: b.per.agent, quality: q, latency: lat, ...levers } }));
+    }
+
+    function advise(b: ReturnType<typeof bill>, base: ReturnType<typeof bill>) {
+      const top = APPS.slice().sort((x, y) => b.byApp[y] - b.byApp[x])[0];
+      const saved = 1 - b.day / base.day;
+      const tip: Record<string, string> = {
+        agent: !on.guard && scn.agentSteps > 10 ? 'The research agent is looping: switch on “Agent budget”.' : !on.route ? 'The agent pays reasoning prices for simple tool calls: try “Model router”.' : !on.pcache ? 'Each agent step resends the same growing context: “Prompt caching” bills the repeat at 10%.' : 'Agent steps still resend gathered notes: “Trim context” keeps a short summary.',
+        chat: on.scache || scn.repeat < 0.4 ? (!on.trim && scn.history > 3000 ? 'Every chat turn resends a long history: “Trim context”.' : !on.route ? 'Most chat questions are easy: “Model router” sends them to the small model.' : 'Chat is lean. Look at the next biggest feature.') : 'Many people ask the same thing: “Semantic cache” answers repeats for almost nothing.',
+        docs: !on.trim ? 'Doc Q&A sends 8 chunks every time: “Trim context” sends the best 4.' : 'Doc Q&A is lean now.',
+        report: !on.batch ? 'Nobody reads the nightly reports until morning: “Batch jobs” halves their price.' : 'Reports are batched.',
+      };
+      $('[data-aic-log]').textContent = `${saved > 0.6 ? '✓' : '👉'} ${Math.round((b.byApp[top] / b.day) * 100)}% of the bill is ${top === 'agent' ? 'the research agent' : top === 'chat' ? 'chat' : top === 'docs' ? 'Doc Q&A' : 'nightly reports'}. ${tip[top]}`;
+    }
+
+    function setScenario(s: Scn) {
+      scn = s; parts = [];
+      cfg.levers.forEach((k) => (on[k] = (s.on ?? []).includes(k)));
+      root.querySelectorAll<HTMLElement>('[data-aic-scn]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.aicScn === s.id)));
+      $('[data-aic-teach]').textContent = s.teaches;
+      paint();
+      requestAnimationFrame(measure);
+    }
+
+    // Dots. Visual rate: chat ≈ 3/s at 20k a day; others scaled by volume, at least one every few seconds.
+    type Dot = { pts: [number, number][]; seg: number; f: number; color: string; r: number; app: App };
+    let parts: Dot[] = [];
+    const acc: Record<string, number> = {};
+    const lastFlash: Record<string, number> = {};
+    function flash(id: string) {
+      const t = performance.now(); if (t - (lastFlash[id] ?? 0) < 700) return; lastFlash[id] = t;
+      const el = root.querySelector<HTMLElement>(`[data-pol="${id}"]`); if (!el) return; el.classList.remove('aic-hit'); void el.offsetWidth; el.classList.add('aic-hit');
+    }
+    function pick(ls: Leg[]) { let r = Math.random(); for (const l of ls) { r -= l.p; if (r <= 0) return l; } return ls[ls.length - 1]; }
+    let lastReceipt = 0;
+    function spawn(app: App) {
+      const l = pick(legs(app, on, scn));
+      if (!pos[`a-${app}`] || !pos.lin) return;
+      const path: [number, number][] = [pos[`a-${app}`], pos.lin, pos.lout, pos[`d-${l.dest}`]];
+      if (app === 'agent') {
+        const S = Math.min(on.guard ? Math.min(scn.agentSteps, 10) : scn.agentSteps, 14);
+        for (let k = 1; k < S; k++) path.push(pos.lout, k % 5 && k % 5 !== 4 && on.route ? pos['d-small'] : pos['d-reason']);
+      }
+      path.push(pos.lout, pos.lin, pos[`a-${app}`]);
+      // which levers acted
+      if (l.dest === 'cache') flash('scache');
+      if (l.dest === 'small') flash('route');
+      if (l.dest === 'batch') flash('batch');
+      if (l.cachedT) flash('pcache');
+      if (on.trim && app !== 'report') flash('trim');
+      if (on.cap && l.model) flash('cap');
+      if (app === 'agent' && on.guard && scn.agentSteps > 10) flash('guard');
+      const tokens = l.inT + l.outT + l.thinkT;
+      if (!reduce) parts.push({ pts: path, seg: 0, f: 0, color: COLOR[l.dest], r: l.dest === 'cache' ? 3 : Math.max(3, Math.min(11, Math.sqrt(tokens) / 18)), app });
+      const now = performance.now();
+      if (now - lastReceipt > 2200) {
+        lastReceipt = now;
+        const name = { chat: '💬 Chat', docs: '📄 Doc Q&A', agent: '🔎 Agent run', report: '📊 Report' }[app];
+        const where = { cache: 'cache hit', small: 'small model', large: 'large model', reason: 'reasoning model', batch: 'batch queue' }[l.dest];
+        $('[data-aic-receipt]').textContent = l.dest === 'cache'
+          ? `🧾 ${name}: ${where}, no model call · ${money(legCost(l))}`
+          : `🧾 ${name}: ${n(l.inT)} in${l.cachedT ? ` (${n(l.cachedT)} cached)` : ''} · ${n(l.outT)} out${l.thinkT ? ` · ${n(l.thinkT)} thinking` : ''} → ${where} · ${money(legCost(l))}`;
+      }
+    }
+
+    setInterval(() => {
+      if (paused || !visible) return;
+      for (const a of APPS) {
+        const rate = Math.max(0.25, Math.min(6, (scn.volume[a] / 20000) * 3)) * 0.1;
+        acc[a] = (acc[a] ?? 0) + rate;
+        while (acc[a] >= 1) { acc[a]--; spawn(a); }
+      }
+    }, 100);
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!paused) for (const p of parts) {
+        p.f += p.app === 'agent' ? 0.09 : 0.05;
+        while (p.f >= 1 && p.seg < p.pts.length - 1) { p.f -= 1; p.seg++; }
+      }
+      for (const p of parts) {
+        if (p.seg >= p.pts.length - 1) continue;
+        const a = p.pts[p.seg], b = p.pts[p.seg + 1], f = Math.min(1, p.f);
+        ctx.beginPath(); ctx.arc(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, p.r, 0, Math.PI * 2);
+        ctx.globalAlpha = p.seg < 2 ? 0.55 : 0.9;
+        ctx.fillStyle = p.seg < 2 ? '#94a3b8' : p.color; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      parts = parts.filter((p) => p.seg < p.pts.length - 1).slice(-300);
+      requestAnimationFrame(draw);
+    }
+
+    root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.addEventListener('click', () => { on[b.dataset.pol!] = !on[b.dataset.pol!]; paint(); }));
+    root.querySelectorAll<HTMLElement>('[data-aic-scn]').forEach((b) => b.addEventListener('click', () => setScenario(cfg.scenarios.find((s) => s.id === b.dataset.aicScn)!)));
+    $('[data-aic-all]').addEventListener('click', () => { cfg.levers.forEach((k) => (on[k] = true)); paint(); });
+    $('[data-aic-none]').addEventListener('click', () => { cfg.levers.forEach((k) => (on[k] = false)); paint(); });
+    $('[data-aic-pause]').addEventListener('click', (e) => { paused = !paused; (e.currentTarget as HTMLElement).textContent = paused ? '▶ Resume' : '⏸ Pause'; });
+    new ResizeObserver(measure).observe(stage);
+    new IntersectionObserver((es) => { visible = es.some((x) => x.isIntersecting); }, { threshold: 0.1 }).observe(stage);
+    setScenario(cfg.scenarios[0]);
+    if (!reduce) requestAnimationFrame(draw);
+  }
+</script>
+
+<style is:global>
+  .aic { margin-top: 1rem; display: grid; gap: .7rem; }
+  .aic-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .aic-chips, .aic-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .aic-chip, .aic-btn { min-height: 40px; padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .86rem; font-weight: 700; cursor: pointer; }
+  .aic-chip[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); color: var(--accent-deep); }
+  .aic-teach { margin: 0; font-size: .9rem; color: var(--text-muted); }
+  .aic-scroll { overflow-x: auto; border-radius: 18px; border: 1px solid var(--card-line); background: radial-gradient(var(--card-line) 1px, transparent 1px) 0 0 / 22px 22px, var(--card); }
+  .aic-stage { position: relative; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 3.5rem; align-items: center; min-width: 640px; padding: 1rem; }
+  .aic-stage canvas { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .aic-col { display: grid; gap: .5rem; }
+  .aic-box { position: relative; z-index: 1; display: grid; grid-template-columns: auto 1fr; gap: 0 .45rem; align-items: center; padding: .45rem .6rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); transition: opacity .3s, border-color .3s, background .3s; }
+  .aic-box > span:first-child { grid-row: span 3; font-size: 1.4rem; }
+  .aic-box b { font-size: .8rem; } .aic-box small { font-size: .64rem; color: var(--text-muted); }
+  .aic-box em { font-style: normal; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent-deep); }
+  .aic-box[data-hot='true'] { border-color: #e5484d; background: #fde7e9; }
+  [data-theme='dark'] .aic-box[data-hot='true'] { background: #3a1418; }
+  .aic-dest[data-idle='true'] { opacity: .4; }
+  .aic-dest[data-dest='cache'] { border-color: #8a5cf6; } .aic-dest[data-dest='small'] { border-color: #10b981; }
+  .aic-dest[data-dest='large'] { border-color: #0078d4; } .aic-dest[data-dest='reason'] { border-color: #f5a524; } .aic-dest[data-dest='batch'] { border-style: dashed; }
+  .aic-lev { position: relative; z-index: 1; display: grid; gap: .3rem; padding: .6rem; border-radius: 16px; border: 2px solid #107c10; background: linear-gradient(160deg, var(--pastel-green), var(--card)); box-shadow: 0 16px 34px -24px #107c10; }
+  .aic-lev-h { margin: 0 0 .15rem; font-size: .8rem; font-weight: 800; text-align: center; }
+  .aic-lev-h small { display: block; font-weight: 600; color: var(--text-muted); font-size: .66rem; }
+  .aic-pol { display: flex; align-items: center; gap: .4rem; min-height: 32px; padding: .25rem .55rem; border-radius: 9px; border: 1.5px dashed var(--card-line); background: var(--card); font-size: .76rem; font-weight: 700; cursor: pointer; text-align: left; color: var(--text-muted); transition: background .2s, border-color .2s, transform .15s; }
+  .aic-pol[aria-pressed='true'] { border: 1.5px solid #107c10; background: var(--pastel-green); color: inherit; }
+  .aic-pol::after { content: 'OFF'; margin-left: auto; font-size: .62rem; font-weight: 900; color: var(--text-muted); }
+  .aic-pol[aria-pressed='true']::after { content: 'ON'; color: #107c10; }
+  .aic-pol.aic-hit { animation: aic-pulse .5s; }
+  @keyframes aic-pulse { 40% { transform: scale(1.06); box-shadow: 0 0 0 4px rgb(16 124 16 / .25); } }
+  .aic-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .4rem; margin: 0; }
+  .aic-meters > div { padding: .45rem .6rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); transition: background .3s; }
+  .aic-meters > div[data-hot='true'] { background: #fde7e9; border-color: #e5484d; }
+  [data-theme='dark'] .aic-meters > div[data-hot='true'] { background: #3a1418; }
+  .aic-meters > div[data-tone='good'] { background: var(--pastel-green); }
+  .aic-meters .aic-big { grid-column: span 2; border: 2px solid var(--accent); }
+  .aic-meters .aic-big dd { font-size: 1.6rem; }
+  .aic-meters .aic-big small { font-size: .72rem; color: var(--text-muted); }
+  .aic-meters dt { font-size: .66rem; font-weight: 700; color: var(--text-muted); }
+  .aic-meters dd { margin: 0; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .aic-bars { display: grid; gap: .5rem; }
+  @media (min-width: 700px) { .aic-bars { grid-template-columns: 1fr 1fr; } }
+  .aic-bars > div { padding: .55rem .7rem; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); }
+  .aic-h { margin: 0 0 .35rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .aic-bar { display: flex; height: .9rem; border-radius: 999px; background: var(--pastel-grey); overflow: hidden; }
+  .aic-bar i { display: block; height: 100%; transition: width .5s; }
+  .t-in { background: #0078d4; } .t-cached { background: #7dd3fc; } .t-out { background: #e5484d; } .t-think { background: #f5a524; }
+  .f-chat { background: #0078d4; } .f-docs { background: #10b981; } .f-agent { background: #f5a524; } .f-report { background: #6b7280; }
+  .aic-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin: .35rem 0 0; font-size: .7rem; color: var(--text-muted); }
+  .aic-legend span { display: inline-block; width: .6rem; height: .6rem; border-radius: 999px; }
+  .aic-receipt { margin: 0; padding: .5rem .8rem; border-radius: 12px; border: 1px dashed var(--card-line); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; }
+  .aic-log { margin: 0; padding: .6rem .85rem; border-radius: 12px; background: var(--pastel-blue); border-left: 5px solid var(--accent); font-weight: 600; font-size: .9rem; }
+  .aic-note { margin: 0; font-size: .72rem; color: var(--text-muted); }
+  @media (prefers-reduced-motion: reduce) { .aic * { animation: none !important; transition: none !important; } }
+</style>

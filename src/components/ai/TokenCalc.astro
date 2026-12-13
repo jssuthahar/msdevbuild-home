@@ -1,0 +1,122 @@
+---
+/**
+ * Token calculator (AIC-101): price one model call from its four meters (input, cached input,
+ * output, reasoning), then scale to a day and a month. Paste text to estimate its tokens
+ * (≈ 4 characters per token). Illustrative prices from COST_MODELS. Prefix `tkc-`.
+ */
+import { COST_MODELS } from '../../data/ai/cost-optimization/sim';
+interface Props { preset?: { model?: 'small' | 'large' | 'reason'; inT?: number; cachedT?: number; outT?: number; thinkT?: number; perDay?: number } }
+const p = { model: 'large', inT: 3000, cachedT: 0, outT: 600, thinkT: 0, perDay: 20000, ...Astro.props.preset };
+const SL: [string, string, number, number, number][] = [
+  ['inT', '📥 Input tokens', 0, 20000, 100], ['cachedT', '📌 of which cached', 0, 20000, 100],
+  ['outT', '📤 Output tokens', 0, 4000, 50], ['thinkT', '🧠 Reasoning tokens', 0, 8000, 100], ['perDay', '📈 Calls per day', 100, 100000, 100],
+];
+---
+<div class="tkc" data-tkc data-models={JSON.stringify(COST_MODELS)} data-preset={JSON.stringify(p)}>
+  <div class="tkc-models" role="radiogroup" aria-label="Model">
+    {Object.entries(COST_MODELS).map(([id, m]) => <button type="button" role="radio" class="tkc-model" data-model={id} aria-checked={id === p.model ? "true" : "false"}><b>{m.name}</b><small>${m.in} in · ${m.out} out / 1M</small></button>)}
+  </div>
+  <div class="tkc-grid">
+    <div class="tkc-sliders">
+      {SL.map(([id, label, min, max, step]) => (
+        <label class="tkc-sl"><span>{label} <output data-out={id}></output></span><input type="range" min={min} max={max} step={step} value={(p as Record<string, unknown>)[id] as number} data-sl={id} /></label>
+      ))}
+      <details class="tkc-paste"><summary>✍️ Paste text to count its tokens</summary>
+        <textarea data-paste rows="4" placeholder="Paste a prompt, a document or an answer…"></textarea>
+        <p class="tkc-small" data-paste-out>≈ 0 tokens (about 4 characters each)</p>
+        <div class="tkc-paste-btns"><button type="button" data-use="inT">Use as input</button><button type="button" data-use="outT">Use as output</button></div>
+      </details>
+    </div>
+    <div class="tkc-out">
+      <p class="tkc-h">One call</p>
+      <p class="tkc-big" data-cost>$0</p>
+      <div class="tkc-bar" data-bar></div>
+      <ul class="tkc-rows" data-rows></ul>
+      <dl class="tkc-scale">
+        <div><dt>Per day</dt><dd data-day>$0</dd></div>
+        <div><dt>Per month</dt><dd data-month>$0</dd></div>
+        <div><dt>Output share</dt><dd data-share>0%</dd></div>
+      </dl>
+      <p class="tkc-say" data-say aria-live="polite"></p>
+    </div>
+  </div>
+  <p class="tkc-small">Illustrative prices with real-world ratios. Cached input is billed at 10% here; the real discount depends on the model and provider.</p>
+</div>
+
+<script>
+  type M = Record<string, { name: string; in: number; out: number }>;
+  const money = (x: number) => (x >= 100 ? `$${Math.round(x).toLocaleString()}` : x >= 1 ? `$${x.toFixed(2)}` : `$${x.toFixed(4)}`);
+  for (const root of document.querySelectorAll<HTMLElement>('[data-tkc]')) {
+    const models = JSON.parse(root.dataset.models!) as M;
+    const s = JSON.parse(root.dataset.preset!) as Record<string, number | string>;
+    const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
+    const sl = (id: string) => $<HTMLInputElement>(`[data-sl="${id}"]`);
+    function paint() {
+      const m = models[s.model as string];
+      const inT = +s.inT, cached = Math.min(+s.cachedT, inT), outT = +s.outT, think = +s.thinkT, n = +s.perDay;
+      if (+s.cachedT > inT) { s.cachedT = inT; sl('cachedT').value = String(inT); }
+      const parts: [string, string, number, string][] = [
+        ['Input', 't-in', ((inT - cached) * m.in) / 1e6, `${(inT - cached).toLocaleString()} × $${m.in}/1M`],
+        ['Cached input', 't-cached', (cached * m.in * 0.1) / 1e6, `${cached.toLocaleString()} × $${(m.in * 0.1).toFixed(3)}/1M`],
+        ['Output', 't-out', (outT * m.out) / 1e6, `${outT.toLocaleString()} × $${m.out}/1M`],
+        ['Reasoning', 't-think', (think * m.out) / 1e6, `${think.toLocaleString()} × $${m.out}/1M (output price)`],
+      ];
+      const cost = parts.reduce((a, [, , v]) => a + v, 0) || 1e-12;
+      $('[data-cost]').textContent = money(cost);
+      $('[data-bar]').innerHTML = parts.map(([n2, c, v]) => `<i class="${c}" style="width:${(v / cost) * 100}%" title="${n2}"></i>`).join('');
+      $('[data-rows]').innerHTML = parts.map(([n2, c, v, how]) => `<li><span class="tkc-dot ${c}"></span><b>${n2}</b><small>${how}</small><em>${money(v)}</em></li>`).join('');
+      $('[data-day]').textContent = money(cost * n);
+      $('[data-month]').textContent = money(cost * n * 30);
+      const outShare = (parts[2][2] + parts[3][2]) / cost, tokShare = (outT + think) / Math.max(1, inT + outT + think);
+      $('[data-share]').textContent = `${Math.round(outShare * 100)}%`;
+      $('[data-say]').textContent = outShare > 0.5
+        ? `Output and thinking are ${Math.round(tokShare * 100)}% of the tokens but ${Math.round(outShare * 100)}% of the cost. Shorter answers pay most here.`
+        : cached < inT * 0.3 && inT > 2000
+          ? `Input is most of the cost. If the start of this prompt repeats on every call, caching it would bill it at a tenth.`
+          : `Balanced call. At ${n.toLocaleString()} calls a day, each 0.1 cent saved is ${money(0.001 * n * 30)} a month.`;
+      for (const id of ['inT', 'cachedT', 'outT', 'thinkT', 'perDay']) $(`[data-out="${id}"]`).textContent = (+s[id]).toLocaleString();
+      root.querySelectorAll<HTMLElement>('[data-model]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.model === s.model)));
+      // Practice Lab goals read the calculator's numbers from this event.
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: { model: s.model, inT, cachedT: cached, outT, thinkT: think, perDay: n, perCall: cost, day: cost * n, month: cost * n * 30, outShare } }));
+    }
+    root.querySelectorAll<HTMLInputElement>('[data-sl]').forEach((i) => i.addEventListener('input', () => { s[i.dataset.sl!] = +i.value; paint(); }));
+    root.querySelectorAll<HTMLElement>('[data-model]').forEach((b) => b.addEventListener('click', () => { s.model = b.dataset.model!; paint(); }));
+    const ta = $<HTMLTextAreaElement>('[data-paste]');
+    const est = () => Math.ceil(ta.value.length / 4);
+    ta.addEventListener('input', () => { $('[data-paste-out]').textContent = `≈ ${est().toLocaleString()} tokens (${ta.value.trim().split(/\s+/).filter(Boolean).length.toLocaleString()} words, about 4 characters each)`; });
+    root.querySelectorAll<HTMLElement>('[data-use]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.use!; s[id] = est(); sl(id).value = String(est()); paint(); }));
+    paint();
+  }
+</script>
+
+<style is:global>
+  .tkc { margin-top: 1rem; display: grid; gap: .7rem; }
+  .tkc-models { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .4rem; }
+  .tkc-model { display: grid; gap: .1rem; padding: .5rem .7rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); text-align: left; cursor: pointer; font-size: .85rem; }
+  .tkc-model small { font-size: .7rem; color: var(--text-muted); }
+  .tkc-model[aria-checked='true'] { border-color: var(--accent); background: var(--pastel-blue); }
+  .tkc-grid { display: grid; gap: .8rem; }
+  @media (min-width: 760px) { .tkc-grid { grid-template-columns: 1fr 1fr; } }
+  .tkc-sliders, .tkc-out { padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .tkc-sl { display: grid; gap: .2rem; margin-bottom: .55rem; font-size: .82rem; font-weight: 700; }
+  .tkc-sl span { display: flex; justify-content: space-between; }
+  .tkc-sl output { font-variant-numeric: tabular-nums; color: var(--accent-deep); }
+  .tkc-sl input { width: 100%; accent-color: var(--accent); }
+  .tkc-paste summary { cursor: pointer; font-size: .82rem; font-weight: 700; }
+  .tkc-paste textarea { width: 100%; margin-top: .4rem; padding: .5rem; border-radius: 10px; border: 1px solid var(--card-line); background: var(--bg, transparent); color: inherit; font: inherit; font-size: .82rem; }
+  .tkc-paste-btns { display: flex; gap: .4rem; } .tkc-paste-btns button { padding: .3rem .7rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .78rem; font-weight: 700; cursor: pointer; }
+  .tkc-h { margin: 0; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .tkc-big { margin: .1rem 0 .4rem; font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .tkc-bar { display: flex; height: 1rem; border-radius: 999px; overflow: hidden; background: var(--pastel-grey); }
+  .tkc-bar i { display: block; height: 100%; transition: width .4s; }
+  .tkc-rows { margin: .6rem 0 0; padding: 0; list-style: none; display: grid; gap: .3rem; }
+  .tkc-rows li { display: grid; grid-template-columns: auto auto 1fr auto; gap: .45rem; align-items: center; font-size: .8rem; }
+  .tkc-rows small { color: var(--text-muted); font-size: .7rem; } .tkc-rows em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tkc-dot { width: .65rem; height: .65rem; border-radius: 999px; }
+  .tkc .t-in { background: #0078d4; } .tkc .t-cached { background: #7dd3fc; } .tkc .t-out { background: #e5484d; } .tkc .t-think { background: #f5a524; }
+  .tkc-scale { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin: .7rem 0 0; }
+  .tkc-scale div { padding: .4rem .5rem; border-radius: 10px; background: var(--pastel-blue); }
+  .tkc-scale dt { font-size: .66rem; font-weight: 700; color: var(--text-muted); } .tkc-scale dd { margin: 0; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .tkc-say { margin: .6rem 0 0; padding: .5rem .7rem; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--pastel-blue); font-size: .84rem; font-weight: 600; }
+  .tkc-small { margin: .3rem 0; font-size: .72rem; color: var(--text-muted); }
+</style>

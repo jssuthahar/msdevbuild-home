@@ -1,0 +1,64 @@
+---
+/**
+ * AIC-101 free playground (/ai/cost-optimization/playground/): every hands-on tool of the course on
+ * one page, no lesson text, no rules. Play with the bill, price calls, hunt the spike, build the
+ * platform, break it on Azure.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
+import SimTabs from '@msdevbuild/config/components/learn/SimTabs.astro';
+import SimulateOnAzure from '@msdevbuild/config/components/sim/SimulateOnAzure.astro';
+import type { SimLesson } from '@msdevbuild/config/sim';
+import CostSim from '../../../components/ai/CostSim.astro';
+import TokenCalc from '../../../components/ai/TokenCalc.astro';
+import CostLog from '../../../components/ai/CostLog.astro';
+import ArchFlow from '../../../components/sysdesign/ArchFlow.astro';
+import AIC_METER from '../../../data/sims/aic-meter.json';
+import AIC_LEVERS from '../../../data/sims/aic-levers.json';
+import { AIC_COURSE as d, COST_SCENARIOS } from '../../../data/ai/cost-optimization';
+import { AIC_DESIGN } from '../../../data/ai/cost-optimization/design';
+import { sdLearnChrome } from '../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema, abs } from '../../../lib/python/schema';
+
+const x = d.base!;
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'AI', href: '/ai/' }, { name: d.code, href: x }, { name: 'Playground', href: `${x}playground/` }];
+const title = 'AI Cost Playground: Live Token Bill';
+const description = 'Free AI cost playground: run a live token bill, price any model call, find a cost spike in a log, build the platform and break it in a mock Azure portal.';
+const schema = [breadcrumbSchema(crumbs), { '@type': 'WebApplication', name: title, description, url: abs(`${x}playground/`), applicationCategory: 'EducationalApplication', isAccessibleForFree: true, isPartOf: { '@id': `${abs(x)}#course` } }];
+const tabs = [
+  { id: 'bill', icon: '💸', label: 'Live AI bill' },
+  { id: 'calc', icon: '🧮', label: 'Token calculator' },
+  { id: 'logs', icon: '🏷️', label: 'Cost log' },
+  { id: 'build', icon: '🧱', label: 'Build it' },
+  { id: 'azure-meter', icon: '☁', label: 'Azure lab: measure' },
+  { id: 'azure-levers', icon: '☁', label: 'Azure lab: cut' },
+];
+const CHALLENGES = [
+  ['☀️', 'Normal day: get the bill under $100 a day with the eval score at 96% or more.'],
+  ['🌀', 'Runaway agent: find the one lever that saves the most, then explain why.'],
+  ['🧮', 'Calculator: make one large-model call cost under half a cent.'],
+  ['🏷️', 'Cost log: name the user behind the spike and the hour it started.'],
+];
+---
+<BaseLayout title={title} description={description} schema={schema} learn={sdLearnChrome(d)}>
+  <section class="mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6">
+    <Breadcrumbs items={crumbs} />
+    <h1 class="display mt-3 text-3xl tracking-tight sm:text-4xl">🎮 AI cost playground</h1>
+    <p class="mt-2 max-w-2xl text-muted">No lesson, no rules. Switch, slide, break and rebuild. Everything runs in your browser.</p>
+    <ul class="pg-ch">{CHALLENGES.map(([ic, t]) => <li><span aria-hidden="true">{ic}</span>{t}</li>)}</ul>
+    <SimTabs tabs={tabs} title="Pick a tool" intro="Each tab is a full tool.">
+      <Fragment slot="tab-bill"><CostSim scenarios={COST_SCENARIOS} /></Fragment>
+      <Fragment slot="tab-calc"><TokenCalc /></Fragment>
+      <Fragment slot="tab-logs"><CostLog /></Fragment>
+      <Fragment slot="tab-build"><ArchFlow nodes={AIC_DESIGN.nodes} steps={AIC_DESIGN.steps} mode="build" slots={AIC_DESIGN.buildSlots} label="Build the cost-aware AI platform" /></Fragment>
+      <Fragment slot="tab-azure-meter"><SimulateOnAzure sim={AIC_METER as SimLesson} /></Fragment>
+      <Fragment slot="tab-azure-levers"><SimulateOnAzure sim={AIC_LEVERS as SimLesson} /></Fragment>
+    </SimTabs>
+  </section>
+</BaseLayout>
+
+<style>
+  .pg-ch { display: grid; gap: .5rem; margin: 1.2rem 0 .5rem; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .pg-ch li { display: flex; gap: .5rem; align-items: flex-start; padding: .65rem .8rem; border-radius: 14px; border: 1px dashed var(--card-line); background: var(--glass); font-size: .88rem; font-weight: 600; }
+  .pg-ch span { font-size: 1.2rem; }
+</style>

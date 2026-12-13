@@ -1,0 +1,27 @@
+---
+/** AIC-101 M3 L4: a day of traffic against a reserved capacity line; the floor is reserved, spikes spill to pay-as-you-go. */
+const LABEL = 'A chart of one day of traffic with a green reserved capacity line at the steady floor. Traffic under the line is served by the reserved block. Traffic above the line, the office-hours spike, spills over to pay-as-you-go. Reserving for the peak would leave the block half empty.';
+const H = [0.2, 0.1, 0.1, 0.1, 0.1, 0.3, 0.8, 1.3, 1.8, 2.0, 2.0, 1.9, 1.6, 1.8, 2.0, 1.9, 1.6, 1.3, 1.0, 0.7, 0.5, 0.4, 0.3, 0.2];
+const cap = 0.5, k = 80;
+---
+<svg viewBox="0 0 640 300" role="img" aria-label={LABEL}>
+  <text x="320" y="24" text-anchor="middle" class="aiv-lbl">One day of traffic: average 50,000 tokens a minute</text>
+  <line x1="40" y1="250" x2="610" y2="250" class="aiv-axis" />
+  {H.map((v, h) => (
+    <g>
+      <rect x={46 + h * 23.5} y={250 - Math.min(v, cap) * k} width="19" height={Math.min(v, cap) * k} fill="#0078d4" />
+      {v > cap && <rect x={46 + h * 23.5} y={250 - v * k} width="19" height={(v - cap) * k} fill="#f5a524">
+        <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.2;0.35;0.92;1" />
+      </rect>}
+    </g>
+  ))}
+  <line x1="40" x2="610" y1={250 - cap * k} y2={250 - cap * k} stroke="#107c10" stroke-width="3" stroke-dasharray="7 5" />
+  <text x="44" y={244 - cap * k} font-size="12" font-weight="800" fill="#107c10">1 reserved block: 25,000 / min</text>
+  <text x="330" y="66" text-anchor="middle" font-size="12" font-weight="800" fill="#b45309">spills to pay-as-you-go
+    <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.3;0.4;0.92;1" /></text>
+  <line x1="40" x2="610" y1={250 - 2 * k} y2={250 - 2 * k} stroke="#e5484d" stroke-width="1.5" stroke-dasharray="3 4" opacity="0">
+    <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;0;1;1;0" keyTimes="0;0.5;0.6;0.7;0.92;1" /></line>
+  <text x="44" y={244 - 2 * k} font-size="11" font-weight="700" fill="#e5484d" opacity="0">peak-sized: 4 blocks, half empty
+    <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0;0;1;1;0" keyTimes="0;0.5;0.6;0.7;0.92;1" /></text>
+  <text x="320" y="280" text-anchor="middle" class="aiv-sub">All pay-as-you-go $8,100 · 1 block + spillover $7,391 · 4 blocks for the peak $9,720 a month</text>
+</svg>

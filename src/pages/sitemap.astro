@@ -11,12 +11,13 @@ import { SYSTEM_DESIGN } from '../data/system-design';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 import { AI_SHOPPING_AGENT as ASA } from '../data/system-design/ai-shopping-agent';
 import { aiTrackCourses } from '../data/system-design/ai';
+import { AI_SECTION_COURSES } from '../data/ai';
 import { EXAMS } from '../data/python/exam';
 
 const live = PY_COURSES.filter((c) => c.status === 'live');
 const toc: [string, string][] = [
   ['main', 'Main pages'], ['python', 'Python'], ...live.map((c): [string, string] => [c.slug, `${c.code} ${c.name}`]),
-  ['careers', 'Python career paths'], ['system-design', 'System Design'], ['sites', 'Other MSDEVBUILD sites'], ['machine', 'For search engines and AI assistants'],
+  ['careers', 'Python career paths'], ['system-design', 'System Design'], ['ai', 'AI'], ['sites', 'Other MSDEVBUILD sites'], ['machine', 'For search engines and AI assistants'],
 ];
 ---
 <LegalPage
@@ -89,6 +90,10 @@ const toc: [string, string][] = [
       <ul>{domainLessons(d).map((r) => <li><a href={r.href}>{r.lesson.title}</a></li>)}</ul>
     </>
   ))}
+
+  <h2 id="ai">AI</h2>
+  <p><a href="/ai/">AI courses hub</a></p>
+  <ul>{AI_SECTION_COURSES.map((c) => <li><a href={c.href}>{c.code} {c.title}</a>: {c.line}</li>)}</ul>
 
   <h2 id="sites">Other MSDEVBUILD sites</h2>
   <ul>

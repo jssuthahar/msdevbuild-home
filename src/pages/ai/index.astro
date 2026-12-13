@@ -1,0 +1,126 @@
+---
+/** AI section hub (/ai/): practical AI engineering courses, next to Python and System Design. */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/python/Breadcrumbs.astro';
+import { AI_SECTION, AI_SECTION_COURSES, AI_PLANNED } from '../../data/ai';
+import { AI_COURSES } from '../../data/system-design/ai';
+import { breadcrumbSchema, faqSchema, abs } from '../../lib/python/schema';
+
+const crumbs = [{ name: 'Home', href: '/' }, { name: AI_SECTION.label, href: AI_SECTION.href }];
+const description = 'Free hands-on AI engineering courses: LLMs, prompts, RAG, agents, evaluation, security and cost, each learned by running a live simulation in your browser.';
+const faq = [
+  { q: 'What does the AI section teach?', a: 'Practical AI engineering, one skill per course: how language models work, prompting, RAG over your own data, agents and tools, evaluation, security and cost. Every lesson has a live simulation, a picture that moves, small activities and a quiz.' },
+  { q: 'Which AI course should I start with?', a: `${AI_SECTION_COURSES[0].code} ${AI_SECTION_COURSES[0].title} is live now and needs no background beyond having used a chatbot. More courses open one by one; the list below shows what comes next.` },
+  { q: 'Are the AI courses free?', a: 'Yes. Every course, simulation and quiz is free and runs in your browser. No cloud account or API key is needed.' },
+  { q: 'How is this different from AI System Design?', a: `AI System Design (${AI_COURSES.length} courses) designs whole AI products end to end. The AI section goes deep on one engineering skill per course.` },
+];
+const schema = [breadcrumbSchema(crumbs), {
+  '@type': 'CollectionPage', name: 'AI courses', description, url: abs(AI_SECTION.href),
+  hasPart: AI_SECTION_COURSES.map((c) => ({ '@type': 'Course', '@id': `${abs(c.href)}#course`, name: `${c.code} ${c.title}`, description: c.line, url: abs(c.href) })),
+}, faqSchema(faq)];
+const STEPS = [
+  ['🎬', 'Watch', 'Requests flow live through a real-looking system.'],
+  ['🎛️', 'Switch', 'Turn each technique on and off.'],
+  ['📉', 'Measure', 'See cost, speed and quality move together.'],
+  ['🧠', 'Understand', 'Story, explanation and a quiz per lesson.'],
+  ['🏆', 'Certify', 'Pass the exam.'],
+];
+---
+<BaseLayout title="Free AI Engineering Courses, Hands-on" description={description} schema={schema}>
+  <section class="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:px-6">
+    <Breadcrumbs items={crumbs} />
+    <div class="ai-hero">
+      <div>
+        <p class="eyebrow text-accent">AI engineering</p>
+        <h1 class="display mt-2 text-4xl tracking-tight sm:text-5xl">AI</h1>
+        <p class="ai-theme">Building with AI is easy. <b>Running it well is the skill.</b></p>
+        <p class="mt-3 max-w-2xl text-lg text-muted">How language models work, prompts, RAG, agents, evaluation, security and cost. One engineering skill per course, learned by running a live system and switching techniques on and off.</p>
+      </div>
+      <div class="ai-coin" aria-hidden="true"><span>🤖</span><i>🧠</i><i>📚</i><i>💰</i></div>
+    </div>
+    <ol class="ai-steps">{STEPS.map(([ic, t, x], i) => <li style={`--d:${i * 120}ms`}><span aria-hidden="true">{ic}</span><b>{t}</b><small>{x}</small></li>)}</ol>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-labelledby="ai-courses-h">
+    <h2 id="ai-courses-h" class="text-2xl font-bold">Live now</h2>
+    <ul class="ai-grid">
+      {AI_SECTION_COURSES.map((c) => (
+        <li>
+          <a href={c.href} class="ai-card">
+            <span class="ai-ic" aria-hidden="true">{c.icon}</span>
+            <span class="ai-code">{c.code}</span>
+            <b class="ai-title">{c.title}</b>
+            <span class="ai-line">{c.line}</span>
+            <span class="ai-tags">{c.teaches.map((t) => <i>{t}</i>)}</span>
+            <span class="ai-foot"><span>{c.live < c.lessons ? `${c.live} of ${c.lessons} lessons live` : `${c.lessons} lessons`}</span><span class="ai-go">Open →</span></span>
+          </a>
+        </li>
+      ))}
+      <li>
+        <a href="/system-design/ai/" class="ai-card ai-alt">
+          <span class="ai-ic" aria-hidden="true">🏛️</span>
+          <span class="ai-code">{AI_COURSES.length} COURSES</span>
+          <b class="ai-title">AI System Design</b>
+          <span class="ai-line">Whole AI products designed end to end on Azure: agents, gateways, RAG, support, documents.</span>
+          <span class="ai-foot"><span>In System Design</span><span class="ai-go">Open →</span></span>
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-labelledby="ai-next-h">
+    <h2 id="ai-next-h" class="text-2xl font-bold">Coming next</h2>
+    <p class="mt-1 text-muted">Courses being written for the AI section. Each opens here when its first lessons are live.</p>
+    <ul class="ai-grid">
+      {AI_PLANNED.map((c) => (
+        <li>
+          <div class="ai-card ai-soon">
+            <span class="ai-ic" aria-hidden="true">{c.icon}</span>
+            <span class="ai-code">COMING SOON</span>
+            <b class="ai-title">{c.title}</b>
+            <span class="ai-line">{c.line}</span>
+            <span class="ai-tags">{c.teaches.map((t) => <i>{t}</i>)}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 pt-4 pb-12 sm:px-6" aria-labelledby="ai-faq-h">
+    <h2 id="ai-faq-h" class="text-2xl font-bold">Questions people ask</h2>
+    <div class="faq mt-4 max-w-3xl">{faq.map((f, i) => <details class="faq-item" open={i === 0}><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a" data-speakable={i === 0 ? '' : undefined}>{f.a}</p></details>)}</div>
+  </section>
+</BaseLayout>
+
+<style>
+  .ai-hero { display: grid; gap: 1.5rem; align-items: center; margin-top: 1rem; }
+  @media (min-width: 860px) { .ai-hero { grid-template-columns: 1fr 14rem; } }
+  .ai-theme { margin-top: .6rem; font-size: 1.15rem; } .ai-theme b { color: var(--accent); }
+  .ai-coin { position: relative; justify-self: center; display: grid; place-items: center; width: 11rem; height: 11rem; border-radius: 40px; background: linear-gradient(135deg, #3aa0ff, #1959c9); box-shadow: 0 20px 40px -18px #1959c9; }
+  .ai-coin span { font-size: 4.5rem; animation: ai-bob 2.8s ease-in-out infinite; }
+  .ai-coin i { position: absolute; bottom: 1rem; font-style: normal; font-weight: 900; font-size: 1.3rem; opacity: 0; animation: ai-fall 3s linear infinite; }
+  .ai-coin i:nth-of-type(1) { left: 25%; } .ai-coin i:nth-of-type(2) { left: 50%; animation-delay: 1s; } .ai-coin i:nth-of-type(3) { left: 72%; animation-delay: 2s; }
+  @keyframes ai-bob { 50% { transform: translateY(-8px) rotate(-6deg); } }
+  @keyframes ai-fall { 0% { opacity: 0; transform: translateY(-40px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(30px) scale(.6); } }
+  .ai-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; margin: 1.6rem 0 0; padding: 0; list-style: none; }
+  .ai-steps li { display: flex; flex-direction: column; gap: .15rem; padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--glass); animation: ai-in .5s var(--d) both; }
+  .ai-steps span { font-size: 1.6rem; } .ai-steps small { color: var(--text-muted); font-size: .8rem; line-height: 1.4; }
+  @keyframes ai-in { from { opacity: 0; transform: translateY(10px); } }
+  .ai-grid { display: grid; gap: 1rem; margin-top: 1rem; }
+  @media (min-width: 640px) { .ai-grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1000px) { .ai-grid { grid-template-columns: repeat(3, 1fr); } }
+  .ai-card { display: flex; height: 100%; flex-direction: column; gap: .35rem; padding: 1.2rem; border-radius: 20px; border: 2px solid #10b981; background: linear-gradient(160deg, var(--pastel-green), var(--card)); transition: transform .2s, box-shadow .2s; }
+  .ai-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px -22px #107c10; }
+  .ai-card.ai-soon { border: 1px dashed var(--card-line); background: var(--card); opacity: .85; }
+  .ai-card.ai-soon:hover { transform: none; box-shadow: none; }
+  .ai-card.ai-alt { border: 1px solid var(--card-line); background: var(--glass); }
+  .ai-ic { font-size: 2.4rem; }
+  .ai-code { font-size: .72rem; font-weight: 800; letter-spacing: .08em; color: var(--accent-deep); }
+  .ai-title { font-size: 1.25rem; }
+  .ai-line { font-size: .9rem; color: var(--text-muted); }
+  .ai-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+  .ai-tags i { padding: .1rem .5rem; border-radius: 999px; border: 1px solid var(--card-line); font-size: .72rem; font-style: normal; font-weight: 600; }
+  .ai-foot { display: flex; justify-content: space-between; gap: .5rem; align-items: center; margin-top: auto; padding-top: .6rem; font-size: .8rem; color: var(--text-muted); }
+  .ai-go { font-weight: 800; color: #0078d4; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .ai-coin span, .ai-coin i, .ai-steps li { animation: none !important; } .ai-coin i { display: none; } }
+</style>

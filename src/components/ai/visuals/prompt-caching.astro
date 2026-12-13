@@ -1,0 +1,45 @@
+---
+/** Animated picture for "Prompt caching": call 1 pays full price for the 2,000-token system prompt, call 2 starts the same way and bills it at 10%. 9 s loop. */
+const LABEL = 'Two prompts side by side. The first call pays full price for its 2,000-token system prompt, 1.60 cents in all. The second call starts with the same system prompt, so that block turns green and is billed at 10 percent, and the call costs 1.15 cents.';
+---
+<svg viewBox="0 0 640 300" role="img" aria-label={LABEL}>
+  <text x="160" y="28" text-anchor="middle" class="aiv-lbl">Call 1</text>
+  <text x="480" y="28" text-anchor="middle" class="aiv-lbl">Call 2</text>
+  <!-- call 1 -->
+  <rect x="60" y="44" width="200" height="86" rx="10" fill="#dbeafe" stroke="#0078d4" stroke-width="2" />
+  <text x="160" y="82" text-anchor="middle" class="aiv-lbl">📌 System prompt</text>
+  <text x="160" y="104" text-anchor="middle" class="aiv-sub">2,000 tokens · $0.0050</text>
+  <rect x="60" y="136" width="200" height="56" rx="10" class="aiv-paper" />
+  <text x="160" y="160" text-anchor="middle" class="aiv-lbl">🧵 History</text>
+  <text x="160" y="178" text-anchor="middle" class="aiv-sub">2,400 tokens · $0.0060</text>
+  <rect x="60" y="198" width="200" height="30" rx="10" class="aiv-paper" />
+  <text x="160" y="218" text-anchor="middle" class="aiv-sub">❓ Question 200 · $0.0005</text>
+  <!-- call 2 -->
+  <rect x="380" y="44" width="200" height="86" rx="10" fill="#dbeafe" stroke="#0078d4" stroke-width="2" />
+  <text x="480" y="82" text-anchor="middle" class="aiv-lbl">📌 System prompt</text>
+  <text x="480" y="104" text-anchor="middle" class="aiv-sub">2,000 tokens · $0.0050</text>
+  <g opacity="0">
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.3;0.38;0.92;1" />
+    <rect x="380" y="44" width="200" height="86" rx="10" fill="#bbf7d0" stroke="#10b981" stroke-width="2.5" />
+    <text x="480" y="82" text-anchor="middle" class="aiv-lbl">📌 System prompt ✓ cached</text>
+    <text x="480" y="104" text-anchor="middle" class="aiv-sub">2,000 tokens · $0.0005</text>
+  </g>
+  <rect x="380" y="136" width="200" height="56" rx="10" class="aiv-paper" />
+  <text x="480" y="160" text-anchor="middle" class="aiv-lbl">🧵 History</text>
+  <text x="480" y="178" text-anchor="middle" class="aiv-sub">2,400 tokens · $0.0060</text>
+  <rect x="380" y="198" width="200" height="30" rx="10" class="aiv-paper" />
+  <text x="480" y="218" text-anchor="middle" class="aiv-sub">❓ Question 200 · $0.0005</text>
+  <!-- same start arrow -->
+  <g>
+    <rect width="86" height="26" rx="13" fill="#fde68a" stroke="#b45309" /><text x="43" y="17" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">same start</text>
+    <animateMotion dur="9s" repeatCount="indefinite" keyTimes="0;0.12;0.32;1" keyPoints="0;0;1;1" calcMode="linear" path="M268 75 L372 75" />
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.12;0.16;0.32;0.36;1" />
+  </g>
+  <!-- totals -->
+  <text x="160" y="262" text-anchor="middle" font-size="20" font-weight="800" class="aiv-ink">1.60 ¢</text>
+  <text x="480" y="262" text-anchor="middle" font-size="20" font-weight="800" fill="#047857">1.15 ¢
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.4;0.46;0.92;1" /></text>
+  <text x="480" y="262" text-anchor="middle" font-size="20" font-weight="800" class="aiv-ink">
+    <animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="1;1;0;0;1" keyTimes="0;0.38;0.4;0.92;1" />1.60 ¢</text>
+  <text x="320" y="288" text-anchor="middle" class="aiv-sub">output (450 tokens, $0.0045) is the same both times</text>
+</svg>

@@ -1,0 +1,116 @@
+---
+/**
+ * Distillation payback calculator (AIC-101, lesson "Distillation and small models").
+ * One narrow task (Brightdesk ticket triage: 600 tokens in, 40 out on the large model). A small model tuned on
+ * the large model's answers needs a shorter prompt (150 in) and costs less per call, but the build is a one-time
+ * cost and the tuned deployment may carry a hosting charge. The chart shows when the saving has paid the build.
+ * Illustrative prices (COST_MODELS); a tuned model's tokens are priced at 2× the small model here.
+ * Fires `tool-state`: calls, build, hosting, acc, esc, match, large, tuned, net, month, payback (9999 = never).
+ * Prefix `dpb-`.
+ */
+import { COST_MODELS } from '../../../data/ai/cost-optimization/sim';
+interface Props { preset?: { calls?: number; build?: number; hosting?: number; acc?: number; esc?: number } }
+const p = { calls: 20000, build: 1500, hosting: 5, acc: 96, esc: 0, ...Astro.props.preset };
+const SL: [string, string, number, number, number][] = [
+  ['calls', '🎫 Tickets a day', 500, 60000, 500],
+  ['build', '🛠 One-time build ($)', 200, 6000, 100],
+  ['hosting', '🏠 Hosting the tuned model ($ a day)', 0, 30, 1],
+  ['acc', '🎯 Tuned model matches the large one on (%)', 90, 100, 1],
+  ['esc', '↩ Unsure tickets sent back to large (%)', 0, 40, 5],
+];
+const DATA = { models: COST_MODELS, task: { inT: 600, outT: 40, tunedIn: 150, tunedMult: 2 } };
+---
+<div class="dpb" data-dpb data-preset={JSON.stringify(p)} data-json={JSON.stringify(DATA)}>
+  <div class="dpb-grid">
+    <div class="dpb-sliders">
+      <p class="dpb-h">Ticket triage: label + priority as short JSON</p>
+      {SL.map(([id, label, min, max, step]) => (
+        <label class="dpb-sl"><span>{label} <output data-out={id}></output></span><input type="range" min={min} max={max} step={step} value={(p as Record<string, unknown>)[id] as number} data-sl={id} /></label>
+      ))}
+      <p class="dpb-small">Large model: 600 in, 40 out. Tuned small model: 150 in (no examples in the prompt), 40 out, token prices 2× the small model.</p>
+    </div>
+    <div class="dpb-out">
+      <div class="dpb-cmp">
+        <div class="dpb-card dpb-lg"><span>🐘 Large, per ticket</span><b data-large>$0</b><em data-large-day>$0 a day</em></div>
+        <div class="dpb-card dpb-sm"><span>🐇 Tuned small, per ticket</span><b data-tuned>$0</b><em data-tuned-day>$0 a day</em></div>
+      </div>
+      <dl class="dpb-scale">
+        <div><dt>Net saving a day</dt><dd data-net>$0</dd></div>
+        <div><dt>Pays back in</dt><dd data-pay>–</dd></div>
+        <div><dt>Matches the large model</dt><dd data-match>0%</dd></div>
+      </dl>
+      <svg class="dpb-chart" viewBox="0 0 320 130" role="img" aria-label="Cumulative saving over 180 days against the one-time build cost" data-chart></svg>
+      <p class="dpb-say" data-say aria-live="polite"></p>
+    </div>
+  </div>
+  <p class="dpb-small">Illustrative numbers with real-world shape: a build cost, a small saving per call, and a volume that decides whether it ever pays back.</p>
+</div>
+
+<script>
+  type Cfg = { models: Record<string, { in: number; out: number }>; task: { inT: number; outT: number; tunedIn: number; tunedMult: number } };
+  const money = (x: number) => (x >= 100 ? `$${Math.round(x).toLocaleString()}` : x >= 1 ? `$${x.toFixed(2)}` : x >= 0.001 ? `$${x.toFixed(4)}` : `$${x.toFixed(6)}`);
+  const signed = (x: number) => (x < 0 ? `−${money(-x)}` : money(x));
+  for (const root of document.querySelectorAll<HTMLElement>('[data-dpb]')) {
+    const cfg = JSON.parse(root.dataset.json!) as Cfg, s = JSON.parse(root.dataset.preset!) as Record<string, number>;
+    const $ = <T extends Element>(q: string) => root.querySelector<T>(q)!;
+    const { models: M, task: T } = cfg;
+    const large = (T.inT * M.large.in + T.outT * M.large.out) / 1e6;
+    const tunedOne = (T.tunedIn * M.small.in * T.tunedMult + T.outT * M.small.out * T.tunedMult) / 1e6;
+    function paint() {
+      const n = s.calls, esc = s.esc / 100;
+      const tuned = tunedOne + esc * large; // every ticket tries the small model; unsure ones then go to the large one too
+      const net = n * (large - tuned) - s.hosting;
+      const payback = net > 0 ? s.build / net : 9999;
+      const match = (1 - esc) * s.acc + esc * 100;
+      $('[data-large]').textContent = money(large); $('[data-large-day]').textContent = `${money(large * n)} a day`;
+      $('[data-tuned]').textContent = money(tuned); $('[data-tuned-day]').textContent = `${money(tuned * n + s.hosting)} a day with hosting`;
+      $('[data-net]').textContent = net >= 0 ? money(net) : `−${money(-net)}`;
+      $('[data-net]').parentElement!.dataset.bad = String(net <= 0);
+      $('[data-pay]').textContent = payback > 9000 ? 'never' : payback < 1 ? 'under a day' : `${Math.round(payback)} days`;
+      $('[data-match]').textContent = `${match.toFixed(1)}%`;
+      $('[data-match]').parentElement!.dataset.bad = String(match < 97);
+      for (const id of ['calls', 'build', 'hosting', 'acc', 'esc']) $(`[data-out="${id}"]`).textContent = id === 'build' || id === 'hosting' ? `$${s[id].toLocaleString()}` : id === 'acc' || id === 'esc' ? `${s[id]}%` : s[id].toLocaleString();
+      // chart: cumulative saving minus the build, over 180 days
+      const days = 180, W = 320, H = 130, pad = 14;
+      const yMax = Math.max(s.build * 0.6, net * days - s.build, 1), yMin = -s.build * 1.05;
+      const X = (d: number) => pad + (d / days) * (W - 2 * pad), Y = (v: number) => pad + ((yMax - v) / (yMax - yMin)) * (H - 2 * pad);
+      const pts = [0, days].map((d) => `${X(d).toFixed(1)},${Y(-s.build + net * d).toFixed(1)}`).join(' ');
+      const hit = payback <= days ? `<circle cx="${X(payback).toFixed(1)}" cy="${Y(0).toFixed(1)}" r="5" fill="#10b981"/><text x="${Math.min(X(payback) + 8, W - 70).toFixed(1)}" y="${(Y(0) - 8).toFixed(1)}" class="dpb-t">day ${Math.round(payback)}</text>` : '';
+      $('[data-chart]').innerHTML = `<line x1="${pad}" x2="${W - pad}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="dpb-axis"/><polyline points="${pts}" fill="none" stroke="${net > 0 ? '#0078d4' : '#e5484d'}" stroke-width="3" stroke-linecap="round"/>${hit}<text x="${pad}" y="${H - 3}" class="dpb-t">day 0: −${money(s.build)}</text><text x="${W - pad}" y="${H - 3}" text-anchor="end" class="dpb-t">day 180: ${signed(-s.build + net * days)}</text>`;
+      const breakEven = s.hosting / Math.max(1e-9, large - tuned);
+      $('[data-say]').textContent = net <= 0
+        ? `Below about ${(Math.round(breakEven / 100) * 100).toLocaleString()} tickets a day the hosting cost eats the saving: this never pays back. Stay on the large model or a prompted small model.`
+        : payback > 180 ? `It saves ${money(net)} a day, but that needs ${Math.round(payback)} days to cover the ${money(s.build)} build. Is the task stable for that long?`
+        : match < 97 ? `It pays back in ${Math.round(payback)} days, but it matches the large model on only ${match.toFixed(1)}% of tickets. Send the unsure ones back to the large model.`
+        : `Pays back in ${Math.round(payback)} days and matches the large model on ${match.toFixed(1)}%. After that it saves ${money(net * 30)} a month.`;
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: { calls: n, build: s.build, hosting: s.hosting, acc: s.acc, esc: s.esc, match, large, tuned, net, month: net * 30, payback } }));
+    }
+    root.querySelectorAll<HTMLInputElement>('[data-sl]').forEach((i) => i.addEventListener('input', () => { s[i.dataset.sl!] = +i.value; paint(); }));
+    paint();
+  }
+</script>
+
+<style is:global>
+  .dpb { margin-top: 1rem; display: grid; gap: .7rem; }
+  .dpb-grid { display: grid; gap: .8rem; }
+  @media (min-width: 760px) { .dpb-grid { grid-template-columns: 1fr 1fr; } }
+  .dpb-sliders, .dpb-out { padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .dpb-h { margin: 0 0 .6rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .dpb-sl { display: grid; gap: .2rem; margin-bottom: .55rem; font-size: .82rem; font-weight: 700; }
+  .dpb-sl span { display: flex; justify-content: space-between; gap: .5rem; }
+  .dpb-sl output { font-variant-numeric: tabular-nums; color: var(--accent-deep); }
+  .dpb-sl input { width: 100%; accent-color: var(--accent); }
+  .dpb-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+  .dpb-card { display: grid; gap: .1rem; padding: .5rem .6rem; border-radius: 12px; }
+  .dpb-card span { font-size: .7rem; font-weight: 700; color: var(--text-muted); } .dpb-card b { font-size: 1.15rem; font-weight: 900; font-variant-numeric: tabular-nums; } .dpb-card em { font-style: normal; font-size: .72rem; color: var(--text-muted); }
+  .dpb-lg { background: var(--pastel-blue); } .dpb-sm { background: #d1fae5; color: #064e3b; } .dpb-sm span, .dpb-sm em { color: #065f46; }
+  .dpb-scale { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin: .6rem 0 0; }
+  .dpb-scale div { padding: .4rem .5rem; border-radius: 10px; background: var(--pastel-blue); }
+  .dpb-scale div[data-bad='true'] { background: #fee2e2; color: #7f1d1d; }
+  .dpb-scale dt { font-size: .66rem; font-weight: 700; color: var(--text-muted); } .dpb-scale dd { margin: 0; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .dpb-chart { display: block; width: 100%; height: auto; margin-top: .6rem; border-radius: 10px; background: var(--pastel-grey, transparent); }
+  .dpb-axis { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+  .dpb-t { font-size: 9px; font-weight: 700; fill: var(--text-muted); }
+  .dpb-say { margin: .6rem 0 0; padding: .5rem .7rem; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--pastel-blue); font-size: .84rem; font-weight: 600; }
+  .dpb-small { margin: .3rem 0; font-size: .72rem; color: var(--text-muted); }
+</style>

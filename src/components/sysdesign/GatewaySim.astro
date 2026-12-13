@@ -105,6 +105,7 @@ const BACK = [['ptu', '🏎️', 'PTU', 'reserved · East US 2'], ['east', '☁�
       root.querySelectorAll<HTMLElement>('[data-pol]').forEach((b) => b.setAttribute('aria-pressed', String(pol[b.dataset.pol!])));
       $('[data-gws-metrics]').textContent = pol.metrics ? '(token metrics on)' : '(token metrics off: no data)';
       root.querySelector<HTMLElement>('.gws-share')!.dataset.off = String(!pol.metrics);
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: Object.fromEntries(Object.entries(pol).map(([k, v]) => [`policy_${k}`, v])) }));
     }
     const lastFlash: Record<string, number> = {};
     function flash(p: string) {

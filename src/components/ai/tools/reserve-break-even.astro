@@ -1,0 +1,112 @@
+---
+/**
+ * Break-even calculator (AIC-101, Module 3): reserved (provisioned) capacity versus pay-as-you-go.
+ * Illustrative numbers, not real PTU prices: one reserved block = 25,000 tokens a minute for $2,430 a month;
+ * pay-as-you-go = $3.75 per 1M tokens (3,000 in / 600 out on the large model = $0.0135 per 3,600 tokens).
+ * A block used at 100% would cost $4,050 pay-as-you-go, so break-even utilisation = 60%.
+ * Traffic follows a 24-hour shape (office hours, or steady 24/7) scaled to the average tokens a minute.
+ * Fires `tool-state` { avg, shape, blocks, spill, util, reserved, payg, saved, throttled } after every change.
+ * Prefix `rbe-`.
+ */
+interface Props { preset?: { avg?: number; shape?: string; blocks?: number; spill?: boolean } }
+const p = { avg: 50000, shape: 'office', blocks: 4, spill: true, ...Astro.props.preset };
+const SHAPES = { office: [0.2, 0.1, 0.1, 0.1, 0.1, 0.3, 0.8, 1.3, 1.8, 2.0, 2.0, 1.9, 1.6, 1.8, 2.0, 1.9, 1.6, 1.3, 1.0, 0.7, 0.5, 0.4, 0.3, 0.2], steady: Array(24).fill(1) };
+---
+<div class="rbe" data-rbe data-shapes={JSON.stringify(SHAPES)} data-preset={JSON.stringify(p)}>
+  <div class="rbe-ctl">
+    <label class="rbe-sl"><span>📈 Average traffic: <output data-out="avg"></output> tokens a minute</span><input type="range" min="10000" max="200000" step="5000" data-sl="avg" value={p.avg} /></label>
+    <label class="rbe-sl"><span>🏷 Reserved blocks (25,000 tokens a minute each): <output data-out="blocks"></output></span><input type="range" min="0" max="10" step="1" data-sl="blocks" value={p.blocks} /></label>
+    <div class="rbe-row">
+      <div class="rbe-seg" role="radiogroup" aria-label="Traffic shape">
+        <button type="button" role="radio" data-shape="office" aria-checked={p.shape === 'office' ? 'true' : 'false'}>🏢 Office hours</button>
+        <button type="button" role="radio" data-shape="steady" aria-checked={p.shape === 'steady' ? 'true' : 'false'}>🌙 Steady 24/7</button>
+      </div>
+      <button type="button" class="rbe-spill" data-spill aria-pressed={p.spill ? 'true' : 'false'}>↪ Spillover to pay-as-you-go: <b data-spill-t></b></button>
+    </div>
+  </div>
+  <div class="rbe-chart"><p class="rbe-h">A day of traffic: blue is served by your blocks, orange spills over</p><div data-chart></div></div>
+  <dl class="rbe-cards">
+    <div><dt>All pay-as-you-go</dt><dd data-payg>$0</dd><small>a month</small></div>
+    <div><dt>Your plan</dt><dd data-plan>$0</dd><small data-plan-s>a month</small></div>
+    <div data-tone><dt>Versus pay-as-you-go</dt><dd data-saved>0%</dd><small data-saved-s></small></div>
+    <div><dt>Block utilisation</dt><dd data-util>0%</dd><small>break-even is 60%</small></div>
+  </dl>
+  <p class="rbe-say" data-say aria-live="polite"></p>
+  <p class="rbe-small">Illustrative numbers, not real prices: a reserved block is 25,000 tokens a minute for $2,430 a month; pay-as-you-go is $3.75 per 1M tokens. Real PTU counts, tokens per PTU and prices depend on the model and region.</p>
+</div>
+
+<script>
+  type S = { avg: number; shape: string; blocks: number; spill: boolean };
+  const CAP = 25000, BLOCK = 2430, PAYG = 3.75; // tokens/min per block, $/month per block, $ per 1M tokens
+  const money = (x: number) => `$${Math.round(x).toLocaleString()}`;
+  for (const root of document.querySelectorAll<HTMLElement>('[data-rbe]')) {
+    const shapes = JSON.parse(root.dataset.shapes!) as Record<string, number[]>;
+    const s = JSON.parse(root.dataset.preset!) as S;
+    const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
+    function paint() {
+      const load = shapes[s.shape].map((m) => m * s.avg), cap = s.blocks * CAP;
+      const toTok = (tpmHours: number) => tpmHours * 60 * 30; // tokens a month
+      const total = toTok(load.reduce((a, b) => a + b, 0));
+      const served = toTok(load.reduce((a, b) => a + Math.min(b, cap), 0));
+      const over = total - served;
+      const payg = (total / 1e6) * PAYG;
+      const plan = s.blocks * BLOCK + (s.spill ? (over / 1e6) * PAYG : 0);
+      const util = cap ? served / toTok(cap * 24) : 0;
+      const saved = s.blocks ? Math.round((1 - plan / payg) * 100) : 0;
+      const throttled = s.spill || !total ? 0 : (over / total) * 100;
+      const max = Math.max(...load, cap) * 1.1 || 1;
+      const bars = load.map((v, h) => {
+        const x = 8 + h * 26, a = (Math.min(v, cap) / max) * 120, b = ((v - Math.min(v, cap)) / max) * 120;
+        return `<rect x="${x}" y="${130 - a}" width="20" height="${a}" fill="#0078d4"/><rect x="${x}" y="${130 - a - b}" width="20" height="${b}" fill="${s.spill ? '#f5a524' : '#e5484d'}"/>`;
+      }).join('');
+      const line = cap ? `<line x1="4" x2="636" y1="${130 - (cap / max) * 120}" y2="${130 - (cap / max) * 120}" stroke="#107c10" stroke-width="2" stroke-dasharray="6 4"/><text x="632" y="${124 - (cap / max) * 120}" text-anchor="end" font-size="11" font-weight="700" fill="#107c10">reserved ${cap.toLocaleString()} / min</text>` : '';
+      $('[data-chart]').innerHTML = `<svg viewBox="0 0 640 152" role="img" aria-label="Traffic for each hour of a day against the reserved capacity line">${bars}${line}<text x="8" y="148" font-size="10" fill="currentColor">0h</text><text x="320" y="148" text-anchor="middle" font-size="10" fill="currentColor">12h</text><text x="632" y="148" text-anchor="end" font-size="10" fill="currentColor">24h</text></svg>`;
+      $('[data-payg]').textContent = money(payg);
+      $('[data-plan]').textContent = money(plan);
+      $('[data-plan-s]').textContent = s.blocks ? `${s.blocks} × ${money(BLOCK)}${s.spill && over > 1 ? ` + ${money((over / 1e6) * PAYG)} spill` : ''}` : 'no reserved blocks';
+      $('[data-saved]').textContent = s.blocks ? `${saved > 0 ? '−' : saved < 0 ? '+' : ''}${Math.abs(saved)}%` : '0%';
+      $('[data-saved-s]').textContent = !s.blocks ? 'nothing reserved' : saved > 0 ? 'cheaper' : saved < 0 ? 'more expensive' : 'about equal';
+      $<HTMLElement>('[data-tone]').dataset.tone = !s.blocks ? 'flat' : saved > 0 ? 'good' : saved < 0 ? 'bad' : 'flat';
+      $('[data-util]').textContent = s.blocks ? `${Math.round(util * 100)}%` : '–';
+      $('[data-out="avg"]').textContent = s.avg.toLocaleString();
+      $('[data-out="blocks"]').textContent = String(s.blocks);
+      root.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.shape === s.shape)));
+      $('[data-spill]').setAttribute('aria-pressed', String(s.spill));
+      $('[data-spill-t]').textContent = s.spill ? 'on' : 'off';
+      $('[data-say]').textContent = !s.blocks ? 'Pure pay-as-you-go: you pay per token and nothing when traffic is zero, but there is no guaranteed speed.'
+        : !s.spill && throttled > 0.5 ? `Spillover is off, so ${Math.round(throttled)}% of tokens are refused at the busiest hours. Add blocks or turn spillover on.`
+          : util < 0.6 ? `Utilisation ${Math.round(util * 100)}% is below the 60% break-even: each block costs more than the same tokens pay-as-you-go. Try fewer blocks.`
+            : saved > 0 ? `Utilisation ${Math.round(util * 100)}% is above break-even, so the reserved blocks pay for themselves. Check whether one more block would also stay above 60%.`
+              : 'Close to break-even. Reserved capacity buys you a steady speed rather than a lower price here.';
+      root.dispatchEvent(new CustomEvent('tool-state', { bubbles: true, detail: { avg: s.avg, shape: s.shape, blocks: s.blocks, spill: s.spill, util: Math.round(util * 100), reserved: plan, payg, saved, throttled } }));
+    }
+    root.querySelectorAll<HTMLInputElement>('[data-sl]').forEach((i) => i.addEventListener('input', () => { (s as Record<string, unknown>)[i.dataset.sl!] = +i.value; paint(); }));
+    root.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.addEventListener('click', () => { s.shape = b.dataset.shape!; paint(); }));
+    $('[data-spill]').addEventListener('click', () => { s.spill = !s.spill; paint(); });
+    paint();
+  }
+</script>
+
+<style is:global>
+  .rbe { margin-top: 1rem; display: grid; gap: .7rem; }
+  .rbe-ctl, .rbe-chart { padding: .8rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .rbe-ctl { display: grid; gap: .55rem; }
+  .rbe-sl { display: grid; gap: .2rem; font-size: .84rem; font-weight: 700; }
+  .rbe-sl output { color: var(--accent-deep); font-variant-numeric: tabular-nums; }
+  .rbe-sl input { width: 100%; accent-color: var(--accent); }
+  .rbe-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .rbe-seg { display: flex; gap: .4rem; }
+  .rbe-seg button, .rbe-spill { padding: .4rem .8rem; border-radius: 999px; border: 1.5px solid var(--card-line); background: var(--card); font-size: .8rem; font-weight: 700; cursor: pointer; }
+  .rbe-seg button[aria-checked='true'], .rbe-spill[aria-pressed='true'] { border-color: var(--accent); background: var(--pastel-blue); }
+  .rbe-h { margin: 0 0 .3rem; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  .rbe-chart svg { display: block; width: 100%; height: auto; }
+  .rbe-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; margin: 0; }
+  .rbe-cards div { padding: .5rem .7rem; border-radius: 12px; background: var(--pastel-blue); }
+  .rbe-cards dt { font-size: .68rem; font-weight: 700; color: var(--text-muted); }
+  .rbe-cards dd { margin: 0; font-size: 1.35rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .rbe-cards small { font-size: .7rem; color: var(--text-muted); }
+  .rbe-cards [data-tone='good'] { background: var(--pastel-green, #dafbe1); } .rbe-cards [data-tone='good'] dd { color: #107c10; }
+  .rbe-cards [data-tone='bad'] { background: #fde2e2; } .rbe-cards [data-tone='bad'] dd { color: #e5484d; }
+  .rbe-say { margin: 0; padding: .5rem .7rem; border-left: 4px solid var(--accent); border-radius: 8px; background: var(--pastel-blue); font-size: .84rem; font-weight: 600; }
+  .rbe-small { margin: 0; font-size: .72rem; color: var(--text-muted); }
+</style>

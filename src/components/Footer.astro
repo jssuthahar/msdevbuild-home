@@ -5,13 +5,19 @@ import SocialLinks from '@msdevbuild/config/components/SocialLinks.astro';
 import { BRAND } from '@msdevbuild/config';
 const year = new Date().getFullYear();
 const { compact = false } = Astro.props as { compact?: boolean };
+/** The compact (lesson) footer names the section the page is in. */
+const path = Astro.url.pathname;
+const section = path.startsWith('/ai/') ? { name: 'AI', href: '/ai/' }
+  : path.startsWith('/system-design/') ? { name: 'System Design', href: '/system-design/' }
+  : path.startsWith('/python/') ? { name: 'Python', href: '/python/' }
+  : { name: 'Home', href: '/' };
 ---
 {compact ? (
   <footer class="mt-12 border-t border-default">
   <ProfilePromo variant="strip" href="/profile/" />
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:px-6">
-      <span>© {year} MSDEVBUILD · Python</span>
-      <span class="flex flex-wrap gap-4"><a class="hover:underline" href="/python/">Python home</a><a class="hover:underline" href="/sitemap/">Site map</a><a class="hover:underline" href="/privacy/">Privacy</a><a class="hover:underline" href="/data-protection/">Data protection</a></span>
+      <span>© {year} MSDEVBUILD · {section.name}</span>
+      <span class="flex flex-wrap gap-4"><a class="hover:underline" href={section.href}>{section.name === 'Home' ? 'Home' : `${section.name} home`}</a><a class="hover:underline" href="/sitemap/">Site map</a><a class="hover:underline" href="/privacy/">Privacy</a><a class="hover:underline" href="/data-protection/">Data protection</a></span>
     </div>
     <p class="px-4 pb-4 text-xs text-muted sm:px-6">{BRAND.independence}</p>
   </footer>
@@ -28,7 +34,9 @@ const { compact = false } = Astro.props as { compact?: boolean };
       <p class="mb-2 font-semibold">Sites</p>
       <ul class="space-y-1.5 text-muted">
         <li><a class="hover:underline" href="/">Home</a></li>
+        <li><a class="hover:underline" href="/python/">Python</a></li>
         <li><a class="hover:underline" href="/system-design/">System Design</a></li>
+        <li><a class="hover:underline" href="/ai/">AI</a></li>
         <li><a class="hover:underline" href={BRAND.azure}>Azure</a></li>
         <li><a class="hover:underline" href={BRAND.blog}>Blog</a></li>
       </ul>

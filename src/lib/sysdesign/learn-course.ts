@@ -15,9 +15,9 @@ export function sdLearnCourse(d: SdDomain): LearnCourse {
     title: `${d.code} ${d.title}`,
     href: x,
     progressHref: `${x}learn/`,
-    learner: { icon: '🧭', name: 'System designer' },
-    toolsTitle: 'Practice & playground',
-    toolsMeta: 'Playground, exam, certificate',
+    learner: hubOf(d).href.startsWith('/ai/') ? { icon: '🌱', name: 'AI Starter' } : { icon: '🧭', name: 'System designer' },
+    toolsTitle: hubOf(d).href.startsWith('/system-design/') ? 'Practice & playground' : 'Tools',
+    toolsMeta: hubOf(d).href.startsWith('/system-design/') ? 'Playground, exam, certificate' : 'Dashboard and live tools',
     final: d.exam ? { href: `${x}exam/`, label: 'Exam' } : { href: `${x}learn/`, label: 'Dashboard' },
     tools: [
       { icon: '📊', label: 'Learning dashboard', href: `${x}learn/` },
@@ -59,14 +59,14 @@ export function sdLearnChrome(d: SdDomain) {
         { icon: '🗂️', label: 'All lessons', href: `${x}learn/#curriculum`, desc: `${lessons.length} lessons in order, with your progress` },
         ...lessons.map((r, i) => ({ icon: String(i + 1), label: r.lesson.title, href: r.href, desc: `${r.lesson.minutes} min` })),
       ] },
-      ...(d.design ? [{ icon: '🎮', label: 'Playground', href: `${x}playground/` }] : []),
+      ...(d.design || d.tools?.some((t) => t.href === `${x}playground/`) ? [{ icon: '🎮', label: 'Playground', href: `${x}playground/` }] : []),
       ...(d.exam ? [{ icon: '⏱', label: 'Final exam', href: `${x}exam/` }] : []),
       { icon: '📚', label: 'Resources', items: [
         ...(d.exam ? [{ icon: '🏆', label: 'Certificate', href: `${x}certificate/`, desc: 'Pass the final exam, download a verifiable certificate' }] : []),
         { icon: d.hub ? '🏛️' : '📱', label: hubOf(d).label, href: hubOf(d).href, desc: d.hub ? 'All topics' : 'All domains' },
-        { icon: '🏛️', label: 'System Design hub', href: '/system-design/', desc: 'Fundamentals, patterns, case studies' },
+        ...(hubOf(d).href.startsWith('/system-design/') ? [{ icon: '🏛️', label: 'System Design hub', href: '/system-design/', desc: 'Fundamentals, patterns, case studies' }] : []),
       ] },
     ],
-    exit: { label: 'Exit to System Design', href: hubOf(d).href },
+    exit: { label: `Exit to ${hubOf(d).href.startsWith('/system-design/') ? 'System Design' : hubOf(d).label}`, href: hubOf(d).href },
   };
 }
