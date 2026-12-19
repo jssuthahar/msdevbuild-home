@@ -8,6 +8,7 @@ import { flagOf, nameOf } from '@msdevbuild/config/country';
 import type { PublicProfile } from './public-profile';
 import { coverCss, currentRole, httpsOnly, parseAchievements, parseSkills, place } from './pro';
 import { earnedBadges } from './badges';
+import { verifiedBy } from './verified';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -25,7 +26,7 @@ export function memberCard(p: PublicProfile, i = 0): string {
   return `<li class="mc-li" style="--i:${i}" data-member data-user="${esc(p.username)}" data-search="${esc(search)}" data-country="${esc(p.country)}" data-skills="${esc(skills.map((s) => s.toLowerCase()).join('|'))}" data-badges="${badges}" data-cert="${certs > 0 ? '1' : ''}" data-updated="${esc(p.updatedAt)}" data-name="${esc(p.name.toLowerCase())}">
   <a class="mc" href="/u/${esc(p.username)}/">
     <span class="mc-cover" style="background:${esc(coverCss(p.cover))}" aria-hidden="true"></span>
-    <span class="mc-top"><span class="mc-avatar">${photo ? `<img src="${esc(photo)}" alt="" width="64" height="64" loading="lazy" referrerpolicy="no-referrer">` : `<span>${esc(p.name.charAt(0).toUpperCase())}</span>`}${certs > 0 ? '<span class="mc-tick" title="Holds an MSDEVBUILD certificate"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ''}</span></span>
+    <span class="mc-top"><span class="mc-avatar">${photo ? `<img src="${esc(photo)}" alt="" width="64" height="64" loading="lazy" referrerpolicy="no-referrer">` : `<span>${esc(p.name.charAt(0).toUpperCase())}</span>`}${verifiedBy(p).length ? '<span class="mc-tick" role="img" aria-label="Verified by MSDEVBUILD results" title="Verified by MSDEVBUILD results"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : ''}</span></span>
     <span class="mc-body">
       <span class="mc-name"><span class="mc-name-t">${letters}</span>${p.country ? `<span class="mc-flag" title="${esc(nameOf(p.country))}">${flagOf(p.country)}</span>` : ''}</span>
       <span class="mc-role">${esc(role)}</span>

@@ -92,6 +92,13 @@ from published fields only, with no AI service. When the profile lacks an answer
 member's own question and answer wins over the built-in answers. Microsoft exams it suggests are in
 `EXAMS`: keep them to exams that are not retired and have a live MSDEVBUILD course.
 
+## Verified by MSDEVBUILD results
+
+One rule, `verifiedBy()` in `src/lib/verified.ts`: an MSDEVBUILD certificate, or every lesson of one course. It drives
+the line on `/u/{name}`, the tick on member cards, the card on `/profile/`, Nimbus and "How to get verified"
+(`/u/#verified`). Passing a mock exam alone does not count until the certificate is claimed. It is not an identity
+check, and because exams run in the browser it must never be described as proof for a third party.
+
 ## Start from a resume or LinkedIn PDF
 
 The guided setup reads a PDF, .docx, text file or pasted text in the browser (`src/lib/cv-read.ts`, pdf.js

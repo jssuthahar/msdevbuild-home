@@ -24,6 +24,7 @@ import { badges as allBadges, medalSvg, badgePath, BADGE_AREAS, type BadgeArea }
 import { memberProgress } from './member-progress';
 import { runningStreak } from './python/progress';
 import { parseExtra } from './nimbus-extra';
+import { VERIFIED_MEANS, verifiedBy } from './verified';
 import { parseProjects, projectTech, type Project } from './projects';
 import { certGroups, certState, certVerifiable, parseCerts, PROVIDERS, type Cert } from './certifications';
 import { chipsFor } from './nimbus-profile';
@@ -165,14 +166,14 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
 </details>`;
 
   const line = valueLine(p);
-  const verified = certN > 0 || prog.completed > 0;
+  const verified = verifiedBy(p);
   const hero = `
 <header class="pf-hero" style="--pf-accent:${accent};--pf-cover:${coverCss(p.cover)}">
   <div class="pf-wrap pf-hero-grid">
     <div class="pf-hero-text">
       <p class="pf-kicker pf-in" style="--d:0">${esc([cur?.role, cur?.org].filter(Boolean).join(' · ') || 'MSDEVBUILD member')}${edit(o, 'intro')}</p>
       <h1 class="pf-name" aria-label="${esc(p.name)}">${nameParts.length > 1 ? `<span class="pf-name-a">${letters(nameParts.slice(0, -1).join(' '))}</span> <span class="pf-name-b">${letters(nameParts.at(-1)!, nameParts.slice(0, -1).join(' ').length + 1)}</span>` : letters(p.name)}</h1>
-      ${verified ? `<p class="pf-tickline pf-in" style="--d:1">${TICK} Verified by MSDEVBUILD results</p>` : ''}
+      ${verified.length ? `<details class="pf-ver pf-in" style="--d:1"><summary class="pf-tickline">${TICK} Verified by MSDEVBUILD results <span class="pf-ver-i">What is this?</span></summary><div><ul>${verified.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}${verified.length > 4 ? `<li>and ${verified.length - 4} more</li>` : ''}</ul><p>${VERIFIED_MEANS} <a href="/u/#verified">How to get verified</a></p></div></details>` : o.owner ? '<p class="pf-tickline pf-unver pf-in" style="--d:1"><span>Not verified yet.</span> <a href="/u/#verified">See how to get verified <span aria-hidden="true">→</span></a></p>' : ''}
       ${line ? `<p class="pf-headline pf-in" style="--d:2">${esc(line)}</p>` : ''}
       ${bioLead ? `<p class="pf-lede pf-in" style="--d:3">${esc(bioLead)}</p>` : ''}
       <div class="pf-meta pf-in" style="--d:4">

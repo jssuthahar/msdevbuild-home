@@ -9,6 +9,7 @@ import type { PublicProfile } from './public-profile';
 import { badges, earnedBadges } from './badges';
 import { memberProgress, type TrackProgress } from './member-progress';
 import { parseExtra, shownAnswers } from './nimbus-extra';
+import { VERIFIED_HOW, VERIFIED_MEANS, verifiedBy, verifiedNext } from './verified';
 import { certState, parseCerts, providerName } from './certifications';
 import { parseProjects } from './projects';
 import { AZURE, achievementPct, careerYears, duration, parseAchievements, parseRoles, parseSchools, parseSkills, place, range, shortLinks, skillProofs, strength, summarySentence, trackedLinkedIn } from './pro';
@@ -219,6 +220,15 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
       list: [...pick.slice(0, 8).map((x) => `${x.name} (${providerName(x)}${state[certState(x)]})`), ...(pick.length > 8 ? [`and ${pick.length - 8} more on the profile`] : []),
         ...(own && pick === certs ? [`Plus ${s(own, 'MSDEVBUILD course certificate')}`] : []), `Added by ${owner ? 'you' : first}. Open a link to check it with the issuer.`],
       links: pick.filter((x) => x.url && certState(x) !== 'expired').slice(0, 3).map((x) => ({ label: x.name, href: x.url })), chips: chipsFor(p, owner).slice(0, 2),
+    };
+  }
+  if (/\bverif(y|ied|ication)\b/.test(q)) {
+    const why = verifiedBy(p);
+    const step = verifiedNext(p);
+    return {
+      text: why.length ? `${who} ${owner ? 'are' : 'is'} verified by MSDEVBUILD results:` : `${who} ${owner ? 'are' : 'is'} not verified yet. The tick appears by itself after one of these:`,
+      list: [...(why.length ? why.slice(0, 5) : VERIFIED_HOW), VERIFIED_MEANS],
+      links: [...(owner && !why.length ? [{ label: step.text, href: step.href }] : []), { label: 'How to get verified', href: '/u/#verified' }], chips: chipsFor(p, owner).slice(0, 2),
     };
   }
   if (/achiev|badge|award|certif|credential|exam|passed/.test(q)) {

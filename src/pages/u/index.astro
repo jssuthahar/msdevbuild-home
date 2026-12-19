@@ -12,6 +12,7 @@ import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles } from '../../lib/public-profile';
 import { parseSkills } from '../../lib/pro';
 import { earnedBadges } from '../../lib/badges';
+import { VERIFIED_HOW, VERIFIED_MEANS } from '../../lib/verified';
 // Only members who allow search engines are listed here (the rest are reachable by link only).
 const all = await listPublicProfiles();
 // The browser asks for profiles changed after this, so new members show before the next build.
@@ -97,6 +98,19 @@ const schema = [{
         </>
       )}
     </section>
+
+    {/* Outside the list: the sticky search bar must not cover it. */}
+    <section id="verified" class="mx-auto max-w-6xl px-4 pb-16 sm:px-6" style="scroll-margin-top: calc(var(--header-h) + 1rem)" aria-labelledby="ver-h">
+      <h2 id="ver-h" class="text-2xl font-bold">How to get verified</h2>
+      <p class="mt-2 text-muted">Profiles with “Verified by MSDEVBUILD results” earned it. It is free and appears by itself, with no application.</p>
+      <ol class="mt-4 list-decimal space-y-1 pl-5">
+        <li><a class="text-accent underline" href="/profile/">Create your profile</a> and publish it.</li>
+        <li>{VERIFIED_HOW[0]}. {VERIFIED_HOW[1]}.</li>
+        <li>Open <a class="text-accent underline" href="/profile/">your profile</a> once while signed in. Your result is added and the tick appears.</li>
+      </ol>
+      <p class="mt-3 max-w-3xl text-sm text-muted">{VERIFIED_MEANS}</p>
+      <a class="btn btn-outline btn-sm mt-4" href="/courses/">Choose a free course</a>
+    </section>
   </div>
 </BaseLayout>
 
@@ -162,7 +176,7 @@ const schema = [{
       flags.forEach((f) => p.set(f, '1'));
       if (sort.value !== 'badges') p.set('sort', sort.value);
       const qs = p.toString();
-      history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
+      history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
     }
 
     let t = 0;

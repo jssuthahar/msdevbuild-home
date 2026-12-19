@@ -204,6 +204,10 @@ const courses = Object.fromEntries([
             <div class="pp-meter mt-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-meter><i></i></div>
             <ul class="ed-checks" data-checks></ul>
           </section>
+          <section class="ed-card" data-verified aria-labelledby="ver-h">
+            <h2 id="ver-h" class="ed-h">Verified by MSDEVBUILD</h2>
+            <div class="text-sm" data-ver-body></div>
+          </section>
           <section class="ed-card" data-share-tools hidden>
             <h2 class="ed-h">Share</h2>
             <a class="btn btn-outline btn-sm w-full" data-view target="_blank" rel="noopener">View my public profile ↗</a>
@@ -246,6 +250,7 @@ const courses = Object.fromEntries([
     type Role, type School, type Achievement, type CourseInfo,
   } from '../lib/pro';
   import { pythonAchievements, mergeAchievements, hiddenKeys, setHidden } from '../lib/python/achievements';
+  import { VERIFIED_HOW, verifiedBy, verifiedNext } from '../lib/verified';
   import { EXTRA_LIMITS, parseExtra, serializeExtra, type OwnAnswer } from '../lib/nimbus-extra';
   import { PROJECT_LIMITS as PL, parseProjects, serializeProjects, projectProblem, type Project } from '../lib/projects';
   import { CERT_LIMITS as CL, PROVIDERS, parseCerts, serializeCerts, certProblem, providerOfLink, type Cert } from '../lib/certifications';
@@ -350,10 +355,25 @@ const courses = Object.fromEntries([
       li.append(a);
       return li;
     }));
+    paintVerified();
     for (const [k, text] of Object.entries(problems())) if (!(k === 'certs' && certsLost) && $(`[data-status="${k}"]`).textContent !== text) status(k, text, text ? 'bad' : '');
     $('[data-count="bio"]').textContent = `${el('bio').value.length}/500`;
     $('[data-count="skills"]').textContent = `${skills.length}/15`;
     $<HTMLElement>('[data-cover-preview]').style.background = coverCss(radio('cover').value);
+  }
+
+  function paintVerified() {
+    const p = draft();
+    const why = verifiedBy(p);
+    const next = verifiedNext(p);
+    const make = (tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+    const link = (text: string, href: string) => { const a = make('a', text, 'text-accent underline') as HTMLAnchorElement; a.href = href; return a; };
+    const ul = make('ul', '', 'mt-2 space-y-1');
+    ul.append(...(why.length ? why.map((x) => make('li', `✓ ${x}`)) : VERIFIED_HOW.map((x) => make('li', `${x}.`))));
+    const foot = make('p', '', 'mt-2');
+    if (!why.length) foot.append(link(next.text, next.href), ' · ');
+    foot.append(link('How it works', '/u/#verified'));
+    $('[data-ver-body]').replaceChildren(make('p', why.length ? `✓ ${published ? 'Your profile is verified.' : 'You are verified. Publish your profile to show it.'}` : 'Not verified yet. To get the tick:', 'font-semibold'), ul, foot);
   }
 
   function paintUser(h: Hint) {
@@ -756,7 +776,7 @@ const courses = Object.fromEntries([
       dirty = false;
       status('public', `Live at msdevbuild.com/u/${published.username}. Search engines pick up new profiles within days.`, 'good');
       status('save', '');
-      paintPublicState(); void checkUsername();
+      paintPublicState(); paintVerified(); void checkUsername();
     } catch (err) { explain(err, 'public'); }
     btn.disabled = false;
   });

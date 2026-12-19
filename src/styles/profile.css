@@ -82,6 +82,16 @@
 
 /* Verified line, progress frame */
 .pf-tickline { display: flex; align-items: center; gap: .45rem; margin: 1rem 0 0; font-size: .9rem; font-weight: 650; }
+.pf-ver summary { width: fit-content; flex-wrap: wrap; cursor: pointer; list-style: none; }
+.pf-ver summary::-webkit-details-marker { display: none; }
+.pf-ver-i { font-weight: 500; font-size: .82rem; color: var(--pf-mute); text-decoration: underline; text-underline-offset: 3px; }
+.pf-ver > div { max-width: 34rem; margin-top: .6rem; padding: .8rem 1rem; border: 1px solid var(--pf-line); border-radius: .6rem; background: var(--bg); font-size: .88rem; }
+.pf-ver ul { margin: 0; padding: 0; list-style: none; }
+.pf-ver li::before { content: '✓ '; font-weight: 800; }
+.pf-ver > div p { margin: .5rem 0 0; color: var(--pf-mute); }
+.pf-ver a, .pf-unver a { color: var(--pf-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pf-unver { flex-wrap: wrap; }
+.pf-unver span:first-child { color: var(--pf-mute); }
 .pf-frame { position: absolute; inset: -12px; border-radius: 1.2rem; padding: 3px; background: conic-gradient(from 0deg, #2b9bf0 calc(var(--p, 0) * 1%), var(--pf-line) 0); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
 /* Main action */
@@ -406,7 +416,7 @@ html[data-pf-stick] #nimbus { margin-bottom: 64px; }
 /* ---------- Print = CV ("Download CV" prints; the browser saves as PDF) ---------- */
 @media print {
   @page { margin: 14mm 14mm 16mm; }
-  .site-header, footer, #nimbus, .pf-owner-wrap, [data-share], .pf-actions, .pf-edit, .pf-ask, .pf-closing, .pf-join, .pf-stick, .pf-nudge, .pf-frame, .pf-locked, .pf-tabs, .pf-badge-foot a, .pf-hero::before, .pp-toast, .pf-note { display: none !important; }
+  .site-header, footer, #nimbus, .pf-owner-wrap, [data-share], .pf-actions, .pf-edit, .pf-ask, .pf-closing, .pf-join, .pf-stick, .pf-nudge, .pf-ver > div, .pf-ver-i, .pf-unver, .pf-frame, .pf-locked, .pf-tabs, .pf-badge-foot a, .pf-hero::before, .pp-toast, .pf-note { display: none !important; }
   body, .pf-page { background: #fff !important; color: #000 !important; }
   .pf { --pf-mute: #444; --pf-line: #ccc; font-size: 10pt; }
   .pf-wrap { width: 100%; padding: 0; }
