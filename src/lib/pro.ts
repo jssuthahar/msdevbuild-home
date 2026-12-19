@@ -128,6 +128,27 @@ export const serializeAchievements = (l: Achievement[]) => fit(l, PRO_LIMITS.ach
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtMonth = (m?: string) => (!m ? '' : m.length === 4 ? m : `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ''} ${m.slice(0, 4)}`.trim());
+/** What a member types for a date, "Jan 2020", "01/2020", "2020-01" or "2020", as stored; null when it is not a date. */
+export function parseMonth(v: string): string | null {
+  const s = v.trim().toLowerCase();
+  if (!s || /^(present|now|current|today)$/.test(s)) return '';
+  const y = s.match(/\b(19|20)\d{2}\b/)?.[0];
+  if (!y) return null;
+  const rest = s.replace(y, '').replace(/[\s,./-]+/g, '');
+  if (!rest) return y;
+  const n = /^\d{1,2}$/.test(rest) ? Number(rest) : /^[a-z]{3,9}$/.test(rest) ? MONTHS.findIndex((m) => rest.startsWith(m.toLowerCase())) + 1 : 0;
+  return n >= 1 && n <= 12 ? `${y}-${String(n).padStart(2, '0')}` : null;
+}
+/** What the editor tells the member about jobs and schools that would not be saved as typed. */
+export function roleProblem(l: Role[]): string {
+  const i = l.findIndex((r) => !r.role.trim() && [r.org, r.type, r.start, r.end, r.location, r.summary].some((x) => x?.trim()));
+  if (i >= 0) return `${l[i].org.trim() || `Job ${i + 1}`} needs a title. Without one it is not saved.`;
+  return parseRoles(serializeRoles(l)).length < l.filter((r) => r.role.trim()).length ? 'Too much text: the last job is not saved. Shorten a description.' : '';
+}
+export function schoolProblem(l: School[]): string {
+  const i = l.findIndex((e) => !e.school.trim() && [e.degree, e.start, e.end].some((x) => x?.trim()));
+  return i >= 0 ? `${l[i].degree?.trim() || `School ${i + 1}`} needs a school name. Without one it is not saved.` : '';
+}
 export function duration(start: string, end: string) {
   if (!start) return '';
   const [sy, sm = '01'] = start.split('-');

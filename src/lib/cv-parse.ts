@@ -144,8 +144,9 @@ function findRoles(ls: Line[], countries: [string, string][]): Role[] {
     const after = ls[to + 1]?.t ?? '';
     const loc = isLocation(after, countries);
     if (loc && short(after)) { location = norm(after); to++; } else if (rest && isLocation(rest, countries)) location = rest;
-    const orgParts = org.split(/,\s+(?!(?:inc|ltd|llc|pte|pvt|sdn|co|corp)\b)/i);
-    if (orgParts.length > 1) { org = orgParts[0]; location ||= orgParts.slice(1).join(', '); }
+    const orgParts = org.split(/\s+\|\s+|,\s+(?!(?:inc|ltd|llc|pte|pvt|sdn|co|corp)\b)/i);
+    if (orgParts.length > 1) { org = orgParts[0]; const at2 = orgParts.slice(1).join(', '); if (!/[()\d:]/.test(at2)) location ||= at2; }
+    if (/[()\d:]/.test(location)) location = '';
     out.push({ role: clip(role || 'Role', 80), org: clip(org, 80), start: month(m[1]), end: month(m[2]), location: clip(location, 60), summary: '', from, to });
     used = to;
   }

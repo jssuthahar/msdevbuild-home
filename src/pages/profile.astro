@@ -97,6 +97,7 @@ const courses = Object.fromEntries([
           <section id="experience" class="ed-card" aria-labelledby="exp-h">
             <div class="ed-hrow"><h2 id="exp-h" class="ed-h">Experience</h2><button type="button" class="ed-add" data-add="role">+ Add role</button></div>
             <ol class="ed-rows" data-rows="role"></ol>
+            <p class="status" data-status="roles" role="status" aria-live="polite"></p>
             <p class="ed-empty" data-empty="role">No roles yet.</p>
           </section>
 
@@ -113,6 +114,7 @@ const courses = Object.fromEntries([
           <section id="education" class="ed-card" aria-labelledby="edu-h">
             <div class="ed-hrow"><h2 id="edu-h" class="ed-h">Education</h2><button type="button" class="ed-add" data-add="school">+ Add education</button></div>
             <ol class="ed-rows" data-rows="school"></ol>
+            <p class="status" data-status="schools" role="status" aria-live="polite"></p>
             <p class="ed-empty" data-empty="school">No education yet.</p>
           </section>
 
@@ -238,7 +240,7 @@ const courses = Object.fromEntries([
   import { getProfile, saveProfile, hint, type Hint, type Profile } from '@msdevbuild/config/account';
   import { FIRESTORE_REST } from '@msdevbuild/config/firebase';
   import { getPublicByUid, publishPublic, unpublishPublic, usernameOwner, usernameProblem, suggestUsername, type PublicProfile } from '../lib/public-profile';
-  import {
+  import { fmtMonth, parseMonth, roleProblem, schoolProblem,
     COVERS, coverCss, parseSkills, parseRoles, parseSchools, parseAchievements, serializeSkills, serializeRoles, serializeSchools,
     serializeAchievements, importAzureAchievements, strength, linkedInShareUrl, linkedInPost, linkedInAddCertUrl,
     type Role, type School, type Achievement, type CourseInfo,
@@ -268,6 +270,7 @@ const courses = Object.fromEntries([
   let found: Achievement[] = [];      // everything imported or already published
   let shown = new Set<string>();      // keys of achievements ticked to show
   let loadedFor = '';
+  let triedFor = '';
   let dirty = false;
   const achKey = (a: Achievement) => `${a.kind}:${a.exam}`;
   const draftKey = () => `msdb-pro-draft:${me?.uid}`;
@@ -277,9 +280,12 @@ const courses = Object.fromEntries([
   let certsLost = false;
   const certKey = () => `msdb-certs-draft:${me?.uid}`;
   const extraKey = () => `msdb-nimbus-draft:${me?.uid}`;
+  /** An answer under a suggested question uses that question. */
+  const askedIn = (i: number) => el(`h-q${i}`).value.trim() || (el(`h-a${i}`).value.trim() ? el(`h-q${i}`).placeholder : '');
+  QA.forEach((i) => el(`h-a${i}`).addEventListener('change', () => { el(`h-q${i}`).value = askedIn(i); }));
   const extraNow = () => serializeExtra({
     proud: el('h-proud').value,
-    qa: QA.map((i) => ({ q: el(`h-q${i}`).value, a: el(`h-a${i}`).value, ...(el(`h-n${i}`).checked ? { only: true as const } : {}) })), hideStreak: !el('h-streak').checked,
+    qa: QA.map((i) => ({ q: askedIn(i), a: el(`h-a${i}`).value, ...(el(`h-n${i}`).checked ? { only: true as const } : {}) })), hideStreak: !el('h-streak').checked,
   });
   /** An empty row starts as "only Nimbus": showing an answer on the page is the member's choice. */
   function setAnswers(qa: OwnAnswer[]) {
@@ -301,8 +307,8 @@ const courses = Object.fromEntries([
     if (certsLost) status('certs', 'Your certificates could not be published yet. They are kept in this browser: save again later.', 'bad');
     const lost = !!sent && !published?.nimbus;
     try { if (lost) localStorage.setItem(extraKey(), sent); else localStorage.removeItem(extraKey()); } catch { /* blocked */ }
-    const half = QA.some((i) => !!el(`h-q${i}`).value.trim() !== !!el(`h-a${i}`).value.trim());
-    status('nimbus', lost ? 'These details could not be published yet. They are kept in this browser: save again later.' : half ? 'A question needs both a question and an answer to show.' : '', lost || half ? 'bad' : '');
+    const half = QA.some((i) => !!el(`h-q${i}`).value.trim() && !el(`h-a${i}`).value.trim());
+    status('nimbus', lost ? 'These details could not be published yet. They are kept in this browser: save again later.' : half ? 'A question without an answer is not saved.' : '', lost || half ? 'bad' : '');
     return !lost && !certsLost;
   }
 
@@ -320,6 +326,15 @@ const courses = Object.fromEntries([
     };
   }
 
+  /** Entries that would not be saved as typed, by section. */
+  function problems(): Record<string, string> {
+    const date = (kind: string) => {
+      const i = document.querySelector<HTMLInputElement>(`[data-rows="${kind}"] [data-bad-date]`);
+      return i ? `${i.closest('label')!.querySelector('span')!.textContent!.replace(/ \(.*/, '')}: write the date like ${kind === 'cert' ? 'Jan 2025, with the month' : 'Jan 2020 or 2020'}.` : '';
+    };
+    return { roles: roleProblem(roles) || date('role'), schools: schoolProblem(schools) || date('school'), projects: projectProblem(projects), certs: certProblem(certs) || date('cert') };
+  }
+
   /* ---------------- painting ---------------- */
   function paintStrength() {
     const s = strength(draft());
@@ -335,9 +350,7 @@ const courses = Object.fromEntries([
       li.append(a);
       return li;
     }));
-    const wrong = projectProblem(projects);
-    if ($('[data-status="projects"]').textContent !== wrong) status('projects', wrong, wrong ? 'bad' : '');
-    if (!certsLost) { const bad = certProblem(certs); if ($('[data-status="certs"]').textContent !== bad) status('certs', bad, bad ? 'bad' : ''); }
+    for (const [k, text] of Object.entries(problems())) if (!(k === 'certs' && certsLost) && $(`[data-status="${k}"]`).textContent !== text) status(k, text, text ? 'bad' : '');
     $('[data-count="bio"]').textContent = `${el('bio').value.length}/500`;
     $('[data-count="skills"]').textContent = `${skills.length}/15`;
     $<HTMLElement>('[data-cover-preview]').style.background = coverCss(radio('cover').value);
@@ -375,7 +388,7 @@ const courses = Object.fromEntries([
       fields: [
         ['role', 'Title *', 'text', 80, 'Cloud engineer'], ['org', 'Company or organisation', 'text', 80, 'Contoso'],
         ['type', 'Type', 'text', 30, 'Full-time'], ['location', 'Location', 'text', 60, 'Kuala Lumpur · Hybrid'],
-        ['start', 'Start', 'month', 0, ''], ['end', 'End (leave empty if current)', 'month', 0, ''],
+        ['start', 'Start', 'month', 12, 'Jan 2020 or 2020'], ['end', 'End (leave empty if current)', 'month', 12, 'Jan 2020 or 2020'],
         ['summary', 'Description', 'textarea', 300, 'What you did and what changed because of it.'],
       ],
     },
@@ -394,7 +407,7 @@ const courses = Object.fromEntries([
       blank: (): School => ({ school: '', degree: '', start: '', end: '' }),
       fields: [
         ['school', 'School *', 'text', 80, 'University of Malaya'], ['degree', 'Degree, field of study', 'text', 100, 'BSc Computer Science'],
-        ['start', 'Start', 'month', 0, ''], ['end', 'End (or expected)', 'month', 0, ''],
+        ['start', 'Start', 'month', 12, 'Jan 2020 or 2020'], ['end', 'End (or expected)', 'month', 12, 'Jan 2020 or 2020'],
       ],
     },
     cert: {
@@ -403,7 +416,7 @@ const courses = Object.fromEntries([
       fields: [
         ['name', 'Certificate name *', 'text', CL.name, 'AZ-305: Azure Solutions Architect Expert'], ['provider', 'Provider *', 'select', 0, ''],
         ['other', 'Issued by *', 'text', CL.other, 'Scrum.org'], ['url', 'Certificate or Credly link', 'text', CL.link, 'https://www.credly.com/badges/…'],
-        ['issued', 'Issued', 'month', 0, ''], ['expires', 'Expires (leave empty if it does not)', 'month', 0, ''],
+        ['issued', 'Issued', 'month', 12, 'Jan 2025'], ['expires', 'Expires (leave empty if it does not)', 'month', 12, 'Jan 2027'],
         ['id', 'Credential ID', 'text', CL.id, ''],
       ],
     },
@@ -432,13 +445,21 @@ const courses = Object.fromEntries([
         const span = document.createElement('span'); span.textContent = label;
         const input = document.createElement(type === 'textarea' || type === 'select' ? type : 'input') as HTMLInputElement;
         if (type === 'select') (input as unknown as HTMLSelectElement).append(new Option('Choose a provider', ''), ...Object.entries(PROVIDERS).map(([id, v]) => new Option(v.label, id)));
-        else if (type !== 'textarea') input.type = type;
+        // A month picker shows nothing for a year on its own, so dates are typed.
+        else if (type !== 'textarea') input.type = 'text';
         input.dataset.k = key;
         if (max) input.maxLength = max;
         if (ph) input.placeholder = ph;
         if (type === 'textarea') (input as unknown as HTMLTextAreaElement).rows = 3;
-        input.value = item[key] ?? '';
-        input.addEventListener('input', () => { item[key] = input.value; if (kind === 'cert') certHelp(li, item, key); touch(); });
+        const date = type === 'month';
+        input.value = date ? fmtMonth(item[key]) : item[key] ?? '';
+        if (date) input.addEventListener('change', () => { const v = parseMonth(input.value); if (v !== null) input.value = fmtMonth(v); });
+        input.addEventListener('input', () => {
+          const v = date ? parseMonth(input.value) : input.value;
+          // A certificate date needs its month.
+          const bad = v === null || (date && kind === 'cert' && v.length === 4);
+          if (date) { input.toggleAttribute('data-bad-date', bad); input.setAttribute('aria-invalid', String(bad)); }
+          item[key] = bad ? '' : v; if (kind === 'cert') certHelp(li, item, key); touch(); });
         lab.append(span, input);
         grid.append(lab);
       }
@@ -616,11 +637,22 @@ const courses = Object.fromEntries([
     if (!me) { loadedFor = ''; return; }
     paintUser(me);
     if (!force && loadedFor === me.uid) return;
+    const again = dirty && triedFor === me.uid;
+    triedFor = me.uid;
     loadedFor = me.uid;
     status('save', 'Loading your profile…');
     try {
       const [p, pp] = await Promise.all([getProfile(), getPublicByUid(me.uid)]);
-      if (p) BASE.forEach((k) => { el(k).value = p[k] ?? ''; });
+      // No private copy yet, or sign-in still starting: show what is public, and load again once signed in.
+      const base = p?.updatedAt ? p : { ...p, ...(pp ?? {}) } as Partial<Profile>;
+      if (!p) loadedFor = '';
+      if (again) {
+        // The member started typing before sign-in was ready: fill only what is still empty.
+        BASE.forEach((k) => { if (!el(k).value) el(k).value = base[k] ?? ''; });
+        paintStrength(); status('save', 'Unsaved changes');
+        return;
+      }
+      if (p || pp) BASE.forEach((k) => { el(k).value = base[k] ?? ''; });
       published = pp;
       let local: Partial<PublicProfile> | null = null;
       try { local = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch { /* blocked */ }
@@ -632,12 +664,13 @@ const courses = Object.fromEntries([
       paintRows('role'); paintRows('project'); paintRows('school'); paintRows('cert'); paintSkills(); paintCerts(); paintPublicState(); paintStrength();
       status('save', ''); dirty = false;
       void checkUsername();
+      if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+      paintSetupLaunch();
+      if (!p) return;
       void syncAchievements(false).finally(() => {
         // First visit with a thin profile: offer the guided setup straight away.
         if (me && !loadSaved(me.uid).seen && strength(draft()).score < 60 && !location.hash) startSetup();
       });
-      paintSetupLaunch();
-      if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
     } catch {
       loadedFor = '';
       status('save', 'Could not load your profile. Check your connection and refresh.', 'bad');
@@ -645,8 +678,8 @@ const courses = Object.fromEntries([
   }
 
   function touch() { dirty = true; certsLost = false; paintStrength(); status('save', 'Unsaved changes'); }
-  form.addEventListener('input', touch);
-  form.addEventListener('change', touch);
+  // The fields join the form through form="f" and live outside it, so their events never reach it.
+  for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { if ((e.target as HTMLInputElement).form === form) touch(); });
   addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
 
   function explain(err: unknown, where: string) {
@@ -661,22 +694,27 @@ const courses = Object.fromEntries([
   }
 
   /* ---------------- save / publish ---------------- */
+  const unsaved = () => Object.values(problems()).filter(Boolean).join(' ');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $<HTMLButtonElement>('[data-save]');
-    btn.disabled = true; status('save', 'Saving…');
+    btn.disabled = true; addSkill(); status('save', 'Saving…');
     try {
       const saved = await saveProfile(Object.fromEntries(BASE.map((k) => [k, el(k).value])) as unknown as Profile);
       BASE.forEach((k) => { el(k).value = saved[k] ?? ''; });
       if (published) {
         const sent = extraNow();
         published = await publishPublic(draft(), published.username);
-        if (checkExtra(sent)) status('save', 'Saved. Your public profile is updated.', 'good');
+        const kept = checkExtra(sent);
+        if (kept && unsaved()) status('save', `Saved, except: ${unsaved()}`, 'bad');
+        else if (kept) status('save', 'Saved. Your public profile is updated.', 'good');
         else status('save', 'Saved, but some details could not be published yet. See the notes above.', 'bad');
       } else {
         try { localStorage.setItem(draftKey(), JSON.stringify(draft())); } catch { /* blocked */ }
-        status('save', 'Saved. Publish it to get your public profile link.', 'good');
+        status('save', unsaved() ? `Saved, except: ${unsaved()}` : 'Saved. Publish it to get your public profile link.', unsaved() ? 'bad' : 'good');
       }
+      // Saved answers move up over empty rows, as they will on the next visit.
+      if (!$('[data-status="nimbus"]').textContent) setAnswers(parseExtra(extraNow()).qa);
       dirty = false;
       paintPublicState(); paintStrength();
     } catch (err) { explain(err, 'save'); }
@@ -706,6 +744,7 @@ const courses = Object.fromEntries([
 
   $('[data-publish]').addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
+    addSkill();
     if (!(await checkUsername())) { el('username').focus(); return; }
     btn.disabled = true; status('public', published ? 'Updating…' : 'Publishing…');
     try {

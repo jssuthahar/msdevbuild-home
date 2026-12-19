@@ -204,6 +204,23 @@ export async function unpublishPublic(username: string) {
  * time (public list over REST, no key). A failure returns [] so a Firestore
  * hiccup never breaks a deploy; the 404 page renders new profiles live.
  */
+/**
+ * Profiles published or changed after `since` (an updatedAt value), newest first: what the built
+ * Community page does not know yet. Reads only those records, so a visit usually costs one read.
+ */
+export async function listChangedSince(since: string, max = 60): Promise<PublicProfile[]> {
+  const field = { fieldPath: 'updatedAt' };
+  const r = await fetch(`${FIRESTORE_REST}:runQuery`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'publicProfiles' }], orderBy: [{ field, direction: 'DESCENDING' }], limit: max,
+      where: { fieldFilter: { field, op: 'GREATER_THAN', value: { timestampValue: since } } },
+    } }),
+  });
+  if (!r.ok) throw new Error(`changed ${r.status}`);
+  return ((await r.json()) as any[]).filter((x) => x.document).map((x) => fromDoc(x.document)).filter((p) => USERNAME_RE.test(p.username) && !!p.name.trim());
+}
+
 export async function listPublicProfiles(max = 2000): Promise<PublicProfile[]> {
   const out: PublicProfile[] = [];
   let pageToken = '';

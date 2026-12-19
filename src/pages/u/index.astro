@@ -13,7 +13,10 @@ import { listPublicProfiles } from '../../lib/public-profile';
 import { parseSkills } from '../../lib/pro';
 import { earnedBadges } from '../../lib/badges';
 // Only members who allow search engines are listed here (the rest are reachable by link only).
-const people = (await listPublicProfiles()).filter((p) => p.searchable !== 'no');
+const all = await listPublicProfiles();
+// The browser asks for profiles changed after this, so new members show before the next build.
+const builtTo = all.map((p) => p.updatedAt ?? '').sort().at(-1) ?? '';
+const people = all.filter((p) => p.searchable !== 'no');
 const sorted = [...people].sort((a, b) => earnedBadges(b).length - earnedBadges(a).length || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
 const countries = [...people.reduce((m, p) => (p.country ? m.set(p.country, (m.get(p.country) ?? 0) + 1) : m), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
 const skillCount = new Map<string, { label: string; n: number }>();
@@ -35,7 +38,7 @@ const schema = [{
     <section class="mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
       <p class="eyebrow text-accent">Community</p>
       <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">People learning and building with MSDEVBUILD</h1>
-      <p class="mt-4 max-w-2xl text-lg text-muted">
+      <p class="mt-4 max-w-2xl text-lg text-muted" data-ms-intro>
         {people.length > 0 ? `${people.length} member${people.length > 1 ? 's' : ''}${countries.length ? ` in ${countries.length} countr${countries.length > 1 ? 'ies' : 'y'}` : ''}, with verified badges and certificates.` : 'Everyone here chose to share a public profile.'} Find people by skill, role or place.
       </p>
       <div class="mt-6 flex flex-wrap gap-3">
@@ -80,7 +83,7 @@ const schema = [{
             <div class="ms-meta"><span role="status" aria-live="polite" data-ms-count></span><button type="button" class="ms-clear" data-ms-clear hidden>Clear all</button></div>
           </form>
 
-          <ul class="mc-grid mt-6" data-ms-list>
+          <ul class="mc-grid mt-6" data-ms-list data-built-to={builtTo}>
             {sorted.map((p, i) => <MemberCard p={p} i={i} />)}
           </ul>
           <div class="ms-empty" data-ms-empty hidden><b>No one matches that yet.</b>Try a different skill or country, or <a class="text-accent underline" href="/profile/#public">be the first with your profile</a>.</div>
@@ -107,7 +110,7 @@ const schema = [{
     const empty = document.querySelector<HTMLElement>('[data-ms-empty]')!;
     const count = form.querySelector<HTMLElement>('[data-ms-count]')!;
     const clear = form.querySelector<HTMLButtonElement>('[data-ms-clear]')!;
-    const items = [...list.querySelectorAll<HTMLElement>('[data-member]')];
+    let items = [...list.querySelectorAll<HTMLElement>('[data-member]')];
     const flags = new Set<string>();
     let skill = '';
 
@@ -178,5 +181,36 @@ const schema = [{
       if (e.key === '/' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); q.focus(); }
     });
     apply();
+
+    /** Members who joined, changed or left the list since this page was built. */
+    async function addNew() {
+      const since = list.dataset.builtTo;
+      if (!since) return;
+      const { listChangedSince } = await import('../../lib/public-profile');
+      const changed = await listChangedSince(since);
+      if (!changed.length) return;
+      const [{ memberCard }, { flagOf, nameOf }] = await Promise.all([import('../../lib/member-card'), import('@msdevbuild/config/country')]);
+      for (const p of changed) {
+        const old = items.find((li) => li.dataset.user === p.username);
+        if (p.searchable === 'no') { old?.remove(); continue; }
+        const box = document.createElement('template');
+        box.innerHTML = memberCard(p);
+        const li = box.content.firstElementChild!;
+        if (old) old.replaceWith(li); else list.append(li);
+      }
+      items = [...list.querySelectorAll<HTMLElement>('[data-member]')];
+      // Countries: the filter's numbers, and any country that is new.
+      const n = new Map<string, number>();
+      for (const li of items) if (li.dataset.country) n.set(li.dataset.country, (n.get(li.dataset.country) ?? 0) + 1);
+      const chosen = country.value || (u.get('country') ?? '').toUpperCase();
+      country.length = 1;
+      [...n].sort((a, b) => b[1] - a[1]).forEach(([cc, k]) => country.add(new Option(`${flagOf(cc)} ${nameOf(cc)} (${k})`, cc)));
+      country.value = n.has(chosen) ? chosen : '';
+      const intro = document.querySelector<HTMLElement>('[data-ms-intro]');
+      if (intro) intro.textContent = intro.textContent!.trim().replace(/^\d+ members?( in \d+ countr(y|ies))?/, `${items.length} member${items.length === 1 ? '' : 's'}${n.size ? ` in ${n.size} countr${n.size === 1 ? 'y' : 'ies'}` : ''}`);
+      apply();
+    }
+    // Without a connection the built list stays as it is.
+    void addNew().catch(() => {});
   }
 </script>

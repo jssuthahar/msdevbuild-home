@@ -189,9 +189,11 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
   let ownHeadline = !!a.headline.trim();
   let ownBio = a.bio.trim().length >= 80;
 
+  /** Their own "Open to" text stays unless they change the choices here. */
+  const openTo = () => (cur.openTo && a.goals.join() === goalIds.join() ? cur.openTo : openToText(a.goals));
   const preview = (): PublicProfile => ({
     ...cur, name: a.name, headline: a.headline || draftHeadline(a), bio: a.bio || draftBio(a, input.achievements, a.tone),
-    photo: a.showPhoto ? input.photo : '', city: a.city, country: a.country, openTo: openToText(a.goals),
+    photo: a.showPhoto ? input.photo : '', city: a.city, country: a.country, openTo: openTo(),
     skills: serializeSkills(a.skills), linkedin: a.linkedin, github: a.github, website: a.website, cover: a.cover, username: a.username,
     experience: a.title ? serializeRoles([{ ...(now ?? { start: '', end: '' }), role: a.title, org: a.org }, ...roles.filter((r) => r !== now)]) : cur.experience,
     certifications: serializeCerts(certs),
