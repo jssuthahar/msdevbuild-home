@@ -58,15 +58,15 @@ or yesterday (UTC).
 If Firestore refuses the field, because the rules are older than the site, the profile is published
 without it.
 
-## Hiring details and Ask Nimbus
+## Extra answers for Ask Nimbus
 
-`publicProfiles/{uid}.nimbus`: JSON, 4,000 characters at most (`src/lib/hiring.ts`):
+`publicProfiles/{uid}.nimbus`: JSON, 4,000 characters at most (`src/lib/nimbus-extra.ts`):
 
 ```ts
-{ mode, notice, relocate, languages, proud, qa: [{ q, a }] /* up to 4 */, hideStreak }
+{ proud, qa: [{ q, a }] /* up to 4 */, hideStreak }
 ```
 
-Members edit it at `/profile/#hiring`. Nimbus (`src/lib/nimbus-profile.ts`) answers on profile pages
+Members edit it at `/profile/#answers`. Nimbus (`src/lib/nimbus-profile.ts`) answers on profile pages
 from published fields only, with no AI service. When the profile lacks an answer it says so. A
 member's own question and answer wins over the built-in answers. Microsoft exams it suggests are in
 `EXAMS`: keep them to exams that are not retired and have a live MSDEVBUILD course.

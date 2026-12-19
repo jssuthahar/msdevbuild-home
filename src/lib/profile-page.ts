@@ -21,7 +21,7 @@ import {
 import { badges as allBadges, medalSvg, badgePath, BADGE_AREAS, type BadgeArea } from './badges';
 import { memberProgress } from './member-progress';
 import { runningStreak } from './python/progress';
-import { hiringFacts, parseHiring } from './hiring';
+import { parseExtra } from './nimbus-extra';
 import { chipsFor } from './nimbus-profile';
 import { cardSvg, vcard, profileUrl, qrPath } from './visiting-card';
 
@@ -94,7 +94,7 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
   const certN = ach.filter((a) => a.kind === 'cert').length;
   const years = careerYears(roles);
   const prog = memberProgress(p);
-  const hiring = parseHiring(p.nimbus);
+  const extra = parseExtra(p.nimbus);
   const contact = shortLinks(p)[0];
   const accent = (COVERS[p.cover ?? ''] ?? COVERS.azure).css.match(/#[0-9a-f]{6}/i)?.[0] ?? '#0078d4';
   const bioLead = p.bio.match(/^[\s\S]{20,240}?[.!?](?=\s|$)/)?.[0] ?? (p.bio.length <= 240 ? p.bio : '');
@@ -169,18 +169,17 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
   </div>
 </header>`;
 
-  /* ---------- ask nimbus + hiring facts ---------- */
+  /* ---------- ask nimbus ---------- */
   const asks = chipsFor(p, false).slice(0, 4);
-  const facts: [string, string][] = [...(p.openTo ? [['Open to', p.openTo] as [string, string]] : []), ...hiringFacts(hiring)];
   const ask = `
 <section class="pf-ask" aria-labelledby="ask-h">
-  <div class="pf-wrap"><div class="pf-ask-card${facts.length || o.owner ? ' pf-ask-two' : ''}">
+  <div class="pf-wrap"><div class="pf-ask-card">
     <div class="pf-ask-main">
       <div class="pf-ask-top"><span class="pf-ask-bot" data-nim-bot aria-hidden="true"></span><div><h2 id="ask-h">Ask Nimbus about ${esc(first)}</h2><p>Quick answers on skills, experience and fit, taken only from this profile.</p></div></div>
       <form class="pf-ask-form" data-nim-ask><label class="sr-only" for="pf-ask-q">Your question about ${esc(first)}</label><input id="pf-ask-q" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Does ${esc(first)} know ${esc(skills[0] ?? 'Azure')}?"><button type="submit" class="pf-btn">Ask</button></form>
       <div class="pf-ask-chips">${asks.map((q) => `<button type="button" class="pf-chip" data-nimbus-open="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     </div>
-    ${facts.length || o.owner ? `<div class="pf-ask-side"><h3>Hiring details${o.owner ? ' <a class="pf-edit" href="/profile/#hiring">Edit</a>' : ''}</h3>${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${o.owner && !hiringFacts(hiring).length ? '<p class="pf-note">Add your notice period, work mode and your own answers, and Nimbus uses them with recruiters.</p>' : ''}</div>` : ''}
+    ${o.owner ? '<p class="pf-note">Nimbus can also use your own words. <a class="pf-edit" href="/profile/#answers">Add your answers</a></p>' : ''}
   </div></div>
 </section>`;
 
@@ -215,7 +214,7 @@ ${bioRest ? `<p class="pf-body">${esc(bioRest)}</p>` : ''}
   ${p.openTo ? `<div><dt>Interested in</dt><dd>${esc(p.openTo)}</dd></div>` : ''}
   ${where ? `<div><dt>Based in</dt><dd>${esc(where)}</dd></div>` : ''}
 </dl>
-${hiring.proud ? `<h3 class="pf-h3">Proudest work</h3><p class="pf-body">${esc(hiring.proud)}</p>` : ''}
+${extra.proud ? `<h3 class="pf-h3">Proudest work</h3><p class="pf-body">${esc(extra.proud)}</p>` : ''}
 ${highlights.length ? `<h3 class="pf-h3">Career highlights</h3><ol class="pf-highlights">${highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ol>` : ''}`);
 
   // Achievements: progress per learning track, then every badge (locked ones say how to unlock them).

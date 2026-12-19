@@ -88,10 +88,10 @@
 .pf-btn[href] { text-decoration: none; }
 .pf-frame { position: absolute; inset: -12px; border-radius: 1.2rem; padding: 3px; background: conic-gradient(from 0deg, #2b9bf0 calc(var(--p, 0) * 1%), var(--pf-line) 0); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
-/* Ask Nimbus card and hiring details */
+/* Ask Nimbus card */
 .pf-ask-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.6rem 3rem; padding: clamp(1.25rem, 3vw, 2.2rem); border: 1px solid color-mix(in srgb, #2b9bf0 35%, var(--pf-line)); border-radius: 1.2rem; background: linear-gradient(120deg, color-mix(in srgb, #0078d4 14%, var(--bg)), var(--bg) 65%); box-shadow: 0 30px 60px -40px rgb(0 60 130 / .6); }
 .pf-ask-top { display: flex; align-items: center; gap: 1rem; }
-.pf-ask-top h2, .pf-ask-top p, .pf-ask-side h3 { margin: 0; }
+.pf-ask-top h2, .pf-ask-top p { margin: 0; }
 .pf-ask-top h2 { font-size: clamp(1.3rem, 2.4vw, 1.7rem); font-weight: 750; letter-spacing: -.025em; line-height: 1.15; }
 .pf-ask-top p { margin-top: .3rem; color: var(--pf-mute); }
 .pf-ask-bot { flex: none; width: 64px; height: 64px; }
@@ -101,12 +101,6 @@
 .pf-ask-form input:focus-visible, .pf-claim input:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 1px; }
 .pf-ask-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .pf-ask-chips .pf-chip { text-align: left; }
-.pf-ask-side h3 { font-size: 1.02rem; font-weight: 700; }
-.pf-ask-side dl { margin: .6rem 0 0; }
-.pf-ask-side dl > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .8rem; padding: .5rem 0; border-top: 1px solid var(--pf-line); font-size: .92rem; }
-.pf-ask-side dt { color: var(--pf-mute); }
-.pf-ask-side dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-@media (min-width: 861px) { .pf-ask-two { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
 
 /* Invitation to create a profile */
 .pf-join { margin-top: clamp(2rem, 5vw, 4rem); padding: clamp(2.5rem, 6vw, 4.5rem) 0; background: linear-gradient(120deg, color-mix(in srgb, #0078d4 18%, var(--bg)), color-mix(in srgb, #4b3fc0 14%, var(--bg))); }

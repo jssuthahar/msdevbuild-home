@@ -15,7 +15,7 @@
  */
 import { FIREBASE, FIRESTORE_REST } from '@msdevbuild/config/firebase';
 import { cleanProfile, type Profile } from '@msdevbuild/config/account';
-import { parseHiring, serializeHiring } from './hiring';
+import { parseExtra, serializeExtra } from './nimbus-extra';
 import { load as loadProgress, runningStreak, streakValue } from './python/progress';
 
 export interface PublicProfile {
@@ -43,7 +43,7 @@ export interface PublicProfile {
   achievements?: string;
   /** "<days>@<last active day>" (src/lib/python/progress.ts streakValue). Added on publish. */
   streak?: string;
-  /** Hiring details and own Q&A, JSON (src/lib/hiring.ts). */
+  /** Extra answers for Ask Nimbus, JSON (src/lib/nimbus-extra.ts). */
   nimbus?: string;
   /** 'no' = noindex (the owner's choice). Default yes. */
   searchable?: 'yes' | 'no';
@@ -151,7 +151,7 @@ export async function publishPublic(input: PublicProfile, prev: string): Promise
     experience: (input.experience ?? '').length <= PRO_LIMITS.experience ? input.experience ?? '' : '',
     education: (input.education ?? '').length <= PRO_LIMITS.education ? input.education ?? '' : '',
     achievements: (input.achievements ?? '').length <= PRO_LIMITS.achievements ? input.achievements ?? '' : '',
-    streak: parseHiring(input.nimbus).hideStreak ? '' : bestStreak(input.streak), nimbus: serializeHiring(parseHiring(input.nimbus)),
+    streak: parseExtra(input.nimbus).hideStreak ? '' : bestStreak(input.streak), nimbus: serializeExtra(parseExtra(input.nimbus)),
     searchable: input.searchable === 'no' ? 'no' : 'yes',
   };
   if (username !== prev) {

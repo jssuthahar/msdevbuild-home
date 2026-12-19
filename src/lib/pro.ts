@@ -14,7 +14,7 @@
 import { badges as allBadges } from './badges';
 import type { PublicProfile } from './public-profile';
 import { PRO_LIMITS } from './public-profile';
-import { parseHiring } from './hiring';
+import { parseExtra } from './nimbus-extra';
 import { SD_TRACKS } from '../data/system-design/mobile/tracks';
 
 export const AZURE = 'https://azure.msdevbuild.com';
@@ -210,7 +210,7 @@ export function profileQa(p: PublicProfile, countryName: (c: string) => string):
   if (earned.length) out.push({ q: `What badges has ${first} earned?`, a: `${first} has earned ${earned.length} MSDEVBUILD badge${earned.length > 1 ? 's' : ''}: ${join(earned.map((b) => `${b.label} (${b.why.charAt(0).toLowerCase()}${b.why.slice(1)})`))}.` });
   if (where) out.push({ q: `Where is ${first} based?`, a: `${first} is based in ${where}.` });
   if (p.openTo) out.push({ q: `Is ${first} open to opportunities?`, a: `Yes. ${first} is open to: ${p.openTo}. Use the LinkedIn or GitHub links on this profile to get in touch.` });
-  out.push(...parseHiring(p.nimbus).qa);
+  out.push(...parseExtra(p.nimbus).qa);
   return out;
 }
 

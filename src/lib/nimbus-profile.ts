@@ -8,7 +8,7 @@
 import type { PublicProfile } from './public-profile';
 import { badges, earnedBadges } from './badges';
 import { memberProgress, type TrackProgress } from './member-progress';
-import { hiringFacts, parseHiring } from './hiring';
+import { parseExtra } from './nimbus-extra';
 import { AZURE, achievementPct, careerYears, duration, parseAchievements, parseRoles, parseSchools, parseSkills, place, range, shortLinks, strength, summarySentence } from './pro';
 
 export interface Reply { text: string; list?: string[]; links?: { label: string; href: string; sub?: string }[]; chips?: string[] }
@@ -116,7 +116,7 @@ export function chipsFor(p: PublicProfile, owner: boolean): string[] {
   if (owner) return ['What should I learn next?', 'What is missing on my profile?', 'How do I look to a recruiter?', 'Which badge is closest?'];
   return [`Summarise ${f} in 3 lines`, `Is ${f} a fit for an Azure AI role?`, `What has ${f} achieved on MSDEVBUILD?`,
     closestTrack(p) ? `Which track is ${f} closest to completing?` : `How do I contact ${f}?`, `What should ${f} learn next?`,
-    ...parseHiring(p.nimbus).qa.slice(0, 2).map((x) => x.q)];
+    ...parseExtra(p.nimbus).qa.slice(0, 2).map((x) => x.q)];
 }
 export function opening(p: PublicProfile, owner: boolean): Reply {
   if (!owner) return { text: `Ask me about ${firstNameOf(p)}'s skills, progress and experience.`, chips: chipsFor(p, false) };
@@ -133,11 +133,11 @@ function summary(p: PublicProfile, c: Ctx): Reply {
   const years = careerYears(roles);
   const earned = earnedBadges(p);
   const prog = memberProgress(p);
-  const h = parseHiring(p.nimbus);
+  const h = parseExtra(p.nimbus);
   const lines = [
     summarySentence(p, c.countryName),
     [years && `${s(years, 'year')} of experience${roles.length > 1 ? ` across ${roles.length} roles` : ''}`, earned.length && `${s(earned.length, 'MSDEVBUILD badge')}`, prog.tracks.length && `${s(prog.tracks.length, 'learning track')} started`].filter(Boolean).join(', '),
-    p.openTo ? `Open to ${p.openTo}${h.notice ? `. Notice period: ${h.notice}` : ''}` : h.proud ? `Proud of: ${h.proud}` : '',
+    p.openTo ? `Open to ${p.openTo}` : h.proud ? `Proud of: ${h.proud}` : '',
   ].filter(Boolean).map((x) => `${x.charAt(0).toUpperCase()}${x.slice(1).replace(/\.$/, '')}.`);
   const f = firstNameOf(p);
   return { text: `${f} in short:`, list: lines, links: contactLinks(p), chips: [`Is ${f} a fit for an Azure AI role?`, `What has ${f} achieved on MSDEVBUILD?`] };
@@ -155,7 +155,7 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
   const about = has(q, f) || /\b(he|she|they|his|her|hers|their|him|them|this person|this candidate|the candidate|this profile)\b/.test(q) || (owner && /\b(i|my|me)\b/.test(q));
   const site = /\b(msdevbuild|course|lesson|article|blog|what is|how to)\b/.test(q) && !about;
   const near = about || (!site && q.split(/\s+/).length <= 5);
-  const h = parseHiring(p.nimbus);
+  const h = parseExtra(p.nimbus);
   const roles = parseRoles(p.experience);
   const skills = parseSkills(p.skills);
   const who = owner ? 'You' : first;
@@ -173,11 +173,11 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
     if (/missing|improve|stronger|strength|complete my profile/.test(q)) {
       const st = strength(p);
       const todo = st.checks.filter((x) => !x.done);
-      const extra = hiringFacts(h).length ? [] : ['Add hiring details, so I can answer recruiters about notice period and work mode'];
+      const extra = h.qa.length ? [] : ['Add your own answers, so I can use your words with visitors'];
       const list = [...todo.map((x) => x.label), ...extra];
-      return list.length ? { text: `Your profile is ${st.score}% complete. Still to do:`, list, links: [{ label: 'Edit my profile', href: `/profile/#${todo[0]?.section ?? 'hiring'}` }] } : { text: 'Nothing is missing. Every section is complete, and so are your hiring details.' };
+      return list.length ? { text: `Your profile is ${st.score}% complete. Still to do:`, list, links: [{ label: 'Edit my profile', href: `/profile/#${todo[0]?.section ?? 'answers'}` }] } : { text: 'Nothing is missing. Every section is complete.' };
     }
-    if (/recruiter|summar|how do i look/.test(q)) { const r = summary(p, c); return { ...r, text: 'This is what I tell a recruiter:', links: [{ label: 'Add hiring details', href: '/profile/#hiring' }], chips: chipsFor(p, true).slice(0, 2) }; }
+    if (/recruiter|summar|how do i look/.test(q)) { const r = summary(p, c); return { ...r, text: 'This is what I tell a recruiter:', links: [{ label: 'Add your own answers', href: '/profile/#answers' }], chips: chipsFor(p, true).slice(0, 2) }; }
   }
   if (!near) return null;
 
@@ -204,14 +204,11 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
     const g = memberProgress(p);
     return g.tracks.length ? { text: `${whose.charAt(0).toUpperCase()}${whose.slice(1)} learning on MSDEVBUILD: ${g.overall}% of started tracks, level ${g.level.n} (${g.level.name}).`, list: g.tracks.slice(0, 6).map((t) => `${t.code} ${t.title}: ${t.completed} of ${t.total} lessons (${t.pct}%)`) } : { text: `${who} ${owner ? 'have' : 'has'} not started a learning track yet.` };
   }
-  if (/notice|when can|start date|join(ing)?\b|available from/.test(q)) return h.notice ? { text: `Notice period: ${h.notice}.`, links: contactLinks(p) } : missing('a notice period', 'hiring');
-  if (/remote|hybrid|on-?site|work mode|office/.test(q)) return h.mode ? { text: `Preferred work mode: ${h.mode}.`, links: contactLinks(p) } : missing('a work mode', 'hiring');
-  if (/relocat|move to|visa|sponsor/.test(q)) return h.relocate ? { text: `Relocation: ${h.relocate}.` } : missing('relocation details', 'hiring');
-  if (/salary|\bctc\b|pay\b|compensation|\brate\b/.test(q)) return missing('that', 'hiring');
-  if (/speak|spoken|languages? (do|does)|mother tongue|\blanguages\b/.test(q) && !/programming/.test(q)) return h.languages ? { text: `Languages: ${h.languages}.` } : missing('spoken languages', 'hiring');
-  if (/proud|best work|biggest/.test(q)) return h.proud ? { text: h.proud } : missing('your proudest work', 'hiring');
+  // Terms are between the member and the recruiter: only the member's own answers (above) cover them.
+  if (/notice|when can|start date|join(ing)?\b|available from|remote|hybrid|on-?site|work mode|office|relocat|move to|visa|sponsor|salary|\bctc\b|pay\b|compensation|\brate\b/.test(q)) return missing('that', 'answers');
+  if (/proud|best work|biggest/.test(q)) return h.proud ? { text: h.proud } : missing('your proudest work', 'answers');
   if (/contact|reach|message|email|phone|linkedin|connect|get in touch/.test(q)) { const l = contactLinks(p); return l.length ? { text: `You can reach ${owner ? 'you' : first} here. Email addresses are never shown on MSDEVBUILD.`, links: l } : missing('a contact link', 'links'); }
-  if (/open to|available|availability|looking for|hire|hiring|freelance/.test(q)) return p.openTo ? { text: `${who} ${owner ? 'are' : 'is'} open to: ${p.openTo}.`, list: hiringFacts(h).map(([k, v]) => `${k}: ${v}`), links: contactLinks(p) } : missing('what you are open to', 'intro');
+  if (/open to|available|availability|looking for|hire|hiring|freelance/.test(q)) return p.openTo ? { text: `${who} ${owner ? 'are' : 'is'} open to: ${p.openTo}.`, links: contactLinks(p) } : missing('what you are open to', 'intro');
   const know = q.match(/\b(?:know|knows|experience (?:with|in)|worked (?:with|on)|familiar with|good at|skilled in|uses?)\s+(.{2,40}?)\s*\??$/)?.[1]?.replace(/^(?:any|the)\s+/, '');
   if (know && !/^(experience|skills?)$/.test(know)) {
     const inRole = roles.find((r) => has(`${r.role} ${r.summary ?? ''}`.toLowerCase(), know));
@@ -224,5 +221,5 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
   if (/experience|work|job|role|company|career|employ|background|years/.test(q)) return roles.length ? { text: `${careerYears(roles) ? `${s(careerYears(roles), 'year')} of experience. ` : ''}Roles on the profile:`, list: roles.map((r) => `${r.role}${r.org ? ` at ${r.org}` : ''}${r.start ? ` (${range(r.start, r.end)}${duration(r.start, r.end) ? `, ${duration(r.start, r.end)}` : ''})` : ''}`) } : missing('experience', 'experience');
   if (/educat|degree|universit|college|school|study|studied/.test(q)) { const e = parseSchools(p.education); return e.length ? { text: 'Education:', list: e.map((x) => [x.school, x.degree].filter(Boolean).join(': ')) } : missing('education', 'education'); }
   if (/where|location|based|city|country|live/.test(q)) { const w = place(p, c.countryName); return w ? { text: `${who} ${owner ? 'are' : 'is'} based in ${w}.` } : missing('a location', 'intro'); }
-  return about && !/\b(my profile|edit|sign|account)\b/.test(q) ? missing('that', 'hiring') : null;
+  return about && !/\b(my profile|edit|sign|account)\b/.test(q) ? missing('that', 'answers') : null;
 }
