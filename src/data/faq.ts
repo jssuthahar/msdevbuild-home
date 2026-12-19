@@ -101,7 +101,7 @@ export const FAQ: Faq[] = [
   {
     id: 'who',
     q: 'Who is behind MSDEVBUILD?',
-    a: 'Suthahar Jegatheesan, a Cloud, AI and Mobile Solutions Architect based in Malaysia, builds and writes MSDEVBUILD.',
+    a: 'Suthahar Jegatheesan, a Cloud, AI and Mobile Solutions Architect based in India, builds and writes MSDEVBUILD.',
     keys: ['suthahar', 'author', 'founder', 'who made', 'who runs', 'creator'],
     link: { label: 'About Suthahar', href: 'https://suthahar.msdevbuild.com' },
   },
