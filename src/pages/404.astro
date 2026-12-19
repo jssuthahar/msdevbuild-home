@@ -38,7 +38,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   import { USERNAME_RE } from '../lib/public-profile';
   import { mountProfile } from '../lib/pro-client';
   // A profile published after the last build: render it live until the next deploy builds its page.
-  const m = location.pathname.match(/^\/u\/([a-z0-9-]+)\/?$/);
+  // The same for a badge earned since then: its link opens the profile.
+  const m = location.pathname.match(/^\/u\/([a-z0-9-]+)(?:\/badge\/[a-z]+)?\/?$/);
   if (m && USERNAME_RE.test(m[1])) {
     const u = document.querySelector<HTMLElement>('[data-u]')!;
     const nf = document.querySelector<HTMLElement>('[data-nf]')!;

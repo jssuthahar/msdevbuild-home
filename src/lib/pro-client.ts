@@ -9,7 +9,8 @@ import { profileHtml } from './profile-page';
 import { strength, linkedInShareUrl, linkedInPost, SITE_URL } from './pro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { hint } from '@msdevbuild/config/account';
-import { earnedBadges, medalSvg } from './badges';
+import { earnedBadges, medalSvg, badgeUrl } from './badges';
+import { load as loadProgress, runningStreak, streak } from './python/progress';
 
 const OPTS = { countryName: nameOf, flag: flagOf };
 
@@ -98,8 +99,8 @@ function celebrateNewBadges(p: PublicProfile) {
   // First visit: everything is "new", so celebrate only when there is something to show off.
   const fresh = earned.filter((b) => !(seen ?? []).includes(b.id));
   if (!fresh.length || (seen === null && fresh.length < 1)) return;
-  const url = `${SITE_URL}/u/${p.username}/`;
   const b = fresh[0];
+  const url = fresh.length > 1 ? `${SITE_URL}/u/${p.username}/` : badgeUrl(p.username, b.id);
   const el = document.createElement('aside');
   el.className = 'pp-toast';
   el.setAttribute('role', 'status');
@@ -118,10 +119,59 @@ function celebrateNewBadges(p: PublicProfile) {
 
 /** Everything the static HTML cannot do on its own. */
 function enhance(root: HTMLElement) {
+  // The built page can be a day old: drop a streak that has ended since.
+  root.querySelectorAll<HTMLElement>('[data-streak]').forEach((li) => { if (!runningStreak(li.dataset.streak)) li.remove(); });
   animateProfile(root);
   root.querySelector('[data-cv]')?.addEventListener('click', () => print());
+  bindAsk(root);
   bindCard(root);
+  bindBadgeTabs(root);
   relativeTimes(root);
+}
+
+/** The "Ask Nimbus" card: shows the real Nimbus, and sends the typed question to the chat. */
+function bindAsk(root: HTMLElement) {
+  const bot = document.querySelector('#nim-fab svg')?.cloneNode(true) as SVGElement | undefined;
+  if (bot) { bot.setAttribute('width', '64'); bot.setAttribute('height', '64'); root.querySelector('[data-nim-bot]')?.replaceChildren(bot); }
+  root.querySelector<HTMLFormElement>('[data-nim-ask]')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = (e.currentTarget as HTMLFormElement).querySelector('input')!;
+    const b = document.createElement('button');
+    b.hidden = true;
+    b.dataset.nimbusOpen = input.value.trim();
+    root.append(b); b.click(); b.remove();
+    input.value = '';
+  });
+  root.querySelector<HTMLButtonElement>('[data-copy-text]')?.addEventListener('click', (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    void navigator.clipboard.writeText(b.dataset.copyText!).then(() => { const t = b.textContent; b.textContent = 'Invite copied'; setTimeout(() => { b.textContent = t; }, 1600); });
+  });
+}
+
+/** Tell Nimbus who this page is about. null = the profile is not public. */
+function tellNimbus(p: PublicProfile | null, owner = false) {
+  let el = document.getElementById('nim-profile');
+  if (!el) { el = document.createElement('script'); el.id = 'nim-profile'; (el as HTMLScriptElement).type = 'application/json'; document.body.append(el); }
+  const { uid: _uid, ...pub } = (p ?? {}) as PublicProfile & { uid?: string };
+  el.textContent = JSON.stringify(p ? pub : null);
+  el.toggleAttribute('data-owner', owner);
+  dispatchEvent(new Event('msdb-profile'));
+}
+
+/** Badge filter: one area at a time. Without this script every badge is listed. */
+function bindBadgeTabs(root: HTMLElement) {
+  const tabs = root.querySelector<HTMLElement>('[data-badge-tabs]');
+  if (!tabs) return;
+  tabs.hidden = false;
+  tabs.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-area]');
+    if (!b) return;
+    tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    root.querySelectorAll<HTMLElement>('.pf-badge').forEach((li) => { li.hidden = !!b.dataset.area && li.dataset.area !== b.dataset.area; });
+    // Nothing earned in this area: show what there is to unlock.
+    const more = root.querySelector<HTMLDetailsElement>('[data-locked]');
+    if (more && b.dataset.area && !root.querySelector('.pf-badge:not(.pf-locked):not([hidden])')) more.open = true;
+  });
 }
 
 /** "3 days ago" instead of a date, and "Active this week" when the last result is recent. */
@@ -135,6 +185,19 @@ function relativeTimes(root: HTMLElement) {
 
 /** Visiting card: download as PNG (drawn from the on-page SVG), native share sheet, copy link. */
 function bindCard(root: HTMLElement) {
+  const tabs = root.querySelector<HTMLElement>('[data-prev-tabs]');
+  if (tabs) {
+    tabs.hidden = false;
+    tabs.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-prev]');
+      if (!b) return;
+      tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      root.querySelector<HTMLElement>('[data-preview]')!.dataset.preview = b.dataset.prev;
+    });
+  }
+  // A profile newer than the last build has no image yet: show the default one and offer no download.
+  const og = root.querySelector<HTMLImageElement>('[data-og]');
+  og?.addEventListener('error', () => { og.src = '/og-default.png'; root.querySelector('[data-og-dl]')?.remove(); }, { once: true });
   const dl = root.querySelector<HTMLButtonElement>('[data-card-dl]');
   const svg = root.querySelector<SVGSVGElement>('[data-card] svg');
   dl?.addEventListener('click', async () => {
@@ -162,7 +225,7 @@ function bindCard(root: HTMLElement) {
   const nat = root.querySelector<HTMLButtonElement>('[data-share-native]');
   if (nat && typeof navigator.share === 'function') {
     nat.hidden = false;
-    nat.addEventListener('click', () => { void navigator.share({ title: nat.dataset.title, text: nat.dataset.title, url: nat.dataset.url }).catch(() => {}); });
+    nat.addEventListener('click', () => { void navigator.share({ title: nat.dataset.title, text: nat.dataset.text, url: nat.dataset.url }).catch(() => {}); });
   }
   root.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((copy) => copy.addEventListener('click', () => {
     void navigator.clipboard.writeText(copy.dataset.copyLink!).then(() => { const t = copy.innerHTML; copy.textContent = 'Link copied ✓'; setTimeout(() => { copy.innerHTML = t; }, 1600); });
@@ -178,10 +241,11 @@ export async function mountProfile(root: HTMLElement, username: string, builtUpd
   enhance(root);
   let live;
   try { live = await getPublicByUsername(username); } catch { return 'offline'; }
-  if (!live) return 'gone';
+  if (!live) { tellNimbus(null); return 'gone'; }
   const owner = hint()?.uid === live.uid;
+  tellNimbus(live, owner);
   if (owner || live.updatedAt !== builtUpdated) {
-    root.innerHTML = profileHtml(live, { ...OPTS, owner });
+    root.innerHTML = profileHtml(live, { ...OPTS, owner, streak: owner ? streak(loadProgress()) : 0 });
     fixAvatars(root);
     enhance(root);
   }

@@ -13,7 +13,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ShareButtons from '@msdevbuild/config/components/ShareButtons.astro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles, type PublicProfile } from '../../lib/public-profile';
-import { personSchema, summarySentence, currentRole, profileQa } from '../../lib/pro';
+import { personSchema, shareCard, shareText, currentRole, profileQa } from '../../lib/pro';
 import { profileHtml } from '../../lib/profile-page';
 import { SITE } from '../../config';
 
@@ -30,8 +30,7 @@ const role = p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}
 // Name + role kept to ~50 characters so " | MSDEVBUILD" still fits in Google's 600px title.
 const roleMax = Math.max(16, 38 - p.name.length);
 const title = role ? `${p.name} – ${role.length > roleMax ? `${role.slice(0, roleMax - 1).trimEnd()}…` : role}` : `${p.name} (@${p.username})`;
-const sentence = summarySentence(p, nameOf);
-const description = sentence.length > 150 ? `${sentence.slice(0, 149).trimEnd()}…` : sentence;
+const { title: shareTitle, description } = shareCard(p, nameOf);
 const html = profileHtml(p, { countryName: nameOf, flag: flagOf });
 // Answer-engine data: the same questions the page shows under "Quick answers".
 const qa = profileQa(p, nameOf);
@@ -49,18 +48,20 @@ const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, 
   description={description}
   schema={[personSchema(p, url, nameOf), breadcrumb, ...faq]}
   image={`/u/${p.username}/og.png`}
-  imageAlt={`${p.name} on MSDEVBUILD`}
+  imageAlt={`Profile card of ${p.name} on MSDEVBUILD`}
   ogType="profile"
+  author={p.name}
+  shareTitle={shareTitle}
   noindex={p.searchable === 'no'}
   ads={false}
 >
   <div class="pf-page">
     <div data-profile data-username={p.username} data-updated={p.updatedAt ?? ''} set:html={html} />
+    <script type="application/json" id="nim-profile" set:html={JSON.stringify(p).replace(/</g, '\\u003c')} />
     <div class="pf-wrap mt-10 flex flex-col items-center gap-3 text-center" data-share>
-      <ShareButtons url={url} text={`${p.name} on MSDEVBUILD`} class="justify-center" />
+      <ShareButtons url={url} text={shareText(p)} class="justify-center" />
       <a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a>
     </div>
-    <p class="hidden py-16 text-center text-muted" data-gone>This profile is no longer public.</p>
   </div>
 </BaseLayout>
 
@@ -72,7 +73,12 @@ const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, 
       if (state !== 'gone') return;
       root.remove();
       document.querySelector('[data-share]')?.remove();
-      document.querySelector('[data-gone]')?.classList.remove('hidden');
+      // Written here, not in the HTML: crawlers and answer engines must not read it on a public profile.
+      const gone = document.createElement('p');
+      gone.className = 'py-16 text-center text-muted';
+      gone.setAttribute('role', 'status');
+      gone.textContent = 'This profile is no longer public.';
+      document.querySelector('.pf-page')?.append(gone);
       const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.append(m);
     });
   }

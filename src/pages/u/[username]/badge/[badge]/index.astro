@@ -1,0 +1,60 @@
+---
+/**
+ * /u/{username}/badge/{id}/: one earned badge, so it can be shared with its own image.
+ * Built for earned badges only. noindex: the profile is the page search engines should show.
+ * A badge earned after the last build opens the profile instead (src/pages/404.astro).
+ */
+import BaseLayout from '../../../../../layouts/BaseLayout.astro';
+import ShareButtons from '@msdevbuild/config/components/ShareButtons.astro';
+import { listPublicProfiles, type PublicProfile } from '../../../../../lib/public-profile';
+import { earnedBadges, medalSvg, badgePath, badgeUrl, BADGE_AREAS, type Badge } from '../../../../../lib/badges';
+
+export async function getStaticPaths() {
+  const all = await listPublicProfiles();
+  return all.flatMap((p) => earnedBadges(p).map((b) => ({ params: { username: p.username, badge: b.id }, props: { p, b } })));
+}
+interface Props { p: PublicProfile; b: Badge }
+const { p, b } = Astro.props;
+const title = `${p.name} earned ${b.label}`;
+const date = b.date && new Date(`${b.date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+---
+<BaseLayout
+  title={title}
+  description={`${p.name} earned the ${b.label} badge on MSDEVBUILD. ${b.why}.`}
+  image={`${badgePath(p.username, b.id)}og.png`}
+  imageAlt={`${b.label} badge earned by ${p.name} on MSDEVBUILD`}
+  ogType="profile"
+  author={p.name}
+  shareTitle={`${p.name} earned the ${b.label} badge on MSDEVBUILD`}
+  noindex
+  ads={false}
+>
+  <div class="pf-page">
+    <article class="pf pf-onebadge" data-badge-user={p.username} data-badge-id={b.id}>
+      <Fragment set:html={medalSvg(b, 148)} />
+      <p class="pf-onebadge-s">{BADGE_AREAS[b.area]} badge</p>
+      <h1>{b.label}</h1>
+      <p class="pf-onebadge-why"><b>{p.name}</b>: {b.why.charAt(0).toLowerCase() + b.why.slice(1)}.</p>
+      {date && <p class="pf-onebadge-s">Earned <time datetime={b.date}>{date}</time></p>}
+      <div class="pf-actions">
+        <a class="pf-btn" href={`/u/${p.username}/`}>View {p.name.split(' ')[0]}'s profile</a>
+      </div>
+      <ShareButtons url={badgeUrl(p.username, b.id)} text={`${p.name} earned the ${b.label} badge on MSDEVBUILD`} class="justify-center" />
+    </article>
+  </div>
+</BaseLayout>
+
+<script>
+  import { getPublicByUsername } from '../../../../../lib/public-profile';
+  import { earnedBadges } from '../../../../../lib/badges';
+  // The page is a build-time copy: if the profile went private or lost the badge since, stop showing it.
+  const el = document.querySelector<HTMLElement>('[data-badge-user]');
+  if (el) void getPublicByUsername(el.dataset.badgeUser!).then((p) => {
+    if (p && earnedBadges(p).some((b) => b.id === el.dataset.badgeId)) return;
+    const m = document.createElement('p');
+    m.className = 'pf-onebadge';
+    m.setAttribute('role', 'status');
+    m.textContent = 'This badge is no longer public.';
+    el.replaceWith(m);
+  }).catch(() => { /* offline: keep the built page */ });
+</script>

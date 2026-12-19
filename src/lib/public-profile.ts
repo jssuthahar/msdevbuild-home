@@ -15,6 +15,8 @@
  */
 import { FIREBASE, FIRESTORE_REST } from '@msdevbuild/config/firebase';
 import { cleanProfile, type Profile } from '@msdevbuild/config/account';
+import { parseHiring, serializeHiring } from './hiring';
+import { load as loadProgress, runningStreak, streakValue } from './python/progress';
 
 export interface PublicProfile {
   username: string;
@@ -39,6 +41,10 @@ export interface PublicProfile {
   education?: string;
   /** JSON list of Achievement. */
   achievements?: string;
+  /** "<days>@<last active day>" (src/lib/python/progress.ts streakValue). Added on publish. */
+  streak?: string;
+  /** Hiring details and own Q&A, JSON (src/lib/hiring.ts). */
+  nimbus?: string;
   /** 'no' = noindex (the owner's choice). Default yes. */
   searchable?: 'yes' | 'no';
   updatedAt?: string;
@@ -75,7 +81,7 @@ export function fromDoc(d: any): PublicProfile {
     username: str(d, 'username'), name: str(d, 'name'), headline: str(d, 'headline'), bio: str(d, 'bio'),
     country: str(d, 'country'), linkedin: str(d, 'linkedin'), github: str(d, 'github'), website: str(d, 'website'),
     photo: str(d, 'photo'), city: str(d, 'city'), cover: str(d, 'cover'), openTo: str(d, 'openTo'), skills: str(d, 'skills'),
-    experience: str(d, 'experience'), education: str(d, 'education'), achievements: str(d, 'achievements'),
+    experience: str(d, 'experience'), education: str(d, 'education'), achievements: str(d, 'achievements'), streak: str(d, 'streak'), nimbus: str(d, 'nimbus'),
     searchable: str(d, 'searchable') === 'no' ? 'no' : 'yes', updatedAt: d?.fields?.updatedAt?.timestampValue,
   };
 }
@@ -111,6 +117,12 @@ async function signedIn() {
   return { uid: u.uid, token };
 }
 
+/** This browser's streak, unless the published one (another device) is still running and longer. */
+export function bestStreak(published = '') {
+  const mine = streakValue(loadProgress());
+  return runningStreak(published) > runningStreak(mine) ? published : mine;
+}
+
 async function commit(token: string, writes: unknown[]) {
   const r = await fetch(`${FIRESTORE_REST}:commit`, {
     method: 'POST',
@@ -139,20 +151,29 @@ export async function publishPublic(input: PublicProfile, prev: string): Promise
     experience: (input.experience ?? '').length <= PRO_LIMITS.experience ? input.experience ?? '' : '',
     education: (input.education ?? '').length <= PRO_LIMITS.education ? input.education ?? '' : '',
     achievements: (input.achievements ?? '').length <= PRO_LIMITS.achievements ? input.achievements ?? '' : '',
+    streak: parseHiring(input.nimbus).hideStreak ? '' : bestStreak(input.streak), nimbus: serializeHiring(parseHiring(input.nimbus)),
     searchable: input.searchable === 'no' ? 'no' : 'yes',
   };
   if (username !== prev) {
     const owner = await usernameOwner(username);
     if (owner && owner !== uid) throw new Error('taken');
   }
-  const fields = Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'updatedAt').map(([k, v]) => [k, { stringValue: v }]));
+  const fields = Object.fromEntries(Object.entries(p).filter(([k, v]) => k !== 'updatedAt' && !((k === 'streak' || k === 'nimbus') && !v)).map(([k, v]) => [k, { stringValue: v }]));
   const writes: unknown[] = [{
     update: { name: docPath(`publicProfiles/${uid}`), fields },
     updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
   }];
   if (username !== prev) writes.push({ update: { name: docPath(`usernames/${username}`), fields: { uid: { stringValue: uid } } }, currentDocument: { exists: false } });
   if (prev && prev !== username) writes.push({ delete: docPath(`usernames/${prev}`) });
-  try { await commit(token, writes); }
+  try {
+    await commit(token, writes).catch((e: Error) => {
+      // Rules older than these fields refuse the whole write: publish the rest rather than nothing.
+      // The result then has nimbus '' (the editor tells the member).
+      if (e.message !== 'refused' || !(p.streak || p.nimbus)) throw e;
+      for (const k of ['streak', 'nimbus'] as const) { delete (fields as Record<string, unknown>)[k]; p[k] = ''; }
+      return commit(token, writes);
+    });
+  }
   catch (e) {
     // Lost a race for the name between the check and the commit.
     if ((e as Error).message === 'refused' && username !== prev && (await usernameOwner(username)) !== uid) throw new Error('taken');

@@ -16,6 +16,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { COUNTRY_NAMES } from '@msdevbuild/config/country';
 import { BRAND } from '@msdevbuild/config';
 import { COVERS } from '../lib/pro';
+import { HIRING_LIMITS as HL, WORK_MODES } from '../lib/hiring';
+const QA_IDEAS = ['Why are you looking for a new role?', 'What are you working on now?', 'What kind of team suits you?', 'What salary or rate do you expect?'];
 import { loadSources } from '../lib/catalog';
 import { livePyCourses } from '../data/python/courses';
 import '../styles/profile-setup.css';
@@ -127,6 +129,30 @@ const courses = Object.fromEntries([
             <p class="status" data-status="import" role="status" aria-live="polite"></p>
           </section>
 
+          <!-- Hiring details: also what Ask Nimbus tells visitors -->
+          <section id="hiring" class="ed-card" aria-labelledby="hire-h">
+            <h2 id="hire-h" class="ed-h">Hiring details and Nimbus</h2>
+            <p class="text-sm text-muted">Visitors can ask Nimbus about you. It answers from your profile, and from what you add here. Everything in this section is public once you publish.</p>
+            <div class="form-grid">
+              <label class="field"><span>Work mode</span><select form="f" name="h-mode"><option value="">Not set</option>{WORK_MODES.map((m) => <option>{m}</option>)}</select></label>
+              <label class="field"><span>Notice period</span><input form="f" name="h-notice" maxlength={HL.notice} placeholder="30 days" /></label>
+              <label class="field"><span>Relocation</span><input form="f" name="h-relocate" maxlength={HL.relocate} placeholder="Open to Singapore or Kuala Lumpur" /></label>
+              <label class="field"><span>Languages you speak</span><input form="f" name="h-languages" maxlength={HL.languages} placeholder="English, Tamil, Hindi" /></label>
+            </div>
+            <label class="field"><span>Work you are proud of</span><textarea form="f" name="h-proud" maxlength={HL.proud} rows="3" placeholder="What you built, for whom, and what changed because of it."></textarea></label>
+            <fieldset class="grid gap-3">
+              <legend class="mb-2 text-sm font-semibold">Your own answers <em class="font-normal not-italic text-muted">(up to {HL.qa}, Nimbus uses your words)</em></legend>
+              {QA_IDEAS.map((q, i) => (
+                <div class="ed-row grid gap-2">
+                  <label class="field"><span>Question {i + 1}</span><input form="f" name={`h-q${i}`} maxlength={HL.q} placeholder={q} /></label>
+                  <label class="field"><span>Answer {i + 1}</span><textarea form="f" name={`h-a${i}`} maxlength={HL.a} rows="2"></textarea></label>
+                </div>
+              ))}
+            </fieldset>
+            <label class="toggle self-start"><input type="checkbox" form="f" name="h-streak" checked /> Show my learning streak</label>
+            <p class="status" data-status="hiring" role="status" aria-live="polite"></p>
+          </section>
+
           <!-- Contact links -->
           <section id="links" class="ed-card" aria-labelledby="links-h">
             <h2 id="links-h" class="ed-h">Contact links</h2>
@@ -209,6 +235,7 @@ const courses = Object.fromEntries([
     type Role, type School, type Achievement, type CourseInfo,
   } from '../lib/pro';
   import { pythonAchievements, mergeAchievements, hiddenKeys, setHidden } from '../lib/python/achievements';
+  import { HIRING_LIMITS, parseHiring, serializeHiring } from '../lib/hiring';
   import { openSetup, loadSaved, type SetupResult } from '../lib/profile-setup';
 
   const COURSES: Record<string, CourseInfo> = JSON.parse(document.getElementById('courses')!.textContent || '{}');
@@ -232,6 +259,30 @@ const courses = Object.fromEntries([
   const achKey = (a: Achievement) => `${a.kind}:${a.exam}`;
   const draftKey = () => `msdb-pro-draft:${me?.uid}`;
 
+  /* ---------------- hiring details (also used by Ask Nimbus) ---------------- */
+  const QA = Array.from({ length: HIRING_LIMITS.qa }, (_, i) => i);
+  const hiringKey = () => `msdb-hiring-draft:${me?.uid}`;
+  const hiringNow = () => serializeHiring({
+    mode: el('h-mode').value, notice: el('h-notice').value, relocate: el('h-relocate').value, languages: el('h-languages').value, proud: el('h-proud').value,
+    qa: QA.map((i) => ({ q: el(`h-q${i}`).value, a: el(`h-a${i}`).value })), hideStreak: !el('h-streak').checked,
+  });
+  function applyHiring(v = '') {
+    let kept = '';
+    try { kept = localStorage.getItem(hiringKey()) || ''; } catch { /* blocked */ }
+    const h = parseHiring(v || kept);
+    for (const k of ['mode', 'notice', 'relocate', 'languages', 'proud'] as const) el(`h-${k}`).value = h[k];
+    QA.forEach((i) => { el(`h-q${i}`).value = h.qa[i]?.q ?? ''; el(`h-a${i}`).value = h.qa[i]?.a ?? ''; });
+    el('h-streak').checked = !h.hideStreak;
+  }
+  /** After a publish: the live database may not accept these details yet. Keep them here and say so. */
+  function checkHiring(sent: string) {
+    const lost = !!sent && !published?.nimbus;
+    try { if (lost) localStorage.setItem(hiringKey(), sent); else localStorage.removeItem(hiringKey()); } catch { /* blocked */ }
+    const half = QA.some((i) => !!el(`h-q${i}`).value.trim() !== !!el(`h-a${i}`).value.trim());
+    status('hiring', lost ? 'These details could not be published yet. They are kept in this browser: save again later.' : half ? 'A question needs both a question and an answer to show.' : '', lost || half ? 'bad' : '');
+    return !lost;
+  }
+
   /* ---------------- the whole profile as it would be published ---------------- */
   function draft(): PublicProfile {
     return {
@@ -242,7 +293,7 @@ const courses = Object.fromEntries([
       city: el('city').value, cover: radio('cover').value || 'azure', openTo: el('openTo').value,
       skills: serializeSkills(skills), experience: serializeRoles(roles), education: serializeSchools(schools),
       achievements: serializeAchievements(found.filter((a) => shown.has(achKey(a)))),
-      searchable: el('searchable').checked ? 'yes' : 'no',
+      streak: published?.streak, nimbus: hiringNow(), searchable: el('searchable').checked ? 'yes' : 'no',
     };
   }
 
@@ -428,7 +479,9 @@ const courses = Object.fromEntries([
     const changed = shownNow() !== before;
     if (changed && published && !dirty) {
       try {
+        const sent = hiringNow();
         published = await publishPublic(draft(), published.username);
+        checkHiring(sent);
         status('import', 'New achievements were added to your public profile.', 'good');
       } catch { status('import', 'New achievements found. Press Save to add them to your public profile.'); dirty = true; status('save', 'Unsaved changes'); }
     } else if (changed && !published) {
@@ -495,6 +548,7 @@ const courses = Object.fromEntries([
     roles = parseRoles(p.experience); schools = parseSchools(p.education); skills = parseSkills(p.skills);
     found = parseAchievements(p.achievements); shown = new Set(found.map(achKey));
     el('searchable').checked = p.searchable !== 'no';
+    applyHiring(p.nimbus);
     if (p.username) el('username').value = p.username;
     if (published) el('showPhoto').checked = !!published.photo;
   }
@@ -557,8 +611,10 @@ const courses = Object.fromEntries([
       const saved = await saveProfile(Object.fromEntries(BASE.map((k) => [k, el(k).value])) as unknown as Profile);
       BASE.forEach((k) => { el(k).value = saved[k] ?? ''; });
       if (published) {
+        const sent = hiringNow();
         published = await publishPublic(draft(), published.username);
-        status('save', 'Saved. Your public profile is updated.', 'good');
+        if (checkHiring(sent)) status('save', 'Saved. Your public profile is updated.', 'good');
+        else status('save', 'Saved, except your hiring details.', 'bad');
       } else {
         try { localStorage.setItem(draftKey(), JSON.stringify(draft())); } catch { /* blocked */ }
         status('save', 'Saved. Publish it to get your public profile link.', 'good');
@@ -596,7 +652,9 @@ const courses = Object.fromEntries([
     btn.disabled = true; status('public', published ? 'Updating…' : 'Publishing…');
     try {
       await saveProfile(Object.fromEntries(BASE.map((k) => [k, el(k).value])) as unknown as Profile);
+      const sent = hiringNow();
       published = await publishPublic(draft(), published?.username ?? '');
+      checkHiring(sent);
       try { localStorage.removeItem(draftKey()); } catch { /* blocked */ }
       dirty = false;
       status('public', `Live at msdevbuild.com/u/${published.username}. Search engines pick up new profiles within days.`, 'good');

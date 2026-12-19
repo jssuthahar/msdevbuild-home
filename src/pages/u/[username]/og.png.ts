@@ -7,8 +7,11 @@ import sharp from 'sharp';
 import { readFileSync } from 'node:fs';
 import { nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles, type PublicProfile } from '../../../lib/public-profile';
-import { parseSkills, currentRole, place } from '../../../lib/pro';
-import { earnedBadges, medalSvg } from '../../../lib/badges';
+import { parseSkills, currentRole, place, shortLinks } from '../../../lib/pro';
+import { profileUrl, qrPath } from '../../../lib/visiting-card';
+import { earnedBadges, medalSvg, BADGE_AREAS } from '../../../lib/badges';
+import { memberProgress } from '../../../lib/member-progress';
+import { photoData } from '../../../lib/og-photo';
 
 export async function getStaticPaths() {
   const all = await listPublicProfiles();
@@ -18,51 +21,71 @@ export async function getStaticPaths() {
 const x = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-async function photoData(url: string) {
-  if (!/^https:\/\/lh3\.googleusercontent\.com\//.test(url)) return '';
-  try {
-    const r = await fetch(url.replace(/=s\d+(-c)?$/, '=s400-c'), { signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return '';
-    const png = await sharp(Buffer.from(await r.arrayBuffer())).resize(240, 240).png().toBuffer();
-    return `data:image/png;base64,${png.toString('base64')}`;
-  } catch { return ''; }
+/** One line of text that shrinks to fit `max` px. `em` = average glyph width: about 0.56 bold, 0.5 regular. */
+const fitSize = (t: string, size: number, max: number, em = 0.56) => Math.min(size, Math.floor(max / (t.length * em)));
+
+/** Up to two lines of about `n` characters, broken between words. */
+function twoLines(t: string, n: number) {
+  if (t.length <= n) return [t];
+  const at = t.lastIndexOf(' ', n);
+  const i = at > n / 2 ? at : n;
+  return [t.slice(0, i).trim(), cut(t.slice(i).trim(), n + 8)];
+}
+
+async function render(p: PublicProfile) {
+  const cur = currentRole(p);
+  const role = twoLines(p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : 'Member of MSDEVBUILD'), 40);
+  const name = cut(p.name, 30);
+  const where = place(p, nameOf);
+  const prog = memberProgress(p);
+  const order = { gold: 0, blue: 1, silver: 2, bronze: 3 } as const;
+  const all = earnedBadges(p);
+  const top = [...all].sort((a, b) => order[a.tier] - order[b.tier]).slice(0, 3);
+  const photo = await photoData(p.photo);
+  const logo = `data:image/svg+xml;base64,${readFileSync('public/favicon.svg').toString('base64')}`;
+  const medals = top.map((b, i) => `<g transform="translate(${400 + i * 240} 356)">${medalSvg(b, 72)}<text x="84" y="32" font-size="${fitSize(b.label, 20, 152)}" font-weight="700" fill="#fff">${x(b.label)}</text><text x="84" y="58" font-size="17" fill="#a9bad2">${x(BADGE_AREAS[b.area])}</text></g>`).join('');
+  // No badges yet: show skills, so a new member's card is not empty.
+  let cx = 400;
+  const chips = top.length ? '' : parseSkills(p.skills).slice(0, 4).map((k) => { const s = cut(k, 18); const w = 32 + s.length * 13; const g = cx + w > 1120 ? '' : `<rect x="${cx}" y="362" width="${w}" height="48" rx="24" fill="#16243d" stroke="#33496d"/><text x="${cx + w / 2}" y="394" font-size="22" font-weight="600" text-anchor="middle" fill="#fff">${x(s)}</text>`; cx += w + 12; return g; }).join('');
+  const bar = prog.overall === null ? '' : `<rect x="400" y="462" width="480" height="12" rx="6" fill="#22334f"/><rect x="400" y="462" width="${Math.max(12, 4.8 * prog.overall)}" height="12" rx="6" fill="#2b9bf0"/><text x="900" y="476" font-size="22" font-weight="700" fill="#fff">${prog.overall}% <tspan font-weight="400" fill="#a9bad2">of ${prog.tracks.length === 1 ? '1 track' : `${prog.tracks.length} tracks`}</tspan></text>`;
+  const C = 2 * Math.PI * 134;
+  const qr = qrPath(profileUrl(p));
+  // Text column beside the QR code: each line sits under the one before it.
+  let y = role.length > 1 ? 142 : 160;
+  const lines = [`<text x="400" y="${y}" font-size="${fitSize(name, 60, 520)}" font-weight="800" fill="#fff">${x(name)}</text>`];
+  const roleSize = Math.min(...role.map((r) => fitSize(r, 27, 510, 0.54)));
+  role.forEach((r, i) => { y += i ? 33 : 44; lines.push(`<text x="400" y="${y}" font-size="${roleSize}" fill="#dbe7f7">${x(r)}</text>`); });
+  if (where) { y += 36; lines.push(`<text x="400" y="${y}" font-size="22" fill="#a9bad2">${x(cut(where, 44))}</text>`); }
+  const [link] = shortLinks(p);
+  if (link) {
+    y += 38;
+    const icon = link.label === 'LinkedIn' ? `<rect x="400" y="${y - 20}" width="26" height="26" rx="5" fill="#0a66c2"/><text x="413" y="${y}" font-size="17" font-weight="800" text-anchor="middle" fill="#fff">in</text>` : '';
+    const t = cut(link.label === 'GitHub' ? `GitHub: ${link.text}` : link.text.replace(/^in\//, ''), 42);
+    lines.push(`${icon}<text x="${icon ? 438 : 400}" y="${y}" font-size="${fitSize(t, 22, 480, 0.52)}" font-weight="600" fill="#fff">${x(t)}</text>`);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Segoe UI, Inter, DejaVu Sans, Arial, sans-serif">
+  <defs><radialGradient id="g" cx=".16" cy=".4" r=".75"><stop offset="0" stop-color="#0d3a66"/><stop offset="1" stop-color="#0b1220"/></radialGradient><clipPath id="c"><circle cx="210" cy="270" r="120"/></clipPath></defs>
+  <rect width="1200" height="630" fill="url(#g)"/>
+  <circle cx="210" cy="270" r="134" fill="none" stroke="#22334f" stroke-width="8"/>
+  ${prog.overall ? `<circle cx="210" cy="270" r="134" fill="none" stroke="#2b9bf0" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C * prog.overall) / 100} ${C}" transform="rotate(-90 210 270)"/>` : ''}
+  ${photo ? `<image href="${photo}" x="90" y="150" width="240" height="240" clip-path="url(#c)"/>` : `<circle cx="210" cy="270" r="120" fill="#0078d4"/><text x="210" y="308" font-size="110" font-weight="800" text-anchor="middle" fill="#fff">${x((p.name || '?').charAt(0).toUpperCase())}</text>`}
+  ${lines.join('')}
+  <rect x="940" y="84" width="180" height="180" rx="14" fill="#fff"/><g transform="translate(943 87) scale(${174 / qr.size})"><path d="${qr.d}" fill="#0b1220" shape-rendering="crispEdges"/></g>
+  <text x="1030" y="292" font-size="18" font-weight="600" text-anchor="middle" fill="#dbe7f7">Scan to open profile</text>
+  ${all.length ? `<text x="400" y="338" font-size="18" font-weight="700" fill="#8fc7f5">${all.length} badge${all.length > 1 ? 's' : ''} earned</text>` : ''}
+  ${medals}${chips}${bar}
+  <image href="${logo}" x="80" y="536" width="40" height="40"/>
+  <text x="132" y="565" font-size="24" font-weight="800" fill="#fff">MSDEVBUILD</text>
+  <text x="1120" y="565" font-size="22" text-anchor="end" fill="#a9bad2">msdevbuild.com/u/${x(p.username)}</text>
+</svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
 export const GET: APIRoute = async ({ props }) => {
   const p = props.p as PublicProfile;
-  const cur = currentRole(p);
-  const role = cut(p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : 'Member of MSDEVBUILD'), 60);
-  const where = place(p, nameOf);
-  const skills = parseSkills(p.skills).slice(0, 4).map((s) => cut(s, 18));
-  // Earned badges as medals, gold first: what makes a shared profile worth a click.
-  const order = { gold: 0, blue: 1, silver: 2, bronze: 3 } as const;
-  const all = earnedBadges(p);
-  const earned = [...all].sort((a, b) => order[a.tier] - order[b.tier]).slice(0, 6);
-  const medals = earned.map((b, i) => {
-    const mx = 360 + i * 118;
-    return `<g transform="translate(${mx} 362)">${medalSvg(b, 64).replace('<svg ', '<svg x="0" y="0" ')}</g><text x="${mx + 32}" y="448" font-size="15" font-weight="700" text-anchor="middle" fill="#fff">${x(cut(b.label, 17))}</text>`;
-  }).join('');
-  const photo = await photoData(p.photo);
-  const logo = `data:image/svg+xml;base64,${readFileSync('public/favicon.svg').toString('base64')}`;
-  let cx = 360;
-  const chips = skills.map((s) => { const w = 28 + s.length * 13; const g = `<g><rect x="${cx}" y="${earned.length ? 474 : 400}" width="${w}" height="48" rx="24" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.4)"/><text x="${cx + w / 2}" y="${earned.length ? 506 : 432}" font-size="22" font-weight="600" text-anchor="middle" fill="#fff">${x(s)}</text></g>`; cx += w + 12; return cx > 1140 ? '' : g; }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Segoe UI, Inter, DejaVu Sans, Arial, sans-serif">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#005a9e"/><stop offset=".55" stop-color="#0078d4"/><stop offset="1" stop-color="#4b3fc0"/></linearGradient>
-  <clipPath id="c"><circle cx="200" cy="300" r="120"/></clipPath></defs>
-  <rect width="1200" height="630" fill="url(#g)"/>
-  <circle cx="1120" cy="620" r="260" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2"/>
-  <circle cx="200" cy="300" r="128" fill="rgba(255,255,255,.35)"/>
-  ${photo ? `<image href="${photo}" x="80" y="180" width="240" height="240" clip-path="url(#c)"/>` : `<circle cx="200" cy="300" r="120" fill="#0b3a63"/><text x="200" y="338" font-size="110" font-weight="800" text-anchor="middle" fill="#fff">${x((p.name || '?').charAt(0).toUpperCase())}</text>`}
-  <text x="360" y="230" font-size="60" font-weight="800" fill="#fff">${x(cut(p.name, 26))}</text>
-  <text x="360" y="290" font-size="30" fill="#e8f2fc">${x(role)}</text>
-  ${where ? `<text x="360" y="340" font-size="24" fill="#bcd9f7">${x(cut(where, 50))}</text>` : ''}
-  ${medals}
-  ${earned.length ? `<rect x="1000" y="70" width="140" height="44" rx="22" fill="#ffd96b"/><text x="1070" y="100" font-size="20" font-weight="800" text-anchor="middle" fill="#5a3b00">${all.length} badge${all.length > 1 ? 's' : ''}</text>` : ''}
-  ${chips}
-  <image href="${logo}" x="80" y="530" width="40" height="40"/>
-  <text x="132" y="560" font-size="24" font-weight="800" fill="#fff">MSDEVBUILD</text>
-  <text x="1120" y="560" font-size="22" text-anchor="end" fill="#bcd9f7">msdevbuild.com/u/${x(p.username)}</text>
-</svg>`;
-  const png = await sharp(Buffer.from(svg)).png().toBuffer();
+  const png = await render(p).catch((e: Error) => {
+    console.warn(`[profile-og] ${p.username}: ${e.message}, using the default image`);
+    return readFileSync('public/og-default.png');
+  });
   return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png' } });
 };

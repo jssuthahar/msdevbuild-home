@@ -8,6 +8,9 @@
  * in the chat, and runs the example. Lesson content comes from #nim-lesson on the page.
  * Anywhere in Python it knows the learner's progress, next lesson and certificate.
  *
+ * On a member profile (#nim-profile on the page) it answers about that person, from their published
+ * profile only (src/lib/nimbus-profile.ts); the owner gets coaching instead.
+ *
  * Answers the FAQ first (src/data/faq.ts), then searches this site, every
  * System Design topic and the blog's articles (/search-index.json, loaded on
  * first open). Knows who is signed in, so "my profile" questions get the
@@ -81,6 +84,41 @@ const pyMap = journeyMap();
   const lesson: LessonCtx | null = lessonEl ? JSON.parse(lessonEl.textContent || 'null') : null;
   const inPython = location.pathname.startsWith('/python/');
   const mood = (m: string, ms = 0) => { if (!ava) return; ava.dataset.mood = m; if (ms) setTimeout(() => { if (ava.dataset.mood === m) ava.dataset.mood = 'idle'; }, ms); };
+  /* ---------------- Member profile (/u/name) */
+  type Reply = import('../lib/nimbus-profile').Reply;
+  const onProfile = () => !!document.getElementById('nim-profile');
+  /** The person this page is about; null when the profile is not public. Answers load only on profile pages. */
+  async function about() {
+    const e = document.getElementById('nim-profile')!;
+    const [m, { nameOf }] = await Promise.all([import('../lib/nimbus-profile'), import('@msdevbuild/config/country')]);
+    return { m, p: JSON.parse(e.textContent || 'null') as import('../lib/public-profile').PublicProfile | null, ctx: { owner: e.hasAttribute('data-owner'), countryName: nameOf } };
+  }
+  function reply(r: Reply, m = 'talk') {
+    say('bot', r.text, (b) => {
+      if (r.list?.length) { const ul = el('ul', 'nim-list'); r.list.forEach((x) => ul.append(el('li', '', x))); b.append(ul); }
+      r.links?.forEach((l) => link(b, l.label, l.href, l.sub));
+    }, m);
+    if (r.chips?.length) chips(r.chips);
+    // Long answers read from their first line.
+    queue = queue.then(() => { const a = [...log.querySelectorAll<HTMLElement>('.nim-bot')].at(-1); if (a) log.scrollTop = a.offsetTop - log.offsetTop - 12; });
+  }
+  const NOT_PUBLIC = 'This profile is not public, so I cannot tell you about it.';
+  function nameIt({ m, p, ctx }: Awaited<ReturnType<typeof about>>) {
+    status.textContent = !p ? 'Your MSDEVBUILD guide' : ctx.owner ? 'Your profile coach' : `About ${p.name}`;
+    input.placeholder = !p ? 'Ask about a topic…' : ctx.owner ? 'Ask what to do next…' : `Ask about ${m.firstNameOf(p)}…`;
+  }
+  async function profileHello() {
+    const a = await about();
+    const { m, p, ctx } = a;
+    nameIt(a);
+    if (!p) { say('bot', NOT_PUBLIC); return; }
+    reply(m.opening(p, ctx.owner), 'wave');
+  }
+  window.addEventListener('msdb-profile', () => {
+    // The live profile arrived. Start over unless a conversation is already going.
+    if (panel.hidden) log.replaceChildren(); else if (!log.querySelector('.nim-me')) hello();
+  });
+
   let quizScore = { right: 0, asked: 0 };
   let quizOrder: number[] = [];
   let index: Entry[] | null = null;
@@ -282,6 +320,7 @@ const pyMap = journeyMap();
     log.replaceChildren();
     queue = Promise.resolve();
     quizScore = { right: 0, asked: 0 };
+    if (onProfile()) { welcomeNote = ''; void profileHello(); return; }
     const u = user();
     input.placeholder = lesson ? `Ask about ${lesson.title}…` : inPython ? 'Ask about Python, your progress, certificate…' : 'Ask about a topic, your profile, Azure…';
     if (welcomeNote) {
@@ -441,6 +480,13 @@ const pyMap = journeyMap();
     const q = raw.trim();
     if (!q) return;
     say('me', q);
+    if (onProfile()) {
+      const a = await about();
+      const { m, p, ctx } = a;
+      nameIt(a);
+      const r = p ? m.askProfile(p, q, ctx) : /\b(he|she|they|his|her|their|him|them|who|profile)\b/i.test(q) ? { text: NOT_PUBLIC } : null;
+      if (r) { reply(r); return; }
+    }
     if (tutor(q) || python(q)) return;
     const lower = q.toLowerCase();
     const u = user();
@@ -509,6 +555,8 @@ const pyMap = journeyMap();
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-nimbus-open]');
     if (!t) return;
     e.preventDefault();
+    // A question goes straight to its answer: skip the greeting.
+    if (t.dataset.nimbusOpen && onProfile() && !log.childElementCount) log.append(el('span', 'nim-start'));
     open(true);
     if (t.dataset.nimbusOpen) void ask(t.dataset.nimbusOpen);
   });
@@ -561,7 +609,7 @@ const pyMap = journeyMap();
     const s = pyState();
     const u = user();
     if (!u && !s.started) return;
-    if (/\/(exam|certificate)\//.test(location.pathname)) return;
+    if (/\/(exam|certificate)\//.test(location.pathname) || onProfile()) return;
     setTimeout(() => {
       if (!panel.hidden || document.querySelector('dialog[open]')) return;
       const n = firstName();

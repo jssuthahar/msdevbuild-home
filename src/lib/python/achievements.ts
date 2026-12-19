@@ -11,6 +11,7 @@
  */
 import { livePyCourses } from '../../data/python/courses';
 import { SD_TRACKS } from '../../data/system-design/mobile/tracks';
+import { parseHiring } from '../hiring';
 import { load } from './progress';
 import { bestPass, loadCert, certUrl, brandFor } from './certificate';
 import { SITE_URL, serializeAchievements, parseAchievements, type Achievement, type AchievementKind } from '../pro';
@@ -91,12 +92,12 @@ export async function pushToPublicProfile(): Promise<'updated' | 'same' | 'skipp
     const a = window.msdbAccount;
     const u = a?.user();
     if (!u || !(await a?.idToken())) return 'skipped';
-    const { getPublicByUid, publishPublic } = await import('../public-profile');
+    const { getPublicByUid, publishPublic, bestStreak } = await import('../public-profile');
     const pub = await getPublicByUid(u.uid);
     if (!pub) return 'skipped';
     const before = pub.achievements ?? '';
     const after = serializeAchievements(mergeAchievements(parseAchievements(before), pythonAchievements(), hiddenKeys(u.uid)));
-    if (after === before) return 'same';
+    if (after === before && (parseHiring(pub.nimbus).hideStreak ? '' : bestStreak(pub.streak)) === (pub.streak ?? '')) return 'same';
     await publishPublic({ ...pub, achievements: after }, pub.username);
     return 'updated';
   } catch { return 'skipped'; }

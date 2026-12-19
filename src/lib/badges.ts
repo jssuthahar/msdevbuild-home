@@ -7,11 +7,19 @@
  * with a link, experience badges need dated roles.
  */
 import type { PublicProfile } from './public-profile';
-import { parseAchievements, parseRoles, parseSkills, strength, isPython, careerYears, achievementPct } from './pro';
+import { parseAchievements, parseRoles, parseSkills, strength, areaOf, careerYears, achievementPct, SITE_URL, type Achievement } from './pro';
 
 export type Tier = 'gold' | 'silver' | 'bronze' | 'blue';
+/** Where a badge belongs: the filter tabs on the profile. The blog keeps no per-member activity, so it has no badges. */
+export type BadgeArea = 'courses' | 'python' | 'system-design' | 'ai' | 'azure' | 'community';
+export const BADGE_AREAS: Record<BadgeArea, string> = {
+  courses: 'Courses', python: 'Python', 'system-design': 'System Design', ai: 'AI', azure: 'Azure', community: 'Community',
+};
 export interface Badge {
   id: string;
+  area: BadgeArea;
+  /** YYYY-MM-DD of the result that earned it. Left out when the data holds no date (profile badges). */
+  date?: string;
   label: string;
   /** A short glyph drawn inside the medal (plain text, also used in the share image). */
   glyph: string;
@@ -35,8 +43,15 @@ export function badges(p: PublicProfile): Badge[] {
   const certs = ach.filter((a) => a.kind === 'cert');
   const passes = ach.filter((a) => a.kind !== 'learning');
   const best = Math.max(0, ...passes.map((a) => achievementPct(a) ?? 0));
-  const azure = passes.filter((a) => !isPython(a));
-  const py = passes.filter(isPython);
+  const inArea = (area: string) => passes.filter((a) => areaOf(a) === area);
+  const azure = inArea('azure');
+  const py = inArea('python');
+  const sd = inArea('system-design');
+  const ai = inArea('ai');
+  const codes = (l: Achievement[]) => [...new Set(l.map((a) => a.code))].join(', ');
+  /** The first result that earned the badge; `nth` when it takes more than one. */
+  const when = (l: Achievement[], nth = 1) => l.map((a) => a.date).filter(Boolean).sort()[nth - 1];
+  const perCourse = [...new Set(ach.map((a) => a.exam))].map((e) => ({ date: when(ach.filter((a) => a.exam === e)) ?? '' }) as Achievement);
   const finished = ach.filter((a) => a.kind === 'learning' && a.title.startsWith('Completed'));
   const studying = new Set(ach.map((a) => a.exam)).size;
   const years = careerYears(roles);
@@ -45,29 +60,35 @@ export function badges(p: PublicProfile): Badge[] {
   const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
 
   return [
-    { id: 'certified', label: 'Certified', glyph: 'CERT', tier: 'gold', earned: certs.length > 0,
-      why: `Holds ${n(certs.length, 'MSDEVBUILD certificate')} with a verifiable link`, how: 'Earn a certificate on Azure or Python', href: PY },
-    { id: 'ace', label: 'Exam ace', glyph: '90+', tier: 'gold', earned: best >= 90,
+    { id: 'certified', area: 'courses', date: when(certs), label: 'Certified', glyph: 'CERT', tier: 'gold', earned: certs.length > 0,
+      why: `Holds ${n(certs.length, 'MSDEVBUILD certificate')} with a verifiable link`, how: 'Earn a certificate in any MSDEVBUILD course', href: PY },
+    { id: 'ace', area: 'courses', date: when(passes.filter((a) => (achievementPct(a) ?? 0) >= 90)), label: 'Exam ace', glyph: '90+', tier: 'gold', earned: best >= 90,
       why: `Scored ${best}% on an MSDEVBUILD exam`, how: 'Score 90% or more on a final or full mock exam', href: AZ },
-    { id: 'azure', label: 'Azure ready', glyph: 'AZ', tier: 'blue', earned: azure.length > 0,
-      why: `Passed ${azure.map((a) => a.code).filter((v, i, l) => l.indexOf(v) === i).join(', ')} on Azure`, how: 'Pass a full mock exam on Azure', href: AZ },
-    { id: 'python', label: 'Pythonista', glyph: 'PY', tier: 'blue', earned: py.length > 0,
-      why: `Passed ${py.map((a) => a.code).filter((v, i, l) => l.indexOf(v) === i).join(', ')} on Python`, how: 'Pass the PY-101 final exam on Python', href: PY },
-    { id: 'finisher', label: 'Course finisher', glyph: '100%', tier: 'silver', earned: finished.length > 0,
-      why: `Completed every lesson of ${finished.map((a) => a.code).join(', ')}`, how: 'Finish every lesson in a course', href: PY },
-    { id: 'learner', label: 'Lifelong learner', glyph: 'LRN', tier: 'silver', earned: studying >= 2,
+    { id: 'azure', area: 'azure', date: when(azure), label: 'Azure ready', glyph: 'AZ', tier: 'blue', earned: azure.length > 0,
+      why: `Passed ${codes(azure)} on Azure`, how: 'Pass a full mock exam on Azure', href: AZ },
+    { id: 'python', area: 'python', date: when(py), label: 'Pythonista', glyph: 'PY', tier: 'blue', earned: py.length > 0,
+      why: `Passed ${codes(py)} on Python`, how: 'Pass the PY-101 final exam on Python', href: PY },
+    { id: 'architect', area: 'system-design', date: when(sd), label: 'System designer', glyph: 'SD', tier: 'blue', earned: sd.length > 0,
+      why: `Passed ${codes(sd)} in System Design`, how: 'Pass the final exam of any System Design course', href: '/system-design/' },
+    { id: 'ai', area: 'ai', date: when(ai), label: 'AI optimizer', glyph: 'AI', tier: 'blue', earned: ai.length > 0,
+      why: `Passed ${codes(ai)} in AI`, how: 'Pass the AIC-101 AI cost optimization exam', href: '/ai/cost-optimization/' },
+    { id: 'finisher', area: 'courses', date: when(finished), label: 'Course finisher', glyph: '100%', tier: 'silver', earned: finished.length > 0,
+      why: `Completed every lesson of ${codes(finished)}`, how: 'Finish every lesson in a course', href: PY },
+    { id: 'learner', area: 'courses', date: when(perCourse, 2), label: 'Lifelong learner', glyph: 'LRN', tier: 'silver', earned: studying >= 2,
       why: `Learning across ${n(studying, 'course')} on MSDEVBUILD`, how: 'Study two or more courses', href: PY },
-    { id: 'veteran', label: years >= 10 ? 'Industry veteran' : 'Seasoned pro', glyph: `${years >= 10 ? 10 : 5}+`, tier: years >= 10 ? 'gold' : 'silver', earned: years >= 5,
+    { id: 'veteran', area: 'community', label: years >= 10 ? 'Industry veteran' : 'Seasoned pro', glyph: `${years >= 10 ? 10 : 5}+`, tier: years >= 10 ? 'gold' : 'silver', earned: years >= 5,
       why: `${years} years of experience`, how: 'Add dated roles covering 5+ years', href: '/profile/#experience' },
-    { id: 'versatile', label: 'Versatile', glyph: 'SKL', tier: 'bronze', earned: skills.length >= 8,
+    { id: 'versatile', area: 'community', label: 'Versatile', glyph: 'SKL', tier: 'bronze', earned: skills.length >= 8,
       why: `${skills.length} skills listed`, how: 'List 8 or more skills', href: '/profile/#skills' },
-    { id: 'mentor', label: 'Mentor', glyph: 'MNT', tier: 'bronze', earned: mentor,
+    { id: 'mentor', area: 'community', label: 'Mentor', glyph: 'MNT', tier: 'bronze', earned: mentor,
       why: 'Open to mentoring others', how: 'Add "Mentoring" to Open to', href: '/profile/#intro' },
-    { id: 'allstar', label: 'All-star profile', glyph: '★', tier: 'gold', earned: s === 100,
+    { id: 'allstar', area: 'community', label: 'All-star profile', glyph: '★', tier: 'gold', earned: s === 100,
       why: 'Every profile section complete', how: 'Complete every section of your profile', href: '/profile/' },
   ];
 }
 
+export const badgePath = (username: string, id: string) => `/u/${username}/badge/${id}/`;
+export const badgeUrl = (username: string, id: string) => `${SITE_URL}${badgePath(username, id)}`;
 export const earnedBadges = (p: PublicProfile) => badges(p).filter((b) => b.earned);
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

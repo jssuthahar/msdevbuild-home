@@ -51,6 +51,20 @@ export function streak(p: Progress) {
   return n;
 }
 
+/** The streak as stored on a public profile: "<days>@<last active day>". Empty below 2 days. */
+export function streakValue(p: Progress) {
+  const n = streak(p);
+  const last = [...p.days].sort().pop();
+  return n >= 2 && last ? `${n}@${last}` : '';
+}
+/** Days in a stored streak that is still running (last active today or yesterday, UTC), else 0. */
+export function runningStreak(v = '', now = Date.now()) {
+  const m = v.match(/^(\d{1,2})@(\d{4}-\d{2}-\d{2})$/);
+  if (!m) return 0;
+  const age = Math.floor(now / 864e5) - Date.parse(`${m[2]}T00:00:00Z`) / 864e5;
+  return age <= 1 ? Number(m[1]) : 0;
+}
+
 export const XP = { lesson: 20, challenge: 30, examPass: 100, labLevel: 15 } as const;
 
 /** Python levels, by XP. */

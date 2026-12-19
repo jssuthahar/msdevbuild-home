@@ -20,6 +20,10 @@ interface Props {
   image?: string;
   ogType?: 'website' | 'profile' | 'article';
   imageAlt?: string;
+  /** Page author for search and previews. Default: the site author; member pages pass the member. */
+  author?: string;
+  /** Share-card title when it should differ from <title> (which is cut to fit Google). */
+  shareTitle?: string;
   /** false = no ads on this page even if it is indexable (e.g. member profiles). */
   ads?: boolean;
   /** Full-width header for learning pages (lesson menu on the left). */
@@ -27,9 +31,10 @@ interface Props {
   /** Inside a course: the course's own menu replaces the site menu, and the footer is compact. */
   learn?: LearnChrome;
 }
-const { title, description = SITE.description, noindex = false, schema = [], image = '/og-default.png', ogType = 'website', imageAlt, ads = true, wide = false, learn } = Astro.props;
+const { title, description = SITE.description, noindex = false, schema = [], image = '/og-default.png', ogType = 'website', imageAlt, author = BRAND.author, shareTitle, ads = true, wide = false, learn } = Astro.props;
 const ogImage = new URL(image, SITE.url).href;
 const bigImage = image === '/og-default.png' || image.endsWith('/og.png');
+const ogAlt = imageAlt ?? (bigImage ? 'MSDEVBUILD: Learn. Think. Build.' : title);
 const canonical = new URL(Astro.url.pathname, SITE.url).href;
 const fullTitle = title === SITE.title ? SITE.homeTitle : `${title} | ${SITE.title}`;
 
@@ -62,26 +67,27 @@ const graph = {
     <meta name="apple-mobile-web-app-title" content="MSDEVBUILD" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="application-name" content="MSDEVBUILD" />
-    <meta name="author" content={BRAND.author} />
+    <meta name="author" content={author} />
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={SITE.title} />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={shareTitle ?? fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     {bigImage && <meta property="og:image:width" content="1200" />}
     {bigImage && <meta property="og:image:height" content="630" />}
-    <meta property="og:image:alt" content={imageAlt ?? (bigImage ? 'MSDEVBUILD: Learn. Think. Build.' : title)} />
+    <meta property="og:image:alt" content={ogAlt} />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content={bigImage ? 'summary_large_image' : 'summary'} />
     <meta name="twitter:site" content="@jssuthahar" />
-    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:title" content={shareTitle ?? fullTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogAlt} />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="alternate" type="text/plain" title="LLM summary" href="/llms.txt" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <script type="application/ld+json" set:html={JSON.stringify(graph)} />
+    <script type="application/ld+json" set:html={JSON.stringify(graph).replace(/</g, '\\u003c')} />
     <!-- AdSense + Analytics: live host only; personal and noindex pages stay ad-free. -->
     <AdsHead noAds={noindex || !ads} />
     <!-- Theme before first paint: no flash of the wrong theme. -->

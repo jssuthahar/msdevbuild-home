@@ -14,6 +14,8 @@
 import { badges as allBadges } from './badges';
 import type { PublicProfile } from './public-profile';
 import { PRO_LIMITS } from './public-profile';
+import { parseHiring } from './hiring';
+import { SD_TRACKS } from '../data/system-design/mobile/tracks';
 
 export const AZURE = 'https://azure.msdevbuild.com';
 export const SITE_URL = 'https://www.msdevbuild.com';
@@ -23,10 +25,27 @@ export const SITE_URL = 'https://www.msdevbuild.com';
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 export const httpsOnly = (u: unknown) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
 /** Achievement links may only point at an MSDEVBUILD course site. */
-const academyOnly = (u: unknown) => (typeof u === 'string' && (u.startsWith(`${AZURE}/`) || u.startsWith(`${SITE_URL}/python/`)) && /^[^\s"'<>]+$/.test(u) ? u : '');
-/** Which site (Azure or Python) an achievement comes from: Python course slugs start with "py-". */
+const academyOnly = (u: unknown) => (typeof u === 'string' && [`${AZURE}/`, `${SITE_URL}/python/`, `${SITE_URL}/system-design/`, `${SITE_URL}/ai/`].some((b) => u.startsWith(b)) && /^[^\s"'<>]+$/.test(u) ? u : '');
+/** Which part of MSDEVBUILD an achievement comes from, read from its course slug. */
+export type CourseArea = 'azure' | 'python' | 'system-design' | 'ai';
+const AREA_NAME: Record<CourseArea, string> = { azure: 'Azure', python: 'Python', 'system-design': 'System Design', ai: 'AI' };
+const homeTrack = (exam: string) => SD_TRACKS.find((t) => t.slug === exam);
 export const isPython = (a: { exam: string }) => a.exam.startsWith('py-');
-export const academyName = (a: { exam: string }) => (isPython(a) ? 'Python' : 'Azure');
+export function areaOf(a: { exam: string }): CourseArea {
+  if (isPython(a)) return 'python';
+  const t = homeTrack(a.exam);
+  return !t ? 'azure' : t.base.startsWith('/ai/') ? 'ai' : 'system-design';
+}
+export const academyName = (a: { exam: string }) => AREA_NAME[areaOf(a)];
+/**
+ * Slugs used to be cut to 12 characters when saved ("ai-shopping-agent" → "ai-shopping-"), which
+ * broke their label and link and added a duplicate on every sync. Read those back as the full slug.
+ */
+function fullSlug(exam: string) {
+  if (exam.length !== 12 || homeTrack(exam)) return exam;
+  const m = SD_TRACKS.filter((t) => t.slug.startsWith(exam));
+  return m.length === 1 ? m[0].slug : exam;
+}
 
 /* ------------------------------------------------------------ covers */
 
@@ -75,11 +94,23 @@ export function parseSchools(s = ''): School[] {
   })).filter((e) => e.school);
 }
 export function parseAchievements(s = ''): Achievement[] {
-  return jsonList(s).slice(0, 12).map((a) => ({
-    kind: (['cert', 'mock', 'learning'].includes(a?.kind) ? a.kind : 'learning') as AchievementKind,
-    exam: str(a?.exam, 12), code: str(a?.code, 12), title: str(a?.title, 90), detail: str(a?.detail, 90),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(a?.date) ? a.date : '', url: academyOnly(a?.url), id: a?.id ? str(a.id, 40) : undefined,
-  })).filter((a) => a.title);
+  const seen = new Set<string>();
+  return jsonList(s).slice(0, 30).map((a) => {
+    const kind = (['cert', 'mock', 'learning'].includes(a?.kind) ? a.kind : 'learning') as AchievementKind;
+    const exam = fullSlug(str(a?.exam, 24));
+    const t = homeTrack(exam);
+    return {
+      kind, exam, code: str(a?.code, 12), title: str(a?.title, 90), detail: str(a?.detail, 90),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(a?.date) ? a.date : '', id: a?.id ? str(a.id, 40) : undefined,
+      // Course progress can always link to its course; a certificate only ever links to its own verify page.
+      url: academyOnly(a?.url) || (kind === 'learning' && t ? `${SITE_URL}${t.base}` : ''),
+    };
+  }).filter((a) => {
+    const k = `${a.kind}:${a.exam}`;
+    if (!a.title || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 /** Serialize a list, dropping items from the end until it fits the rules' limit. */
@@ -129,6 +160,35 @@ export function summarySentence(p: PublicProfile, countryName: (c: string) => st
   return `${s}.`;
 }
 
+/** Title and text of the share card: og:title / og:description, and the preview in the share panel. */
+export function shareCard(p: PublicProfile, countryName: (c: string) => string) {
+  const cur = currentRole(p);
+  const role = p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : '');
+  const s = summarySentence(p, countryName);
+  return { title: role ? `${p.name} – ${role}` : `${p.name} on MSDEVBUILD`, description: s.length > 150 ? `${s.slice(0, 149).trimEnd()}…` : s };
+}
+/** The member's own links, short enough to read on a card: LinkedIn "in/asha-rao", GitHub "asha", "asha.dev". */
+export function shortLinks(p: PublicProfile): { label: 'LinkedIn' | 'GitHub' | 'Website'; text: string; href: string }[] {
+  return ([['LinkedIn', p.linkedin], ['GitHub', p.github], ['Website', p.website]] as const).flatMap(([label, raw]) => {
+    const href = httpsOnly(raw);
+    if (!href) return [];
+    try {
+      const u = new URL(href);
+      let path = u.pathname.replace(/^\/+|\/+$/g, '');
+      try { path = decodeURIComponent(path); } catch { /* keep it encoded */ }
+      const host = u.hostname.replace(/^www\./, '');
+      // Only the real site gets the short form, so a card never passes another address off as LinkedIn.
+      const known = label === 'LinkedIn' ? /(^|\.)linkedin\.com$/.test(host) : label === 'GitHub' && host === 'github.com';
+      return [{ label, href, text: known && path ? path : label === 'Website' || !path ? host : `${host}/${path}` }];
+    } catch { return []; }
+  });
+}
+/** The message prefilled in WhatsApp, X, email and the device share sheet. */
+export function shareText(p: PublicProfile) {
+  const n = allBadges(p).filter((b) => b.earned).length;
+  return `Check out ${p.name}'s learning journey on MSDEVBUILD${n ? ` — ${n} badge${n > 1 ? 's' : ''} earned` : ''}`;
+}
+
 /**
  * Short questions and answers about the person, written from their own profile.
  * Shown on the page ("Quick answers") and as FAQPage data, so AI answers and
@@ -150,6 +210,7 @@ export function profileQa(p: PublicProfile, countryName: (c: string) => string):
   if (earned.length) out.push({ q: `What badges has ${first} earned?`, a: `${first} has earned ${earned.length} MSDEVBUILD badge${earned.length > 1 ? 's' : ''}: ${join(earned.map((b) => `${b.label} (${b.why.charAt(0).toLowerCase()}${b.why.slice(1)})`))}.` });
   if (where) out.push({ q: `Where is ${first} based?`, a: `${first} is based in ${where}.` });
   if (p.openTo) out.push({ q: `Is ${first} open to opportunities?`, a: `Yes. ${first} is open to: ${p.openTo}. Use the LinkedIn or GitHub links on this profile to get in touch.` });
+  out.push(...parseHiring(p.nimbus).qa);
   return out;
 }
 
@@ -159,6 +220,7 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
   const schools = parseSchools(p.education);
   const ach = parseAchievements(p.achievements);
   const sameAs = [p.linkedin, p.github, p.website].map(httpsOnly).filter(Boolean);
+  const address = { '@type': 'PostalAddress', ...(p.city && { addressLocality: p.city }), ...(p.country && { addressCountry: p.country }) };
   return {
     '@type': 'ProfilePage',
     '@id': `${url}#page`,
@@ -174,10 +236,10 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
       identifier: p.username,
       url,
       description: summarySentence(p, countryName),
-      ...(p.headline && { jobTitle: cur?.role || p.headline }),
+      ...((cur?.role || p.headline) && { jobTitle: cur?.role || p.headline }),
       ...(cur?.org && { worksFor: { '@type': 'Organization', name: cur.org } }),
       ...(p.photo && { image: p.photo }),
-      ...((p.city || p.country) && { homeLocation: { '@type': 'Place', name: place(p, countryName), address: { '@type': 'PostalAddress', ...(p.city && { addressLocality: p.city }), ...(p.country && { addressCountry: p.country }) } } }),
+      ...((p.city || p.country) && { address, homeLocation: { '@type': 'Place', name: place(p, countryName), address } }),
       ...(cur && { hasOccupation: { '@type': 'Occupation', name: cur.role, ...(parseSkills(p.skills).length && { skills: parseSkills(p.skills).join(', ') }), ...(p.country && { occupationLocation: { '@type': 'Country', name: countryName(p.country) } }) } }),
       ...(allBadges(p).some((b) => b.earned) && { award: allBadges(p).filter((b) => b.earned).map((b) => `MSDEVBUILD ${b.label} badge: ${b.why}`) }),
       ...(p.openTo && { seeks: { '@type': 'Demand', description: p.openTo } }),
@@ -185,8 +247,8 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
       ...(schools.length && { alumniOf: schools.map((s) => ({ '@type': 'EducationalOrganization', name: s.school })) }),
       ...(ach.some((a) => a.kind === 'cert') && {
         hasCredential: ach.filter((a) => a.kind === 'cert').map((a) => ({
-          '@type': 'EducationalOccupationalCredential', name: a.title, credentialCategory: isPython(a) ? 'Course completion certificate' : 'Practice certificate',
-          recognizedBy: { '@id': `${SITE_URL}/#organization` }, url: a.url, ...(a.date && { dateCreated: a.date }),
+          '@type': 'EducationalOccupationalCredential', name: a.title, credentialCategory: areaOf(a) !== 'azure' ? 'Course completion certificate' : 'Practice certificate',
+          recognizedBy: { '@id': `${SITE_URL}/#organization` }, ...(a.url && { url: a.url }), ...(a.date && { dateCreated: a.date }),
         })),
       }),
       ...(sameAs.length && { sameAs }),
@@ -199,7 +261,10 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
 export function skillsFromAchievements(list: Achievement[]): string[] {
   const out = new Set<string>();
   for (const a of list) {
-    if (isPython(a)) { out.add('Python'); continue; }
+    const area = areaOf(a);
+    if (area === 'python') { out.add('Python'); continue; }
+    if (area === 'system-design') { out.add('System design'); continue; }
+    if (area === 'ai') { out.add('AI cost optimization'); continue; }
     out.add('Microsoft Azure');
     if (/^AI-/i.test(a.code)) out.add('Azure AI');
     if (/^DP-/i.test(a.code)) out.add('Data engineering');
@@ -218,6 +283,8 @@ export interface RenderOpts {
   flag: (code: string) => string;
   /** The owner is looking: show edit pencils linking to the editor sections. */
   owner?: boolean;
+  /** Owner only: days in a row in this browser, which can be ahead of the published streak. */
+  streak?: number;
 }
 
 /** Whole years since the earliest role start, or 0 when no role has a start date. */
@@ -318,7 +385,7 @@ export function strength(p: PublicProfile) {
     { id: 'experience', label: 'Add a role', done: parseRoles(p.experience).length >= 1, section: 'experience' },
     { id: 'education', label: 'Add education', done: parseSchools(p.education).length >= 1, section: 'education' },
     { id: 'skills', label: 'Add 5+ skills', done: parseSkills(p.skills).length >= 5, section: 'skills' },
-    { id: 'certs', label: 'Earn an course achievement', done: parseAchievements(p.achievements).length >= 1, section: 'certifications' },
+    { id: 'certs', label: 'Earn a course achievement', done: parseAchievements(p.achievements).length >= 1, section: 'certifications' },
     { id: 'links', label: 'Link LinkedIn or GitHub', done: !!(p.linkedin || p.github), section: 'links' },
   ];
   const score = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);
@@ -334,7 +401,7 @@ export const linkedInShareUrl = (url: string) => `https://www.linkedin.com/shari
 export function linkedInAddCertUrl(a: Achievement, courseName: string) {
   const [y, m] = a.date.split('-');
   const q = new URLSearchParams({
-    startTask: 'CERTIFICATION_NAME', name: isPython(a) ? `${a.code} ${courseName} (Python)` : `${a.code} Ready (${courseName.replace(/^Microsoft /, '')} practice)`, organizationName: 'MSDEVBUILD',
+    startTask: 'CERTIFICATION_NAME', name: areaOf(a) !== 'azure' ? `${a.code} ${courseName} (${academyName(a)})` : `${a.code} Ready (${courseName.replace(/^Microsoft /, '')} practice)`, organizationName: 'MSDEVBUILD',
     ...(y ? { issueYear: y } : {}), ...(m ? { issueMonth: String(Number(m)) } : {}), certUrl: a.url, ...(a.id ? { certId: a.id } : {}),
   });
   return `https://www.linkedin.com/profile/add?${q}`;

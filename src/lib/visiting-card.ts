@@ -8,7 +8,7 @@
  */
 import qrcode from 'qrcode-generator';
 import type { PublicProfile } from './public-profile';
-import { COVERS, currentRole, parseSkills, place, SITE_URL } from './pro';
+import { COVERS, currentRole, parseSkills, place, shortLinks, SITE_URL } from './pro';
 import { earnedBadges } from './badges';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -36,6 +36,8 @@ export function cardSvg(p: PublicProfile, countryName: (c: string) => string) {
   const badges = earnedBadges(p).length;
   const url = profileUrl(p);
   const qr = qrPath(url);
+  const links = shortLinks(p).slice(0, 2).map((l) => (l.label === 'Website' ? l.text : `${l.label}: ${l.text.replace(/^in\//, '')}`));
+  const linkLine = links.length > 1 && links.join('   ').length > 56 ? links[0] : links.join('   ');
   const scale = 250 / qr.size;
   let x = 70;
   const pills = skills.map((s) => { const w = 24 + s.length * 11.5; const g = `<rect x="${x}" y="392" width="${w}" height="40" rx="20" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-opacity=".4"/><text x="${x + w / 2}" y="418" font-size="19" font-weight="600" text-anchor="middle" fill="#fff">${esc(s)}</text>`; x += w + 10; return x > 650 ? '' : g; }).join('');
@@ -51,6 +53,7 @@ ${badges ? `<rect x="190" y="106" width="${badges > 9 ? 150 : 138}" height="44" 
 <text x="70" y="298" font-size="25" fill="#fff" fill-opacity=".92">${esc(role)}</text>
 ${where ? `<text x="70" y="346" font-size="21" fill="#fff" fill-opacity=".75">${esc(where)}</text>` : ''}
 ${pills}
+${linkLine ? `<text x="70" y="486" font-size="19" font-weight="600" fill="#fff">${esc(cut(linkLine, 58))}</text>` : ''}
 <text x="70" y="528" font-size="22" font-weight="800" fill="#fff">MSDEVBUILD</text>
 <text x="70" y="556" font-size="18" fill="#fff" fill-opacity=".8">msdevbuild.com/u/${esc(p.username)}</text>
 <rect x="700" y="110" width="290" height="340" rx="26" fill="#fff"/>
