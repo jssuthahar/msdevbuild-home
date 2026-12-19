@@ -3,7 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
 import SiteLive from '@msdevbuild/config/components/SiteLive.astro';
 import SocialLinks from '@msdevbuild/config/components/SocialLinks.astro';
-import NimbusBot from '@msdevbuild/config/components/NimbusBot.astro';
+import NimbusFriends from '../components/NimbusFriends.astro';
 import { BRAND } from '@msdevbuild/config';
 import { SITE } from '../config';
 import { SYSTEM_DESIGN, topicCount } from '../data/system-design';
@@ -67,6 +67,8 @@ const faqSchema = [{
 <BaseLayout title={SITE.title} description={SITE.homeDescription} schema={faqSchema}>
   <!-- Hero -->
   <section class="relative overflow-hidden">
+    {/* Before the first paint, so a member never sees the visitor's version flash by. */}
+    <script is:inline>try { if (JSON.parse(localStorage.getItem('msdb-user') || 'null')) document.documentElement.dataset.auth = 'in'; } catch {}</script>
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pt-12 pb-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.15fr_1fr]">
       <div>
@@ -82,7 +84,6 @@ const faqSchema = [{
           <a href="/courses/" class="btn btn-primary">Explore courses</a>
           <a href="/system-design/" class="btn btn-outline">System Design</a>
           <button type="button" class="btn btn-outline home-signed-out" data-account-signin>Create free account</button>
-          <a href="/profile/" class="btn btn-outline home-signed-in">My profile</a>
         </div>
         <!-- Ask bar: opens Nimbus with the question. -->
         <form class="ask-bar mt-7" data-ask-bar>
@@ -95,14 +96,8 @@ const faqSchema = [{
         <SiteLive class="mt-4" />
       </div>
 
-      <!-- Nimbus on a glass stage, with what the site offers floating around. -->
-      <div class="stage" aria-hidden="true">
-        <div class="stage-ring"></div>
-        <div class="stage-bot"><NimbusBot size={210} mood="wave" tap /></div>
-        <a class="float f1" href="/system-design/" tabindex="-1"><b>{topicCount}</b> System Design topics</a>
-        <a class="float f2" href="/courses/" tabindex="-1"><b>{totals.courses}</b> certification courses</a>
-        <a class="float f3" href="/profile/#public" tabindex="-1"><b>/u/you</b> your public page</a>
-      </div>
+      <!-- Nimbus and friends, with the visitor's own place (or their profile) -->
+      <NimbusFriends />
     </div>
   </section>
 
@@ -423,8 +418,6 @@ const faqSchema = [{
 </script>
 
 <style is:global>
-  .home-signed-in { display: none !important; }
-  html[data-auth='in'] .home-signed-in { display: inline-flex !important; }
   html[data-auth='in'] .home-signed-out,
   html[data-auth='none'] .home-signed-out { display: none !important; }
 </style>
@@ -443,28 +436,6 @@ const faqSchema = [{
   .ask-bar-ico { color: var(--accent); }
   .ask-bar input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .95rem; outline: none; }
 
-  .stage { position: relative; display: grid; place-items: center; min-height: 22rem; }
-  .stage-ring {
-    position: absolute; width: min(22rem, 80vw); aspect-ratio: 1; border-radius: 999px;
-    background: var(--gp-fill); border: 1px solid var(--glass-line); box-shadow: var(--gp-shadow);
-  }
-  .stage-ring::after {
-    content: ''; position: absolute; inset: 12%; border-radius: inherit;
-    background: radial-gradient(circle at 35% 30%, var(--gp-blob-b), transparent 60%), radial-gradient(circle at 70% 75%, var(--gp-blob-a), transparent 55%);
-    filter: blur(18px); opacity: .7;
-  }
-  .stage-bot { position: relative; z-index: 1; }
-  .float {
-    position: absolute; z-index: 2; padding: .55rem .9rem; border-radius: 1rem; font-size: .82rem; white-space: nowrap;
-    border: 1px solid var(--glass-line); background: var(--gp-fill); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px);
-    animation: bob 6s ease-in-out infinite;
-  }
-  .float b { color: var(--accent-deep); margin-right: .25rem; }
-  .f1 { top: 8%; left: 2%; }
-  .f2 { top: 46%; right: 0; animation-delay: -2s; }
-  .f3 { bottom: 6%; left: 10%; animation-delay: -4s; }
-  @keyframes bob { 50% { transform: translateY(-8px); } }
-  @media (max-width: 1023px) { .stage { display: none; } }
 
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1px; overflow: hidden; border-radius: 1.25rem; border: 1px solid var(--glass-line); background: var(--border); box-shadow: var(--glass-shadow); }
   .stats > div { display: flex; flex-direction: column-reverse; gap: .2rem; padding: 1.1rem 1.3rem; background: var(--bg); }

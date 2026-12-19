@@ -1,0 +1,208 @@
+---
+/**
+ * Top of the home page: Nimbus and friends (little profile icons) who run in, wave and hop, with the
+ * visitor's own place in the middle.
+ *   signed out   an empty place, "This could be you", and the invitation to create a profile
+ *   signed in    their photo in the group and their profile: strength, progress, next step
+ * The party plays for a few seconds, then rests; a tap plays it again. With reduced motion nothing moves.
+ * The friends are drawings, never real members. The public profile is read only for a signed-in visitor.
+ */
+import NimbusBot from '@msdevbuild/config/components/NimbusBot.astro';
+
+const FRIENDS = [
+  { id: 'a', body: '#0f9d8a', head: '#8ff0df', prop: '<path d="M30 1 50 9 30 17 10 9z" fill="#1f7fc4"/><path d="M47 10v9" stroke="#ffc83d" stroke-width="2.4" stroke-linecap="round"/>' },
+  { id: 'b', body: '#7c4dff', head: '#d9ccff', prop: '<path d="M13 23a17 17 0 0 1 34 0" fill="none" stroke="#b23df0" stroke-width="3.4"/><rect x="9" y="20" width="7" height="11" rx="3.4" fill="#b23df0"/><rect x="44" y="20" width="7" height="11" rx="3.4" fill="#b23df0"/>' },
+  { id: 'c', body: '#e8730c', head: '#ffd9a8', prop: '<circle cx="30" cy="5" r="6" fill="#b35a12"/>' },
+  { id: 'd', body: '#d6336c', head: '#ffc9dc', prop: '<circle cx="23.500" cy="24" r="5.600" fill="none" stroke="#5c0f2d" stroke-width="2"/><circle cx="36.500" cy="24" r="5.600" fill="none" stroke="#5c0f2d" stroke-width="2"/>' },
+];
+const friend = (f: (typeof FRIENDS)[number]) => `<svg viewBox="-8 -4 76 78" aria-hidden="true"><path class="nf-arm nf-arm-l" d="M12 56 0 44" stroke="${f.body}" stroke-width="8" stroke-linecap="round"/><path class="nf-arm nf-arm-r" d="M48 56 60 42" stroke="${f.body}" stroke-width="8" stroke-linecap="round"/><path d="M6 72a24 27 0 0 1 48 0z" fill="${f.body}"/><circle cx="30" cy="25" r="16" fill="${f.head}"/><path d="M21.500 24q2-3 4 0M34.500 24q2-3 4 0" fill="none" stroke="#1b2540" stroke-width="2.200" stroke-linecap="round"/><path d="M24.500 30.500q5.500 6 11 0" fill="none" stroke="#1b2540" stroke-width="2.200" stroke-linecap="round"/>${f.prop}</svg>`;
+---
+<div class="nf" data-nf>
+  <p class="nf-say" role="status" aria-live="polite" data-nf-say>Hi! We saved you a place.</p>
+  <button type="button" class="nf-scene" data-nf-scene aria-label="Say hi to Nimbus and friends">
+    <span class="nf-bot" aria-hidden="true"><NimbusBot size={150} mood="wave" /></span>
+    <span class="nf-bits" aria-hidden="true">{Array.from({ length: 14 }, (_, k) => <i style={`--k:${k}`} />)}</span>
+    <span class="nf-row" aria-hidden="true">
+      {FRIENDS.slice(0, 2).map((f, i) => <span class="nf-f" style={`--i:${i};--from:-1`} set:html={friend(f)} />)}
+      <span class="nf-f nf-you" style="--i:2;--from:0">
+        <svg viewBox="-8 -4 76 78"><path class="nf-arm nf-arm-l" d="M12 56 0 44" stroke="#0078d4" stroke-width="8" stroke-linecap="round" /><path class="nf-arm nf-arm-r" d="M48 56 60 42" stroke="#0078d4" stroke-width="8" stroke-linecap="round" /><path d="M6 72a24 27 0 0 1 48 0z" fill="#0078d4" /></svg>
+        <span class="nf-face" data-nf-face>?</span>
+      </span>
+      {FRIENDS.slice(2).map((f, i) => <span class="nf-f" style={`--i:${i + 3};--from:1`} set:html={friend(f)} />)}
+    </span>
+  </button>
+
+  <section class="nf-card nf-out" aria-labelledby="nf-out-h">
+    <h2 id="nf-out-h">This could be you</h2>
+    <p>Create your free profile. Upload your resume and it fills itself in, then share one link with your skills and certificates.</p>
+    <p class="nf-act"><a class="btn btn-primary btn-sm" href="/profile/">Create my profile</a><a class="btn btn-outline btn-sm" href="/u/">Meet the community</a></p>
+  </section>
+
+  <section class="nf-card nf-in" aria-labelledby="nf-in-h">
+    <div class="nf-me"><span class="nf-ava" aria-hidden="true" data-nf-ava></span>
+      <div><p class="nf-hello">Welcome back</p><h2 id="nf-in-h"><span data-nf-name>My profile</span> <span class="nf-tick" role="img" aria-label="Verified by MSDEVBUILD results" title="Verified by MSDEVBUILD results" data-nf-tick hidden>✓</span></h2><p class="nf-head" data-nf-head></p></div></div>
+    <div class="nf-meter" role="progressbar" aria-label="Profile complete" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-nf-meter><i></i></div>
+    <p class="nf-line" data-nf-line>Opening your profile…</p>
+    <p class="nf-act"><a class="btn btn-primary btn-sm" href="/profile/" data-nf-main>Open my profile</a><a class="btn btn-outline btn-sm" href="/profile/" data-nf-edit>Edit</a></p>
+  </section>
+</div>
+
+<script>
+  import { hint } from '@msdevbuild/config/account';
+  import type { PublicProfile } from '../lib/public-profile';
+
+  const root = document.querySelector<HTMLElement>('[data-nf]')!;
+  const $ = <T extends HTMLElement = HTMLElement>(k: string) => root.querySelector<T>(`[data-nf-${k}]`)!;
+  const bot = root.querySelector<SVGElement>('.nf-bot svg')!;
+  const first = () => hint()?.name.trim().split(/\s+/)[0] ?? '';
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- the party ---------- */
+  let rest = 0;
+  function play() {
+    if (still.matches) return;
+    clearTimeout(rest);
+    root.classList.remove('play');
+    void root.offsetWidth; // start again from the first frame
+    root.classList.add('play');
+    bot.dataset.mood = 'cheer';
+    rest = window.setTimeout(() => { root.classList.remove('play'); bot.dataset.mood = 'idle'; }, 4500);
+  }
+  const LINES = {
+    in: ['High five, {n}!', 'You are doing great, {n}.', 'One small lesson today?', 'We like it when you are here.'],
+    out: ['Hi! We are Nimbus and friends.', 'There is a place for you here.', 'Bring your friends too!', 'It is free. Really.'],
+  };
+  let said = 0;
+  $('scene').addEventListener('click', () => {
+    const l = LINES[hint() ? 'in' : 'out'];
+    $('say').textContent = l[said++ % l.length].replace('{n}', first() || 'friend');
+    play();
+  });
+
+  /* ---------- whose place it is ---------- */
+  function face(el: HTMLElement, name: string, photo: string) {
+    const letter = (name.trim().charAt(0) || '?').toUpperCase();
+    el.textContent = letter;
+    if (!/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//.test(photo)) return;
+    const img = new Image(96, 96);
+    img.alt = ''; img.referrerPolicy = 'no-referrer';
+    img.onerror = () => { el.textContent = letter; };
+    img.src = photo;
+    el.replaceChildren(img);
+  }
+  let shownFor = '';
+  async function paint() {
+    const me = hint();
+    const uid = me?.uid ?? '';
+    if (!me) {
+      if (shownFor) { $('face').textContent = '?'; $('say').textContent = 'Hi! We saved you a place.'; }
+      shownFor = '';
+      return;
+    }
+    face($('face'), me.name, me.photo); face($('ava'), me.name, me.photo);
+    $('name').textContent = me.name;
+    if (shownFor === uid) return;
+    shownFor = uid;
+    $('say').textContent = `Hi ${first() || 'friend'}! Good to see you.`;
+    let p: PublicProfile | null = null;
+    let failed = false;
+    const [{ getPublicByUid }, { strength }, { verifiedBy }, { memberProgress }] = await Promise.all([import('../lib/public-profile'), import('../lib/pro'), import('../lib/verified'), import('../lib/member-progress')]);
+    try { p = await getPublicByUid(uid); } catch { failed = true; }
+    if (hint()?.uid !== uid) return; // signed out meanwhile
+    const line = $('line');
+    if (failed) { line.textContent = 'Your profile could not load right now. Open it to try again.'; return; }
+    const live = !!p;
+    if (!p) try { p = JSON.parse(localStorage.getItem(`msdb-pro-draft:${uid}`) || 'null'); } catch { /* blocked */ }
+    const full = { headline: '', bio: '', linkedin: '', github: '', website: '', country: '', photo: '', username: '', name: me.name, ...(p ?? {}) } as PublicProfile;
+    const s = strength(full);
+    $('meter').setAttribute('aria-valuenow', String(s.score));
+    $('meter').querySelector('i')!.style.width = `${s.score}%`;
+    $('head').textContent = full.headline;
+    $('tick').hidden = !live || !verifiedBy(full).length;
+    const todo = s.checks.find((c) => !c.done);
+    // The course they are closest to finishing.
+    const track = memberProgress(full).tracks.filter((t) => t.completed < t.total).sort((a, b) => b.completed / b.total - a.completed / a.total)[0];
+    const link = (text: string, href: string) => { const a = document.createElement('a'); a.href = href; a.textContent = text; return a; };
+    if (!live) {
+      line.textContent = p ? `${s.score}% ready. Publish it to get your own link.` : 'Your profile is waiting. Upload your resume and it fills itself in.';
+      $('main').textContent = p ? 'Finish my profile' : 'Create my profile';
+      $('edit').hidden = true;
+      return;
+    }
+    $('name').textContent = full.name;
+    const main = $<HTMLAnchorElement>('main');
+    main.href = `/u/${full.username}/`; main.textContent = 'View my profile';
+    line.replaceChildren(`${s.score}% complete. `, ...(todo ? [link(todo.label, `/profile/#${todo.section}`)] : track ? [] : ['Every section done!']), ...(track ? [todo ? ' · ' : '', link(`Continue ${track.code}: ${track.completed} of ${track.total} lessons`, track.url)] : []));
+  }
+  void paint();
+  addEventListener('msdb-auth', () => { const was = shownFor; void paint(); if (hint() && !was) play(); });
+
+  // Once, when it is first on screen.
+  new IntersectionObserver((e, o) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); play(); } }, { threshold: 0.4 }).observe($('scene'));
+</script>
+
+<style is:global>
+  .nf { position: relative; width: 100%; max-width: 29rem; margin-inline: auto; }
+  .nf-scene { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 1.5rem; background: none; color: inherit; cursor: pointer; }
+  .nf-scene:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+  .nf-scene::before { content: ''; position: absolute; inset: 8% 10% 4%; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 120 212 / .28), rgb(124 92 240 / .14) 60%, transparent); }
+  .nf-bot { position: relative; display: block; width: 8.5rem; margin: 0 auto -1.6rem; }
+  .nf-bot svg { display: block; width: 100%; height: auto; }
+  .nf-row { position: relative; display: flex; align-items: flex-end; justify-content: center; }
+  .nf-f { position: relative; display: block; flex: 0 0 17%; transform-origin: 50% 100%; }
+  .nf-f svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .nf-you { flex-basis: 27%; z-index: 1; margin-inline: -1%; }
+  .nf-face { position: absolute; left: 50%; top: 5.500%; width: 47%; aspect-ratio: 1; transform: translateX(-50%); display: grid; place-items: center; overflow: hidden; border-radius: 50%; border: 3px solid #0078d4; background: #fff; color: #005a9e; font-size: 1.6rem; font-weight: 800; }
+  html:not([data-auth='in']) .nf-face { border-style: dashed; }
+  .nf-face img, .nf-ava img { width: 100%; height: 100%; object-fit: cover; }
+  .nf-arm { transform-box: fill-box; }
+  .nf-arm-l { transform-origin: 100% 100%; }
+  .nf-arm-r { transform-origin: 0 100%; }
+  .nf-say { position: relative; z-index: 2; width: fit-content; max-width: 90%; margin: 0 auto .5rem; padding: .5rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--bg); color: var(--text); font-size: .95rem; font-weight: 650; text-align: center; box-shadow: 0 10px 24px -16px rgb(0 40 90 / .6); }
+  .nf-say::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: inherit; border: inherit; border-width: 0 1px 1px 0; transform: translateX(-50%) rotate(45deg); }
+
+  .nf-card { position: relative; z-index: 1; padding: 1.1rem 1.25rem 1.2rem; border: 1px solid var(--border); border-radius: 1.2rem; background: var(--bg); box-shadow: 0 24px 50px -34px rgb(0 40 90 / .7); }
+  .nf-card h2 { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.2; letter-spacing: -.015em; overflow-wrap: anywhere; }
+  .nf-card p { margin: .4rem 0 0; font-size: .92rem; color: var(--text-muted); }
+  .nf-card .nf-act { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .9rem; }
+  .nf-card .nf-act [hidden] { display: none; }
+  .nf-in { display: none; }
+  html[data-auth='in'] .nf-in { display: block; }
+  html[data-auth='in'] .nf-out { display: none; }
+  .nf-me { display: flex; align-items: center; gap: .9rem; }
+  .nf-me > div { min-width: 0; }
+  .nf-card .nf-hello { margin: 0; font-size: .8rem; font-weight: 650; }
+  .nf-card .nf-head { margin: .1rem 0 0; min-height: 3em; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .nf-ava { flex: none; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; overflow: hidden; border-radius: 50%; background: #0f6cbd; color: #fff; font-size: 1.4rem; font-weight: 800; }
+  .nf-tick { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #0f6cbd; color: #fff; font-size: .75rem; vertical-align: .12em; }
+  .nf-tick[hidden] { display: none; }
+  .nf-meter { height: .5rem; margin-top: .9rem; overflow: hidden; border-radius: 99px; background: var(--border); }
+  .nf-meter i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0078d4, #8a3ffc); transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+  /* Room for two lines from the start, so nothing jumps when the profile arrives. */
+  .nf-card .nf-line { min-height: 3em; line-height: 1.5; }
+  .nf-line a { color: var(--accent-deep); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+  .nf-bits { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .nf-bits i { position: absolute; left: calc(4% + var(--k) * 7%); top: 0; width: .5rem; height: .75rem; border-radius: 2px; background: hsl(calc(var(--k) * 47) 85% 58%); opacity: 0; }
+
+  @media (max-width: 1023px) {
+    .nf-bot { width: 6.5rem; margin-bottom: -1.2rem; }
+    .nf-row { max-width: 20rem; margin-inline: auto; }
+    /* A member sees their own profile first. */
+    html[data-auth='in'] .nf { order: -1; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .nf-f:hover .nf-arm-r { animation: nf-wave .5s ease-in-out 3 alternate; }
+    .nf.play .nf-f { animation: nf-run .6s calc(var(--i) * 70ms) cubic-bezier(.2, .9, .3, 1.2) backwards, nf-hop .55s calc(.75s + var(--i) * 110ms) ease-in-out 6; }
+    .nf.play .nf-you { animation: nf-pop .5s .3s cubic-bezier(.2, .9, .3, 1.5) backwards, nf-hop .7s 1s ease-in-out 4; }
+    .nf.play .nf-arm-r { animation: nf-wave .28s calc(.7s + var(--i) * 90ms) ease-in-out 12 alternate; }
+    .nf.play .nf-arm-l { animation: nf-wave-l .28s calc(1.600s + var(--i) * 90ms) ease-in-out 8 alternate; }
+    .nf.play .nf-bits i { animation: nf-fall 1.900s calc(.9s + var(--k) * 60ms) ease-in 1; }
+  }
+  @keyframes nf-run { from { transform: translateX(calc(var(--from) * 9rem)) rotate(calc(var(--from) * 12deg)); opacity: 0; } }
+  @keyframes nf-pop { from { transform: scale(.3); opacity: 0; } }
+  @keyframes nf-hop { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 45% { transform: translateY(-16%) scale(.97, 1.04); } }
+  @keyframes nf-wave { from { transform: rotate(6deg); } to { transform: rotate(-38deg); } }
+  @keyframes nf-wave-l { from { transform: rotate(-6deg); } to { transform: rotate(38deg); } }
+  @keyframes nf-fall { 0% { opacity: 0; transform: translateY(-1rem); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(13rem) rotate(420deg); } }
+</style>
