@@ -16,8 +16,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { COUNTRY_NAMES } from '@msdevbuild/config/country';
 import { BRAND } from '@msdevbuild/config';
 import { COVERS } from '../lib/pro';
-import { EXTRA_LIMITS as HL } from '../lib/nimbus-extra';
-const QA_IDEAS = ["What are you working on now?", "What do you enjoy building most?", "What kind of team suits you?", "What are you learning this year?"];
+import { EXTRA_LIMITS as HL, QA_IDEAS } from '../lib/nimbus-extra';
 import { loadSources } from '../lib/catalog';
 import { livePyCourses } from '../data/python/courses';
 import '../styles/profile-setup.css';
@@ -101,6 +100,15 @@ const courses = Object.fromEntries([
             <p class="ed-empty" data-empty="role">No roles yet.</p>
           </section>
 
+          <!-- Projects -->
+          <section id="projects" class="ed-card" aria-labelledby="proj-h">
+            <div class="ed-hrow"><h2 id="proj-h" class="ed-h">Projects</h2><button type="button" class="ed-add" data-add="project">+ Add project</button></div>
+            <p class="text-sm text-muted">Up to 6. Put the one you are proudest of first. Only add work you are allowed to share.</p>
+            <ol class="ed-rows" data-rows="project"></ol>
+            <p class="ed-empty" data-empty="project">No projects yet.</p>
+            <p class="status" data-status="projects" role="status" aria-live="polite"></p>
+          </section>
+
           <!-- Education -->
           <section id="education" class="ed-card" aria-labelledby="edu-h">
             <div class="ed-hrow"><h2 id="edu-h" class="ed-h">Education</h2><button type="button" class="ed-add" data-add="school">+ Add education</button></div>
@@ -123,7 +131,12 @@ const courses = Object.fromEntries([
 
           <!-- Certifications -->
           <section id="certifications" class="ed-card" aria-labelledby="cert-h">
-            <div class="ed-hrow"><h2 id="cert-h" class="ed-h">Licenses &amp; certifications</h2><button type="button" class="ed-add" data-import>↻ Refresh</button></div>
+            <div class="ed-hrow"><h2 id="cert-h" class="ed-h">Certifications</h2><button type="button" class="ed-add" data-add="cert">+ Add certificate</button></div>
+            <p class="text-sm text-muted">Microsoft, AWS, Google, GitHub, Udemy or any other provider. Paste the Credly or certificate link so visitors can check it.</p>
+            <ol class="ed-rows" data-rows="cert"></ol>
+            <p class="ed-empty" data-empty="cert">No certificates from other providers yet.</p>
+            <p class="status" data-status="certs" role="status" aria-live="polite"></p>
+            <div class="ed-hrow"><h3 class="font-bold">Earned on MSDEVBUILD</h3><button type="button" class="ed-add" data-import>↻ Refresh</button></div>
             <p class="text-sm text-muted">Added automatically: certificates, passed exams and course progress from <a class="text-accent underline" href={BRAND.azure}>Azure</a> and <a class="text-accent underline" href="/python/">Python</a>. Untick anything you don't want to show. These are MSDEVBUILD results, not Microsoft, Python Software Foundation or other vendor certifications.</p>
             <ul class="ed-certs" data-certs></ul>
             <p class="status" data-status="import" role="status" aria-live="polite"></p>
@@ -132,14 +145,16 @@ const courses = Object.fromEntries([
           <!-- Extra answers for Ask Nimbus -->
           <section id="answers" class="ed-card" aria-labelledby="nimx-h">
             <h2 id="nimx-h" class="ed-h">What Nimbus says about you</h2>
-            <p class="text-sm text-muted">Visitors can ask Nimbus about you. It answers from your profile, and from what you add here. Everything in this section is public once you publish.</p>
+            <p class="text-sm text-muted">Visitors can ask Nimbus about you. It answers from your profile, and from what you add here.</p>
             <label class="field"><span>Work you are proud of</span><textarea form="f" name="h-proud" maxlength={HL.proud} rows="3" placeholder="What you built, for whom, and what changed because of it."></textarea></label>
             <fieldset class="grid gap-3">
               <legend class="mb-2 text-sm font-semibold">Your own answers <em class="font-normal not-italic text-muted">(up to {HL.qa}, Nimbus uses your words)</em></legend>
+              <p class="text-sm text-muted"><b>Only Nimbus</b> keeps an answer off your page and out of search results. Nimbus still tells it to anyone who asks, so don't add anything secret.</p>
               {QA_IDEAS.map((q, i) => (
                 <div class="ed-row grid gap-2">
                   <label class="field"><span>Question {i + 1}</span><input form="f" name={`h-q${i}`} maxlength={HL.q} placeholder={q} /></label>
                   <label class="field"><span>Answer {i + 1}</span><textarea form="f" name={`h-a${i}`} maxlength={HL.a} rows="2"></textarea></label>
+                  <label class="toggle justify-self-start"><input type="checkbox" form="f" name={`h-n${i}`} checked aria-label={`Only Nimbus gives answer ${i + 1}`} /> 🔒 Only Nimbus</label>
                 </div>
               ))}
             </fieldset>
@@ -178,7 +193,7 @@ const courses = Object.fromEntries([
         <!-- Side panel -->
         <aside class="ed-side" aria-label="Profile tools">
           <section class="ps-launch">
-            <p><b>✨ Guided setup</b><span data-setup-sub>A few quick questions. We fill in what we already know.</span></p>
+            <p><b>✨ Guided setup</b><span data-setup-sub>Upload your resume or LinkedIn PDF, or answer a few quick questions.</span></p>
             <button type="button" data-setup>Start</button>
           </section>
           <section class="ed-card">
@@ -229,7 +244,9 @@ const courses = Object.fromEntries([
     type Role, type School, type Achievement, type CourseInfo,
   } from '../lib/pro';
   import { pythonAchievements, mergeAchievements, hiddenKeys, setHidden } from '../lib/python/achievements';
-  import { EXTRA_LIMITS, parseExtra, serializeExtra } from '../lib/nimbus-extra';
+  import { EXTRA_LIMITS, parseExtra, serializeExtra, type OwnAnswer } from '../lib/nimbus-extra';
+  import { PROJECT_LIMITS as PL, parseProjects, serializeProjects, projectProblem, type Project } from '../lib/projects';
+  import { CERT_LIMITS as CL, PROVIDERS, parseCerts, serializeCerts, certProblem, providerOfLink, type Cert } from '../lib/certifications';
   import { openSetup, loadSaved, type SetupResult } from '../lib/profile-setup';
 
   const COURSES: Record<string, CourseInfo> = JSON.parse(document.getElementById('courses')!.textContent || '{}');
@@ -245,6 +262,8 @@ const courses = Object.fromEntries([
   let published: PublicProfile | null = null;
   let roles: Role[] = [];
   let schools: School[] = [];
+  let projects: Project[] = [];
+  let certs: Cert[] = [];             // from other providers, typed by the member
   let skills: string[] = [];
   let found: Achievement[] = [];      // everything imported or already published
   let shown = new Set<string>();      // keys of achievements ticked to show
@@ -255,26 +274,36 @@ const courses = Object.fromEntries([
 
   /* ---------------- extra answers for Ask Nimbus ---------------- */
   const QA = Array.from({ length: EXTRA_LIMITS.qa }, (_, i) => i);
+  let certsLost = false;
+  const certKey = () => `msdb-certs-draft:${me?.uid}`;
   const extraKey = () => `msdb-nimbus-draft:${me?.uid}`;
   const extraNow = () => serializeExtra({
     proud: el('h-proud').value,
-    qa: QA.map((i) => ({ q: el(`h-q${i}`).value, a: el(`h-a${i}`).value })), hideStreak: !el('h-streak').checked,
+    qa: QA.map((i) => ({ q: el(`h-q${i}`).value, a: el(`h-a${i}`).value, ...(el(`h-n${i}`).checked ? { only: true as const } : {}) })), hideStreak: !el('h-streak').checked,
   });
+  /** An empty row starts as "only Nimbus": showing an answer on the page is the member's choice. */
+  function setAnswers(qa: OwnAnswer[]) {
+    QA.forEach((i) => { el(`h-q${i}`).value = qa[i]?.q ?? ''; el(`h-a${i}`).value = qa[i]?.a ?? ''; el(`h-n${i}`).checked = !qa[i] || !!qa[i].only; });
+  }
   function applyExtra(v = '') {
     let kept = '';
     try { kept = localStorage.getItem(extraKey()) || ''; } catch { /* blocked */ }
     const h = parseExtra(v || kept);
     el('h-proud').value = h.proud;
-    QA.forEach((i) => { el(`h-q${i}`).value = h.qa[i]?.q ?? ''; el(`h-a${i}`).value = h.qa[i]?.a ?? ''; });
+    setAnswers(h.qa);
     el('h-streak').checked = !h.hideStreak;
   }
   /** After a publish: the live database may not accept these details yet. Keep them here and say so. */
   function checkExtra(sent: string) {
+    const list = serializeCerts(certs);
+    certsLost = !!list && !published?.certifications;
+    try { if (certsLost) localStorage.setItem(certKey(), list); else localStorage.removeItem(certKey()); } catch { /* blocked */ }
+    if (certsLost) status('certs', 'Your certificates could not be published yet. They are kept in this browser: save again later.', 'bad');
     const lost = !!sent && !published?.nimbus;
     try { if (lost) localStorage.setItem(extraKey(), sent); else localStorage.removeItem(extraKey()); } catch { /* blocked */ }
     const half = QA.some((i) => !!el(`h-q${i}`).value.trim() !== !!el(`h-a${i}`).value.trim());
     status('nimbus', lost ? 'These details could not be published yet. They are kept in this browser: save again later.' : half ? 'A question needs both a question and an answer to show.' : '', lost || half ? 'bad' : '');
-    return !lost;
+    return !lost && !certsLost;
   }
 
   /* ---------------- the whole profile as it would be published ---------------- */
@@ -287,7 +316,7 @@ const courses = Object.fromEntries([
       city: el('city').value, cover: radio('cover').value || 'azure', openTo: el('openTo').value,
       skills: serializeSkills(skills), experience: serializeRoles(roles), education: serializeSchools(schools),
       achievements: serializeAchievements(found.filter((a) => shown.has(achKey(a)))),
-      streak: published?.streak, nimbus: extraNow(), searchable: el('searchable').checked ? 'yes' : 'no',
+      projects: serializeProjects(projects), certifications: serializeCerts(certs), streak: published?.streak, nimbus: extraNow(), searchable: el('searchable').checked ? 'yes' : 'no',
     };
   }
 
@@ -306,6 +335,9 @@ const courses = Object.fromEntries([
       li.append(a);
       return li;
     }));
+    const wrong = projectProblem(projects);
+    if ($('[data-status="projects"]').textContent !== wrong) status('projects', wrong, wrong ? 'bad' : '');
+    if (!certsLost) { const bad = certProblem(certs); if ($('[data-status="certs"]').textContent !== bad) status('certs', bad, bad ? 'bad' : ''); }
     $('[data-count="bio"]').textContent = `${el('bio').value.length}/500`;
     $('[data-count="skills"]').textContent = `${skills.length}/15`;
     $<HTMLElement>('[data-cover-preview]').style.background = coverCss(radio('cover').value);
@@ -338,7 +370,7 @@ const courses = Object.fromEntries([
   /* ---------------- experience & education rows ---------------- */
   const ROW = {
     role: {
-      list: () => roles,
+      max: 6, list: () => roles,
       blank: (): Role => ({ role: '', org: '', type: '', start: '', end: '', location: '', summary: '' }),
       fields: [
         ['role', 'Title *', 'text', 80, 'Cloud engineer'], ['org', 'Company or organisation', 'text', 80, 'Contoso'],
@@ -347,22 +379,48 @@ const courses = Object.fromEntries([
         ['summary', 'Description', 'textarea', 300, 'What you did and what changed because of it.'],
       ],
     },
+    project: {
+      max: PL.count, list: () => projects,
+      blank: (): Project => ({ name: '', category: '', summary: '', tech: '', url: '', repo: '' }),
+      fields: [
+        ['name', 'Project name *', 'text', PL.name, 'Store stock tracker'], ['category', 'Kind of project', 'text', PL.category, 'Mobile app'],
+        ['summary', 'What it does and what you did', 'textarea', PL.summary, 'Tracks stock for 40 shops. I built the API and the offline sync.'],
+        ['tech', 'Built with (separate with commas)', 'text', PL.tech, '.NET MAUI, Azure Functions, SQL'],
+        ['url', 'Project or demo link', 'text', PL.link, 'https://…'], ['repo', 'Code link', 'text', PL.link, 'https://github.com/you/project'],
+      ],
+    },
     school: {
-      list: () => schools,
+      max: 3, list: () => schools,
       blank: (): School => ({ school: '', degree: '', start: '', end: '' }),
       fields: [
         ['school', 'School *', 'text', 80, 'University of Malaya'], ['degree', 'Degree, field of study', 'text', 100, 'BSc Computer Science'],
         ['start', 'Start', 'month', 0, ''], ['end', 'End (or expected)', 'month', 0, ''],
       ],
     },
+    cert: {
+      max: CL.count, list: () => certs,
+      blank: (): Cert => ({ name: '', provider: '', other: '', id: '', issued: '', expires: '', url: '' }),
+      fields: [
+        ['name', 'Certificate name *', 'text', CL.name, 'AZ-305: Azure Solutions Architect Expert'], ['provider', 'Provider *', 'select', 0, ''],
+        ['other', 'Issued by *', 'text', CL.other, 'Scrum.org'], ['url', 'Certificate or Credly link', 'text', CL.link, 'https://www.credly.com/badges/…'],
+        ['issued', 'Issued', 'month', 0, ''], ['expires', 'Expires (leave empty if it does not)', 'month', 0, ''],
+        ['id', 'Credential ID', 'text', CL.id, ''],
+      ],
+    },
   } as const;
   type RowKind = keyof typeof ROW;
 
+  /** A pasted link picks the provider; "Issued by" is only asked for other providers. */
+  function certHelp(li: HTMLElement, item: Cert, key: string) {
+    const provider = li.querySelector<HTMLSelectElement>('[data-k="provider"]')!;
+    if (key === 'url' && !item.provider) { item.provider = providerOfLink(item.url); provider.value = item.provider; }
+    li.querySelector<HTMLElement>('[data-k="other"]')!.closest('label')!.hidden = item.provider !== 'other';
+  }
   function paintRows(kind: RowKind) {
     const list = ROW[kind].list() as any[];
     const ol = $(`[data-rows="${kind}"]`);
     $(`[data-empty="${kind}"]`).hidden = list.length > 0;
-    $<HTMLButtonElement>(`[data-add="${kind}"]`).disabled = list.length >= (kind === 'role' ? 6 : 3);
+    $<HTMLButtonElement>(`[data-add="${kind}"]`).disabled = list.length >= ROW[kind].max;
     ol.replaceChildren(...list.map((item, i) => {
       const li = document.createElement('li');
       li.className = 'ed-row';
@@ -372,13 +430,15 @@ const courses = Object.fromEntries([
         const lab = document.createElement('label');
         lab.className = `field${type === 'textarea' ? ' col-span-full' : ''}`;
         const span = document.createElement('span'); span.textContent = label;
-        const input = document.createElement(type === 'textarea' ? 'textarea' : 'input') as HTMLInputElement;
-        if (type !== 'textarea') input.type = type;
+        const input = document.createElement(type === 'textarea' || type === 'select' ? type : 'input') as HTMLInputElement;
+        if (type === 'select') (input as unknown as HTMLSelectElement).append(new Option('Choose a provider', ''), ...Object.entries(PROVIDERS).map(([id, v]) => new Option(v.label, id)));
+        else if (type !== 'textarea') input.type = type;
+        input.dataset.k = key;
         if (max) input.maxLength = max;
         if (ph) input.placeholder = ph;
         if (type === 'textarea') (input as unknown as HTMLTextAreaElement).rows = 3;
         input.value = item[key] ?? '';
-        input.addEventListener('input', () => { item[key] = input.value; touch(); });
+        input.addEventListener('input', () => { item[key] = input.value; if (kind === 'cert') certHelp(li, item, key); touch(); });
         lab.append(span, input);
         grid.append(lab);
       }
@@ -390,6 +450,7 @@ const courses = Object.fromEntries([
         mk('Remove', () => { list.splice(i, 1); paintRows(kind); touch(); }),
       );
       li.append(grid, tools);
+      if (kind === 'cert') certHelp(li, item, '');
       return li;
     }));
   }
@@ -498,7 +559,7 @@ const courses = Object.fromEntries([
   function paintSetupLaunch() {
     if (!me) return;
     const done = !!loadSaved(me.uid).done;
-    $('[data-setup-sub]').textContent = done ? 'Polish your story, or answer the questions you skipped.' : 'A few quick questions. We fill in what we already know.';
+    $('[data-setup-sub]').textContent = done ? 'Add a newer resume, polish your story, or answer what you skipped.' : 'Upload your resume or LinkedIn PDF, or answer a few quick questions.';
     $('[data-setup]').textContent = done ? 'Open' : 'Start';
   }
   async function setupUsername(name: string) {
@@ -524,13 +585,16 @@ const courses = Object.fromEntries([
     }
     el('showPhoto').checked = r.showPhoto;
     roles = r.roles; schools = r.schools; skills = parseSkills(r.skills.join(','));
-    paintRows('role'); paintRows('school'); paintSkills();
+    setAnswers(r.answers); certs = r.certs;
+    paintRows('role'); paintRows('school'); paintRows('cert'); paintSkills();
     touch();
     if (r.publish) $<HTMLButtonElement>('[data-publish]').click();
     else form.requestSubmit();
     document.getElementById(r.publish ? 'visibility' : 'intro')?.scrollIntoView({ behavior: 'smooth' });
   }
   $('[data-setup]').addEventListener('click', startSetup);
+
+  const keptCerts = () => { try { return localStorage.getItem(certKey()) || ''; } catch { return ''; } };
 
   /* ---------------- load ---------------- */
   function applyPro(p: Partial<PublicProfile>) {
@@ -539,7 +603,7 @@ const courses = Object.fromEntries([
     const cover = COVERS[p.cover ?? ''] ? p.cover! : 'azure';
     // Inputs join the form through form="f" and live outside it: use form.elements, not form.querySelector.
     radio('cover').value = cover;
-    roles = parseRoles(p.experience); schools = parseSchools(p.education); skills = parseSkills(p.skills);
+    roles = parseRoles(p.experience); projects = parseProjects(p.projects); schools = parseSchools(p.education); certs = parseCerts(p.certifications || keptCerts()); skills = parseSkills(p.skills);
     found = parseAchievements(p.achievements); shown = new Set(found.map(achKey));
     el('searchable').checked = p.searchable !== 'no';
     applyExtra(p.nimbus);
@@ -565,7 +629,7 @@ const courses = Object.fromEntries([
       const wanted = new URLSearchParams(location.search).get('u');
       if (!published && wanted && !usernameProblem(wanted)) el('username').value = wanted;
       if (!el('username').value) el('username').value = suggestUsername(p?.name || me.name);
-      paintRows('role'); paintRows('school'); paintSkills(); paintCerts(); paintPublicState(); paintStrength();
+      paintRows('role'); paintRows('project'); paintRows('school'); paintRows('cert'); paintSkills(); paintCerts(); paintPublicState(); paintStrength();
       status('save', ''); dirty = false;
       void checkUsername();
       void syncAchievements(false).finally(() => {
@@ -580,7 +644,7 @@ const courses = Object.fromEntries([
     }
   }
 
-  function touch() { dirty = true; paintStrength(); status('save', 'Unsaved changes'); }
+  function touch() { dirty = true; certsLost = false; paintStrength(); status('save', 'Unsaved changes'); }
   form.addEventListener('input', touch);
   form.addEventListener('change', touch);
   addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
@@ -608,7 +672,7 @@ const courses = Object.fromEntries([
         const sent = extraNow();
         published = await publishPublic(draft(), published.username);
         if (checkExtra(sent)) status('save', 'Saved. Your public profile is updated.', 'good');
-        else status('save', 'Saved, except what you added for Nimbus.', 'bad');
+        else status('save', 'Saved, but some details could not be published yet. See the notes above.', 'bad');
       } else {
         try { localStorage.setItem(draftKey(), JSON.stringify(draft())); } catch { /* blocked */ }
         status('save', 'Saved. Publish it to get your public profile link.', 'good');
@@ -728,6 +792,7 @@ const courses = Object.fromEntries([
 
   .form-grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
   .field { display: grid; gap: .3rem; }
+  .field[hidden] { display: none; }
   .field > span:first-child { font-size: .8rem; font-weight: 650; }
   .field em { font-style: normal; font-weight: 400; color: var(--text-muted); }
   .field input, .field textarea, .field select, .uname { width: 100%; padding: .6rem .75rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--bg); color: var(--text); font: inherit; font-size: .92rem; }

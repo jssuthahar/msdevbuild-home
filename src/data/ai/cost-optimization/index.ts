@@ -25,6 +25,8 @@ export const AIC_COURSE: SdDomain = {
   title: 'AI cost optimization',
   line: 'Cut the AI bill without cutting quality: caching, compression, routing and agent budgets.',
   teaches: ['Token billing', 'Caching', 'Model routing', 'Agent budgets'],
+  // Same numbers as AIC_EXAM.modes.cert (exam.ts).
+  exam: { questions: 25, minutes: 30, pass: 70 },
   tools: [{ icon: '🎮', label: 'Free playground', href: '/ai/cost-optimization/playground/' }],
   page: {
     heading: 'AI cost optimization: cut the bill, keep the quality',

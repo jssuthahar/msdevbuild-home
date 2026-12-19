@@ -14,7 +14,9 @@
 import { badges as allBadges } from './badges';
 import type { PublicProfile } from './public-profile';
 import { PRO_LIMITS } from './public-profile';
-import { parseExtra } from './nimbus-extra';
+import { shownAnswers } from './nimbus-extra';
+import { certState, parseCerts, providerName } from './certifications';
+import { parseProjects } from './projects';
 import { SD_TRACKS } from '../data/system-design/mobile/tracks';
 
 export const AZURE = 'https://azure.msdevbuild.com';
@@ -160,12 +162,66 @@ export function summarySentence(p: PublicProfile, countryName: (c: string) => st
   return `${s}.`;
 }
 
-/** Title and text of the share card: og:title / og:description, and the preview in the share panel. */
-export function shareCard(p: PublicProfile, countryName: (c: string) => string) {
+/**
+ * The first role in a headline: "Data Scientist/Analyst · Python" → "Data Scientist".
+ * A slash splits only between two whole words, so "CI/CD" and "UI/UX" stay together.
+ */
+export function primaryRole(p: PublicProfile) {
+  const line = p.headline.trim() || currentRole(p)?.role || '';
+  return line.split(/\s*[·|•]\s*|\s+\/\s+|(?<=[a-z]{3})\/(?=[A-Z][a-z]{2})/)[0].trim();
+}
+/** "Asha Rao – Cloud engineer", short enough that " | MSDEVBUILD" still fits in 60 characters. Whole words only. */
+export function pageTitle(p: PublicProfile) {
+  const max = 60 - ' | MSDEVBUILD'.length;
+  let role = primaryRole(p);
+  while (role && `${p.name} – ${role}`.length > max) role = role.includes(' ') ? role.slice(0, role.lastIndexOf(' ')) : '';
+  if (role !== primaryRole(p)) role = role.replace(/(\s+(at|and|of|in|for|the|a|an|with|to|&|-|–))+$/i, '').replace(/[,;:&–-]+$/, '').trim();
+  // A shortened headline can lose its point ("Cloud, AI & Mobile"): a job title that fits whole is clearer.
+  const job = currentRole(p)?.role ?? '';
+  if (job && role !== primaryRole(p) && `${p.name} – ${job}`.length <= max) role = job;
+  const handle = `${p.name} (@${p.username})`;
+  return role ? `${p.name} – ${role}` : handle.length <= max ? handle : p.name;
+}
+
+const article = (s: string) => (/^[aeiou]/i.test(s) ? 'an' : 'a');
+/**
+ * Search and share description, 155 characters at most: "Asha Rao is a Cloud engineer at Contoso in
+ * Penang, skilled in Azure, Bicep and C#. Connect on LinkedIn." Skills go first when it is too long.
+ */
+export function metaDescription(p: PublicProfile, countryName: (c: string) => string) {
   const cur = currentRole(p);
-  const role = p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : '');
-  const s = summarySentence(p, countryName);
-  return { title: role ? `${p.name} – ${role}` : `${p.name} on MSDEVBUILD`, description: s.length > 150 ? `${s.slice(0, 149).trimEnd()}…` : s };
+  const role = cur?.role || primaryRole(p);
+  const where = p.city || (p.country ? countryName(p.country) : '');
+  const end = httpsOnly(p.linkedin) ? ' Connect on LinkedIn.' : ' See the full profile on MSDEVBUILD.';
+  const who = `${p.name} is ${role ? `${article(role)} ${role}` : 'a member of MSDEVBUILD'}`;
+  const skills = parseSkills(p.skills).slice(0, 3);
+  for (const base of [`${who}${cur?.org ? ` at ${cur.org}` : ''}${where ? ` in ${where}` : ''}`, `${who}${where ? ` in ${where}` : ''}`, who]) {
+    for (let n = skills.length; n >= 0; n--) {
+      const list = skills.slice(0, n);
+      const s = `${base}${n ? `, skilled in ${n > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]}` : ''}.${end}`;
+      if (s.length <= 155) return s;
+    }
+  }
+  return `${p.name} on MSDEVBUILD.${end}`.slice(0, 155);
+}
+/** The line under the name: the headline, else "Cloud engineer specialising in Azure and Bicep". Whole words, 120 characters. */
+export function valueLine(p: PublicProfile) {
+  const skills = parseSkills(p.skills).slice(0, 2).join(' and ');
+  const role = currentRole(p)?.role ?? '';
+  const line = p.headline.trim() || (role && skills ? `${role} specialising in ${skills}` : role || (skills ? `Building skills in ${skills}` : ''));
+  return line.length > 120 ? `${line.slice(0, 120).replace(/\s+\S*$/, '')}…` : line;
+}
+/** Title and text of the share card: same as the page title and description, and the preview in the share panel. */
+export function shareCard(p: PublicProfile, countryName: (c: string) => string) {
+  return { title: `${pageTitle(p)} | MSDEVBUILD`, description: metaDescription(p, countryName) };
+}
+/** A LinkedIn profile link that tells the member's own LinkedIn analytics where the visitor came from. */
+export function trackedLinkedIn(href: string, username: string) {
+  try {
+    const u = new URL(href);
+    for (const [k, v] of [['utm_source', 'msdevbuild'], ['utm_medium', 'profile'], ['utm_campaign', username]]) u.searchParams.set(k, v);
+    return u.href;
+  } catch { return href; }
 }
 /** The member's own links, short enough to read on a card: LinkedIn "in/asha-rao", GitHub "asha", "asha.dev". */
 export function shortLinks(p: PublicProfile): { label: 'LinkedIn' | 'GitHub' | 'Website'; text: string; href: string }[] {
@@ -206,11 +262,16 @@ export function profileQa(p: PublicProfile, countryName: (c: string) => string):
   const out = [{ q: `Who is ${p.name}?`, a: summarySentence(p, countryName) }];
   if (cur) out.push({ q: `What does ${first} do?`, a: `${first} works as ${/^[aeiou]/i.test(cur.role) ? 'an' : 'a'} ${cur.role}${cur.org ? ` at ${cur.org}` : ''}${cur.start ? `, since ${fmtMonth(cur.start)}` : ''}.${roles.length > 1 ? ` Earlier roles include ${join(roles.filter((r) => r !== cur).slice(0, 2).map((r) => `${r.role}${r.org ? ` at ${r.org}` : ''}`))}.` : ''}` });
   if (skills.length) out.push({ q: `What are ${first}'s skills?`, a: `${first}'s skills include ${join(skills.slice(0, 8))}.` });
-  if (ach.length) out.push({ q: `What certifications does ${first} have?`, a: `${first}'s MSDEVBUILD results: ${ach.slice(0, 4).map((a) => `${a.title}${a.detail ? ` (${a.detail.split(' · ')[0]})` : ''}`).join('; ')}. Each one links to a page anyone can check.` });
+  const built = parseProjects(p.projects);
+  if (built.length) out.push({ q: `What has ${first} built?`, a: `${first}'s featured projects: ${built.slice(0, 4).map((x) => `${x.name}${x.summary ? ` (${x.summary.replace(/[.\s]+$/, '')})` : ''}`).join('; ')}.` });
+  const held = parseCerts(p.certifications).filter((c) => certState(c) !== 'expired');
+  const holds = held.length ? `${first} lists ${join(held.slice(0, 5).map((c) => `${c.name}${c.provider === 'other' && !c.other ? '' : ` (${providerName(c)})`}`))}${held.length > 5 ? `, and ${held.length - 5} more` : ''}.` : '';
+  if (held.length && !ach.length) out.push({ q: `What certifications does ${first} have?`, a: holds });
+  if (ach.length) out.push({ q: `What certifications does ${first} have?`, a: `${holds ? `${holds} ` : ''}${first}'s MSDEVBUILD results: ${ach.slice(0, 4).map((a) => `${a.title}${a.detail ? ` (${a.detail.split(' · ')[0]})` : ''}`).join('; ')}. Each one links to a page anyone can check.` });
   if (earned.length) out.push({ q: `What badges has ${first} earned?`, a: `${first} has earned ${earned.length} MSDEVBUILD badge${earned.length > 1 ? 's' : ''}: ${join(earned.map((b) => `${b.label} (${b.why.charAt(0).toLowerCase()}${b.why.slice(1)})`))}.` });
   if (where) out.push({ q: `Where is ${first} based?`, a: `${first} is based in ${where}.` });
   if (p.openTo) out.push({ q: `Is ${first} open to opportunities?`, a: `Yes. ${first} is open to: ${p.openTo}. Use the LinkedIn or GitHub links on this profile to get in touch.` });
-  out.push(...parseExtra(p.nimbus).qa);
+  out.push(...shownAnswers(p.nimbus));
   return out;
 }
 
@@ -219,6 +280,8 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
   const cur = roles.find((r) => !r.end);
   const schools = parseSchools(p.education);
   const ach = parseAchievements(p.achievements);
+  const projects = parseProjects(p.projects);
+  const held = parseCerts(p.certifications).filter((c) => certState(c) !== 'expired');
   const sameAs = [p.linkedin, p.github, p.website].map(httpsOnly).filter(Boolean);
   const address = { '@type': 'PostalAddress', ...(p.city && { addressLocality: p.city }), ...(p.country && { addressCountry: p.country }) };
   return {
@@ -228,6 +291,7 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
     name: `${p.name} on MSDEVBUILD`,
     ...(p.updatedAt && { dateModified: p.updatedAt }),
     isPartOf: { '@id': `${SITE_URL}/#website` },
+    ...(projects.length && { hasPart: projects.map((x) => ({ '@type': 'CreativeWork', name: x.name, ...(x.summary && { description: x.summary }), ...((x.url || x.repo) && { url: x.url || x.repo }), ...(x.tech && { keywords: x.tech }), creator: { '@id': `${url}#person` } })) }),
     mainEntity: {
       '@type': 'Person',
       '@id': `${url}#person`,
@@ -245,11 +309,15 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
       ...(p.openTo && { seeks: { '@type': 'Demand', description: p.openTo } }),
       ...(parseSkills(p.skills).length && { knowsAbout: parseSkills(p.skills) }),
       ...(schools.length && { alumniOf: schools.map((s) => ({ '@type': 'EducationalOrganization', name: s.school })) }),
-      ...(ach.some((a) => a.kind === 'cert') && {
-        hasCredential: ach.filter((a) => a.kind === 'cert').map((a) => ({
+      ...((held.length || ach.some((a) => a.kind === 'cert')) && {
+        hasCredential: [...held.map((c) => ({
+          '@type': 'EducationalOccupationalCredential', name: c.name, credentialCategory: 'Certification',
+          ...((c.provider !== 'other' || c.other) && { recognizedBy: { '@type': 'Organization', name: providerName(c) } }),
+          ...(c.url && { url: c.url }), ...(c.issued && { dateCreated: c.issued }), ...(c.expires && { expires: c.expires }), ...(c.id && { identifier: c.id }),
+        })), ...ach.filter((a) => a.kind === 'cert').map((a) => ({
           '@type': 'EducationalOccupationalCredential', name: a.title, credentialCategory: areaOf(a) !== 'azure' ? 'Course completion certificate' : 'Practice certificate',
           recognizedBy: { '@id': `${SITE_URL}/#organization` }, ...(a.url && { url: a.url }), ...(a.date && { dateCreated: a.date }),
-        })),
+        }))],
       }),
       ...(sameAs.length && { sameAs }),
       memberOf: { '@id': `${SITE_URL}/#organization` },
@@ -274,6 +342,23 @@ export function skillsFromAchievements(list: Achievement[]): string[] {
     if (/^AZ-500|SC-/i.test(a.code)) out.add('Security');
   }
   return [...out];
+}
+
+/** A result that backs a skill. `passed`: an exam passed or a whole course finished, not just some lessons. */
+export interface SkillProof { skill: string; text: string; url: string; passed: boolean }
+const skillKey = (s: string) => { const k = s.toLowerCase().trim(); return k === 'azure' ? 'microsoft azure' : k; };
+/** The strongest result behind each listed skill. Skills without one are left out. */
+export function skillProofs(skills: string[], list: Achievement[]): SkillProof[] {
+  const finished = (a: Achievement) => a.kind === 'learning' && achievementPct(a) === 100;
+  const rank = (a: Achievement) => (a.kind === 'cert' ? 3000 : a.kind === 'mock' ? 2000 : finished(a) ? 1000 : 0) + (achievementPct(a) ?? 0);
+  const ranked = [...list].sort((a, b) => rank(b) - rank(a));
+  return skills.flatMap((skill) => {
+    const a = ranked.find((x) => skillsFromAchievements([x]).some((s) => skillKey(s) === skillKey(skill)));
+    if (!a) return [];
+    const pct = achievementPct(a);
+    const exam = a.kind !== 'learning';
+    return [{ skill, url: a.url, passed: exam || finished(a), text: exam ? `Passed ${a.code}${pct !== null ? ` with ${pct}%` : ''}` : finished(a) ? `Completed ${a.code}` : `Learning: ${a.code}, ${a.detail}` }];
+  });
 }
 
 /* ------------------------------------------------------------ rendering */
@@ -385,7 +470,7 @@ export function strength(p: PublicProfile) {
     { id: 'experience', label: 'Add a role', done: parseRoles(p.experience).length >= 1, section: 'experience' },
     { id: 'education', label: 'Add education', done: parseSchools(p.education).length >= 1, section: 'education' },
     { id: 'skills', label: 'Add 5+ skills', done: parseSkills(p.skills).length >= 5, section: 'skills' },
-    { id: 'certs', label: 'Earn a course achievement', done: parseAchievements(p.achievements).length >= 1, section: 'certifications' },
+    { id: 'certs', label: 'Add or earn a certificate', done: parseAchievements(p.achievements).length + parseCerts(p.certifications).length >= 1, section: 'certifications' },
     { id: 'links', label: 'Link LinkedIn or GitHub', done: !!(p.linkedin || p.github), section: 'links' },
   ];
   const score = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);

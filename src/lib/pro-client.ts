@@ -9,6 +9,7 @@ import { profileHtml } from './profile-page';
 import { strength, linkedInShareUrl, linkedInPost, SITE_URL } from './pro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { hint } from '@msdevbuild/config/account';
+import { FIREBASE, FIRESTORE_REST } from '@msdevbuild/config/firebase';
 import { earnedBadges, medalSvg, badgeUrl } from './badges';
 import { load as loadProgress, runningStreak, streak } from './python/progress';
 
@@ -16,7 +17,7 @@ const OPTS = { countryName: nameOf, flag: flagOf };
 
 /** Broken photo (expired Google URL): show the initial instead. */
 export function fixAvatars(root: ParentNode = document) {
-  root.querySelectorAll<HTMLImageElement>('.pf-portrait img[data-initial], .pp-avatar img[data-initial]').forEach((img) => {
+  root.querySelectorAll<HTMLImageElement>('img[data-initial]').forEach((img) => {
     const swap = () => { const s = document.createElement('span'); s.textContent = img.dataset.initial || '?'; img.closest('.pf-portrait')?.classList.add('pf-portrait-mono'); img.replaceWith(s); };
     if (img.complete && img.naturalWidth === 0) swap(); else img.addEventListener('error', swap, { once: true });
   });
@@ -67,7 +68,7 @@ export function animateProfile(root: HTMLElement) {
     const to = Number(b.dataset.count) || 0;
     const t0 = performance.now();
     const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / 1200);
+      const k = Math.min(1, (t - t0) / 600);
       b.textContent = String(Math.round(to * (1 - (1 - k) ** 3)));
       if (k < 1) requestAnimationFrame(tick);
     };
@@ -78,7 +79,7 @@ export function animateProfile(root: HTMLElement) {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       e.target.classList.add('pf-seen');
-      e.target.querySelectorAll<HTMLElement>('b[data-count]').forEach(count);
+      e.target.querySelectorAll<HTMLElement>('[data-count]').forEach(count);
       io.unobserve(e.target);
     }
   }, { rootMargin: '0px 0px -10% 0px', threshold: 0.06 });
@@ -117,12 +118,72 @@ function celebrateNewBadges(p: PublicProfile) {
   document.body.append(el);
 }
 
+/** The contact bar: shown while the hero's contact button is off screen, until the closing card (with the same button) comes up. */
+let stickIo: IntersectionObserver | undefined;
+function bindStick(root: HTMLElement) {
+  stickIo?.disconnect();
+  const bar = root.querySelector<HTMLElement>('[data-stick]');
+  const hero = root.querySelector('.pf-hero [data-contact]') ?? root.querySelector('.pf-hero');
+  const end = root.querySelector('.pf-closing');
+  document.documentElement.removeAttribute('data-pf-stick');
+  if (!bar || !hero || !end || !('IntersectionObserver' in window)) return;
+  let heroOff = false, atEnd = false;
+  stickIo = new IntersectionObserver((list) => {
+    for (const e of list) {
+      if (e.target === hero) heroOff = !e.isIntersecting;
+      else atEnd = e.isIntersecting || e.boundingClientRect.top < 0;
+    }
+    bar.hidden = !heroOff || atEnd;
+    document.documentElement.toggleAttribute('data-pf-stick', !bar.hidden);
+  });
+  stickIo.observe(hero); stickIo.observe(end);
+}
+
+/**
+ * Clicks from a profile to the member's LinkedIn: a GA4 event, and one anonymous count per profile
+ * (profileClicks/{username}, +1 only) so members can see how many visitors their profile sent.
+ * The owner's own clicks are not counted.
+ */
+let owns = false;
+let tracking = '';
+function trackLinkedIn(username: string) {
+  const first = !tracking;
+  tracking = username;
+  if (!first) return;
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href*="utm_source=msdevbuild"]');
+    if (!a || owns || !/(^|\.)linkedin\.com$/.test(a.hostname)) return;
+    const g = (window as unknown as { gtag?: (...x: unknown[]) => void }).gtag;
+    g?.('event', 'profile_linkedin_click', { slug: tracking, position: a.dataset.contact ?? 'nimbus' });
+    if (location.hostname !== new URL(SITE_URL).hostname && !document.documentElement.hasAttribute('data-count-clicks')) return;
+    void countClick(tracking);
+  });
+}
+async function countClick(username: string) {
+  const name = `projects/${FIREBASE.projectId}/databases/(default)/documents/profileClicks/${username}`;
+  try {
+    await fetch(`${FIRESTORE_REST}:commit`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: [{ transform: { document: name, fieldTransforms: [{ fieldPath: 'linkedin', increment: { integerValue: '1' } }] } }] }) });
+  } catch { /* a count is never worth an error */ }
+}
+
 /** Everything the static HTML cannot do on its own. */
 function enhance(root: HTMLElement) {
   // The built page can be a day old: drop a streak that has ended since.
   root.querySelectorAll<HTMLElement>('[data-streak]').forEach((li) => { if (!runningStreak(li.dataset.streak)) li.remove(); });
   animateProfile(root);
   root.querySelector('[data-cv]')?.addEventListener('click', () => print());
+  // "Share this profile": the phone's own share sheet, or the share panel at the top.
+  root.querySelector('[data-share-open]')?.addEventListener('click', () => {
+    const nat = root.querySelector<HTMLButtonElement>('[data-share-native]');
+    if (nat && !nat.hidden) { nat.click(); return; }
+    const d = root.querySelector<HTMLDetailsElement>('.pf-share');
+    if (!d) return;
+    d.open = true;
+    d.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    d.querySelector('summary')?.focus({ preventScroll: true });
+  });
+  bindStick(root);
   bindAsk(root);
   bindCard(root);
   bindBadgeTabs(root);
@@ -239,10 +300,12 @@ function bindCard(root: HTMLElement) {
 export async function mountProfile(root: HTMLElement, username: string, builtUpdated: string): Promise<'live' | 'gone' | 'offline'> {
   fixAvatars(root);
   enhance(root);
+  trackLinkedIn(username);
   let live;
   try { live = await getPublicByUsername(username); } catch { return 'offline'; }
   if (!live) { tellNimbus(null); return 'gone'; }
   const owner = hint()?.uid === live.uid;
+  owns = owner;
   tellNimbus(live, owner);
   if (owner || live.updatedAt !== builtUpdated) {
     root.innerHTML = profileHtml(live, { ...OPTS, owner, streak: owner ? streak(loadProgress()) : 0 });

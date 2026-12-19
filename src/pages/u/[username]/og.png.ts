@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { readFileSync } from 'node:fs';
 import { nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles, type PublicProfile } from '../../../lib/public-profile';
-import { parseSkills, currentRole, place, shortLinks } from '../../../lib/pro';
+import { parseSkills, currentRole, place, primaryRole, shortLinks, valueLine } from '../../../lib/pro';
 import { profileUrl, qrPath } from '../../../lib/visiting-card';
 import { earnedBadges, medalSvg, BADGE_AREAS } from '../../../lib/badges';
 import { memberProgress } from '../../../lib/member-progress';
@@ -24,17 +24,10 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimE
 /** One line of text that shrinks to fit `max` px. `em` = average glyph width: about 0.56 bold, 0.5 regular. */
 const fitSize = (t: string, size: number, max: number, em = 0.56) => Math.min(size, Math.floor(max / (t.length * em)));
 
-/** Up to two lines of about `n` characters, broken between words. */
-function twoLines(t: string, n: number) {
-  if (t.length <= n) return [t];
-  const at = t.lastIndexOf(' ', n);
-  const i = at > n / 2 ? at : n;
-  return [t.slice(0, i).trim(), cut(t.slice(i).trim(), n + 8)];
-}
-
 async function render(p: PublicProfile) {
   const cur = currentRole(p);
-  const role = twoLines(p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : 'Member of MSDEVBUILD'), 40);
+  const full = valueLine(p) || 'Member of MSDEVBUILD';
+  const role = full.length <= 52 ? full : cur?.role ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : primaryRole(p);
   const name = cut(p.name, 30);
   const where = place(p, nameOf);
   const prog = memberProgress(p);
@@ -43,18 +36,17 @@ async function render(p: PublicProfile) {
   const top = [...all].sort((a, b) => order[a.tier] - order[b.tier]).slice(0, 3);
   const photo = await photoData(p.photo);
   const logo = `data:image/svg+xml;base64,${readFileSync('public/favicon.svg').toString('base64')}`;
-  const medals = top.map((b, i) => `<g transform="translate(${400 + i * 240} 356)">${medalSvg(b, 72)}<text x="84" y="32" font-size="${fitSize(b.label, 20, 152)}" font-weight="700" fill="#fff">${x(b.label)}</text><text x="84" y="58" font-size="17" fill="#a9bad2">${x(BADGE_AREAS[b.area])}</text></g>`).join('');
-  // No badges yet: show skills, so a new member's card is not empty.
+  const medals = top.map((b, i) => `<g transform="translate(${400 + i * 240} 432)"><g transform="scale(.8)">${medalSvg(b, 72)}</g><text x="70" y="26" font-size="${fitSize(b.label, 19, 160)}" font-weight="700" fill="#fff">${x(b.label)}</text><text x="70" y="50" font-size="16" fill="#a9bad2">${x(BADGE_AREAS[b.area])}</text></g>`).join('');
   let cx = 400;
-  const chips = top.length ? '' : parseSkills(p.skills).slice(0, 4).map((k) => { const s = cut(k, 18); const w = 32 + s.length * 13; const g = cx + w > 1120 ? '' : `<rect x="${cx}" y="362" width="${w}" height="48" rx="24" fill="#16243d" stroke="#33496d"/><text x="${cx + w / 2}" y="394" font-size="22" font-weight="600" text-anchor="middle" fill="#fff">${x(s)}</text>`; cx += w + 12; return g; }).join('');
-  const bar = prog.overall === null ? '' : `<rect x="400" y="462" width="480" height="12" rx="6" fill="#22334f"/><rect x="400" y="462" width="${Math.max(12, 4.8 * prog.overall)}" height="12" rx="6" fill="#2b9bf0"/><text x="900" y="476" font-size="22" font-weight="700" fill="#fff">${prog.overall}% <tspan font-weight="400" fill="#a9bad2">of ${prog.tracks.length === 1 ? '1 track' : `${prog.tracks.length} tracks`}</tspan></text>`;
+  const chips = parseSkills(p.skills).slice(0, 3).map((k) => { const s = cut(k, 18); const w = 32 + s.length * 13; const g = cx + w > 1120 ? '' : `<rect x="${cx}" y="332" width="${w}" height="48" rx="24" fill="#16243d" stroke="#33496d"/><text x="${cx + w / 2}" y="364" font-size="22" font-weight="600" text-anchor="middle" fill="#fff">${x(s)}</text>`; cx += w + 12; return g; }).join('');
+  const bar = top.length || prog.overall === null ? '' : `<rect x="400" y="462" width="480" height="12" rx="6" fill="#22334f"/><rect x="400" y="462" width="${Math.max(12, 4.8 * prog.overall)}" height="12" rx="6" fill="#2b9bf0"/><text x="900" y="476" font-size="22" font-weight="700" fill="#fff">${prog.overall}% <tspan font-weight="400" fill="#a9bad2">of ${prog.tracks.length === 1 ? '1 track' : `${prog.tracks.length} tracks`}</tspan></text>`;
   const C = 2 * Math.PI * 134;
   const qr = qrPath(profileUrl(p));
   // Text column beside the QR code: each line sits under the one before it.
-  let y = role.length > 1 ? 142 : 160;
+  let y = 160;
   const lines = [`<text x="400" y="${y}" font-size="${fitSize(name, 60, 520)}" font-weight="800" fill="#fff">${x(name)}</text>`];
-  const roleSize = Math.min(...role.map((r) => fitSize(r, 27, 510, 0.54)));
-  role.forEach((r, i) => { y += i ? 33 : 44; lines.push(`<text x="400" y="${y}" font-size="${roleSize}" fill="#dbe7f7">${x(r)}</text>`); });
+  y += 46;
+  lines.push(`<text x="400" y="${y}" font-size="${fitSize(cut(role, 60), 27, 515, 0.54)}" fill="#dbe7f7">${x(cut(role, 60))}</text>`);
   if (where) { y += 36; lines.push(`<text x="400" y="${y}" font-size="22" fill="#a9bad2">${x(cut(where, 44))}</text>`); }
   const [link] = shortLinks(p);
   if (link) {
@@ -72,7 +64,6 @@ async function render(p: PublicProfile) {
   ${lines.join('')}
   <rect x="940" y="84" width="180" height="180" rx="14" fill="#fff"/><g transform="translate(943 87) scale(${174 / qr.size})"><path d="${qr.d}" fill="#0b1220" shape-rendering="crispEdges"/></g>
   <text x="1030" y="292" font-size="18" font-weight="600" text-anchor="middle" fill="#dbe7f7">Scan to open profile</text>
-  ${all.length ? `<text x="400" y="338" font-size="18" font-weight="700" fill="#8fc7f5">${all.length} badge${all.length > 1 ? 's' : ''} earned</text>` : ''}
   ${medals}${chips}${bar}
   <image href="${logo}" x="80" y="536" width="40" height="40"/>
   <text x="132" y="565" font-size="24" font-weight="800" fill="#fff">MSDEVBUILD</text>

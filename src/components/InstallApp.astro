@@ -80,12 +80,12 @@
     e.preventDefault();
     prompt = e;
     document.documentElement.dataset.installable = '';
-    if (engaged()) offer(); else setTimeout(offer, 25000);
+    if (engaged()) offer(); else setTimeout(offer, 30000);
   });
   addEventListener('appinstalled', () => { write({ done: true }); hideCard(); });
   if (ios && !standalone) {
     document.documentElement.dataset.installable = '';
-    if (engaged()) setTimeout(offer, 1500); else setTimeout(offer, 25000);
+    if (engaged()) setTimeout(offer, 1500); else setTimeout(offer, 30000);
   }
 
   card.querySelector('[data-ia-go]')!.addEventListener('click', install);

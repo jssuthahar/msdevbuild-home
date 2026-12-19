@@ -16,6 +16,8 @@
 import { FIREBASE, FIRESTORE_REST } from '@msdevbuild/config/firebase';
 import { cleanProfile, type Profile } from '@msdevbuild/config/account';
 import { parseExtra, serializeExtra } from './nimbus-extra';
+import { parseProjects, serializeProjects } from './projects';
+import { parseCerts, serializeCerts } from './certifications';
 import { load as loadProgress, runningStreak, streakValue } from './python/progress';
 
 export interface PublicProfile {
@@ -41,6 +43,10 @@ export interface PublicProfile {
   education?: string;
   /** JSON list of Achievement. */
   achievements?: string;
+  /** JSON list of Project (src/lib/projects.ts). */
+  projects?: string;
+  /** JSON list of Cert (src/lib/certifications.ts): certificates from other providers. */
+  certifications?: string;
   /** "<days>@<last active day>" (src/lib/python/progress.ts streakValue). Added on publish. */
   streak?: string;
   /** Extra answers for Ask Nimbus, JSON (src/lib/nimbus-extra.ts). */
@@ -81,7 +87,7 @@ export function fromDoc(d: any): PublicProfile {
     username: str(d, 'username'), name: str(d, 'name'), headline: str(d, 'headline'), bio: str(d, 'bio'),
     country: str(d, 'country'), linkedin: str(d, 'linkedin'), github: str(d, 'github'), website: str(d, 'website'),
     photo: str(d, 'photo'), city: str(d, 'city'), cover: str(d, 'cover'), openTo: str(d, 'openTo'), skills: str(d, 'skills'),
-    experience: str(d, 'experience'), education: str(d, 'education'), achievements: str(d, 'achievements'), streak: str(d, 'streak'), nimbus: str(d, 'nimbus'),
+    experience: str(d, 'experience'), education: str(d, 'education'), achievements: str(d, 'achievements'), projects: str(d, 'projects'), certifications: str(d, 'certifications'), streak: str(d, 'streak'), nimbus: str(d, 'nimbus'),
     searchable: str(d, 'searchable') === 'no' ? 'no' : 'yes', updatedAt: d?.fields?.updatedAt?.timestampValue,
   };
 }
@@ -151,6 +157,7 @@ export async function publishPublic(input: PublicProfile, prev: string): Promise
     experience: (input.experience ?? '').length <= PRO_LIMITS.experience ? input.experience ?? '' : '',
     education: (input.education ?? '').length <= PRO_LIMITS.education ? input.education ?? '' : '',
     achievements: (input.achievements ?? '').length <= PRO_LIMITS.achievements ? input.achievements ?? '' : '',
+    projects: serializeProjects(parseProjects(input.projects)), certifications: serializeCerts(parseCerts(input.certifications)),
     streak: parseExtra(input.nimbus).hideStreak ? '' : bestStreak(input.streak), nimbus: serializeExtra(parseExtra(input.nimbus)),
     searchable: input.searchable === 'no' ? 'no' : 'yes',
   };
@@ -158,7 +165,7 @@ export async function publishPublic(input: PublicProfile, prev: string): Promise
     const owner = await usernameOwner(username);
     if (owner && owner !== uid) throw new Error('taken');
   }
-  const fields = Object.fromEntries(Object.entries(p).filter(([k, v]) => k !== 'updatedAt' && !((k === 'streak' || k === 'nimbus') && !v)).map(([k, v]) => [k, { stringValue: v }]));
+  const fields = Object.fromEntries(Object.entries(p).filter(([k, v]) => k !== 'updatedAt' && !((k === 'streak' || k === 'nimbus' || k === 'certifications') && !v)).map(([k, v]) => [k, { stringValue: v }]));
   const writes: unknown[] = [{
     update: { name: docPath(`publicProfiles/${uid}`), fields },
     updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
@@ -166,13 +173,17 @@ export async function publishPublic(input: PublicProfile, prev: string): Promise
   if (username !== prev) writes.push({ update: { name: docPath(`usernames/${username}`), fields: { uid: { stringValue: uid } } }, currentDocument: { exists: false } });
   if (prev && prev !== username) writes.push({ delete: docPath(`usernames/${prev}`) });
   try {
-    await commit(token, writes).catch((e: Error) => {
-      // Rules older than these fields refuse the whole write: publish the rest rather than nothing.
-      // The result then has nimbus '' (the editor tells the member).
-      if (e.message !== 'refused' || !(p.streak || p.nimbus)) throw e;
-      for (const k of ['streak', 'nimbus'] as const) { delete (fields as Record<string, unknown>)[k]; p[k] = ''; }
-      return commit(token, writes);
-    });
+    // Rules older than a field refuse the whole write: publish the rest rather than nothing. The result
+    // then has '' for what was left out (the editor tells the member). Newest field first.
+    const newer = ([['certifications'], ['streak', 'nimbus']] as const).filter((ks) => ks.some((k) => p[k]));
+    for (;;) {
+      try { await commit(token, writes); break; }
+      catch (e) {
+        const drop = (e as Error).message === 'refused' ? newer.shift() : undefined;
+        if (!drop) throw e;
+        for (const k of drop) { delete (fields as Record<string, unknown>)[k]; p[k] = ''; }
+      }
+    }
   }
   catch (e) {
     // Lost a race for the name between the check and the commit.

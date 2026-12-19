@@ -47,6 +47,23 @@ System Design and AI results come from the browser (`src/lib/python/achievements
   date is stored for them.
 - The blog records nothing per member, so there are no blog badges.
 
+## Skill proof
+
+`skillProofs(skills, achievements)` in `src/lib/pro.ts` returns the strongest result behind each
+listed skill: certificate, passed exam, then course. The profile shows a tick only for an exam
+passed or a course completed. Lessons in progress do not count.
+
+## Projects
+
+`publicProfiles/{uid}.projects`: JSON, 4,000 characters and 6 projects at most (`src/lib/projects.ts`):
+
+```ts
+[{ name, category, summary, tech /* comma separated */, url, repo /* https only */ }]
+```
+
+Members write these themselves at `/profile/#projects`. They do not count towards profile strength,
+so the All-star badge does not change.
+
 ## Streak
 
 `publicProfiles/{uid}.streak`: `"<days>@<last active day>"`, for example `12@2026-12-19`, or left
@@ -63,13 +80,25 @@ without it.
 `publicProfiles/{uid}.nimbus`: JSON, 4,000 characters at most (`src/lib/nimbus-extra.ts`):
 
 ```ts
-{ proud, qa: [{ q, a }] /* up to 4 */, hideStreak }
+{ proud, qa: [{ q, a, only? }] /* up to 6 */, hideStreak }
 ```
 
-Members edit it at `/profile/#answers`. Nimbus (`src/lib/nimbus-profile.ts`) answers on profile pages
+`only: true` ("Only Nimbus") keeps an answer off the page, the built HTML, the FAQ data and the suggested
+questions; Nimbus reads it from the live profile. It is not secret: `publicProfiles` is world-readable and
+Nimbus tells it to anyone who asks, so the editor and the guided setup both say so.
+
+Members edit it at `/profile/#answers` or in the guided setup. Nimbus (`src/lib/nimbus-profile.ts`) answers on profile pages
 from published fields only, with no AI service. When the profile lacks an answer it says so. A
 member's own question and answer wins over the built-in answers. Microsoft exams it suggests are in
 `EXAMS`: keep them to exams that are not retired and have a live MSDEVBUILD course.
+
+## Start from a resume or LinkedIn PDF
+
+The guided setup reads a PDF, .docx, text file or pasted text in the browser (`src/lib/cv-read.ts`, pdf.js
+loaded only then) and turns it into fields with plain rules, no AI service (`src/lib/cv-parse.ts`). The file is
+never uploaded. Email, phone and birth date are never copied. The member ticks what to use; an answer they
+already gave is replaced only when they tick it. LinkedIn profiles are never fetched from a link: members
+upload the PDF LinkedIn lets them save.
 
 ## Differences to know
 

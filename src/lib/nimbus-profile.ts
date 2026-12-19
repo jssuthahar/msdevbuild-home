@@ -8,8 +8,10 @@
 import type { PublicProfile } from './public-profile';
 import { badges, earnedBadges } from './badges';
 import { memberProgress, type TrackProgress } from './member-progress';
-import { parseExtra } from './nimbus-extra';
-import { AZURE, achievementPct, careerYears, duration, parseAchievements, parseRoles, parseSchools, parseSkills, place, range, shortLinks, strength, summarySentence } from './pro';
+import { parseExtra, shownAnswers } from './nimbus-extra';
+import { certState, parseCerts, providerName } from './certifications';
+import { parseProjects } from './projects';
+import { AZURE, achievementPct, careerYears, duration, parseAchievements, parseRoles, parseSchools, parseSkills, place, range, shortLinks, skillProofs, strength, summarySentence, trackedLinkedIn } from './pro';
 
 export interface Reply { text: string; list?: string[]; links?: { label: string; href: string; sub?: string }[]; chips?: string[] }
 export interface Ctx { owner: boolean; countryName: (c: string) => string }
@@ -19,8 +21,9 @@ const join = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} a
 const s = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
 
+const liveCerts = (p: PublicProfile) => parseCerts(p.certifications).filter((x) => certState(x) !== 'expired');
 /** Everything on the profile that can show a skill, as plain text. */
-const evidence = (p: PublicProfile) => [p.skills, p.headline, p.bio, ...parseRoles(p.experience).flatMap((r) => [r.role, r.summary]), ...parseAchievements(p.achievements).map((a) => a.title)].filter(Boolean).join(' \n ').toLowerCase();
+const evidence = (p: PublicProfile) => [p.skills, p.headline, p.bio, ...parseRoles(p.experience).flatMap((r) => [r.role, r.summary]), ...parseAchievements(p.achievements).map((a) => a.title), ...liveCerts(p).map((x) => x.name), ...parseProjects(p.projects).flatMap((x) => [x.name, x.category, x.summary, x.tech])].filter(Boolean).join(' \n ').toLowerCase();
 const has = (text: string, term: string) => new RegExp(`(^|[^a-z0-9])${term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(text);
 
 /* ---------------------------------------------------------------- role fit */
@@ -65,6 +68,7 @@ const EXAMS: { code: string; name: string; when: (t: string) => boolean; why: st
 export function matchingExams(p: PublicProfile) {
   const text = evidence(p);
   const done = new Set(parseAchievements(p.achievements).filter((a) => a.kind !== 'learning').map((a) => a.code));
+  for (const x of liveCerts(p)) for (const e of EXAMS) if (has(x.name.toLowerCase(), e.code) || x.name.toLowerCase().includes(e.name.toLowerCase())) done.add(e.code);
   const out: (typeof EXAMS)[number][] = [];
   for (const e of EXAMS) if (!done.has(e.code) && !out.some((x) => x.code === e.code) && e.when(text)) out.push(e);
   return out.slice(0, 2);
@@ -109,14 +113,14 @@ function next(p: PublicProfile, owner: boolean, first: string): Reply {
 
 /* ---------------------------------------------------------------- shared */
 
-const contactLinks = (p: PublicProfile) => shortLinks(p).map((l) => ({ label: l.label === 'LinkedIn' ? `Message ${firstNameOf(p)} on LinkedIn` : l.label, href: l.href, sub: l.text }));
+const contactLinks = (p: PublicProfile) => shortLinks(p).map((l) => ({ label: l.label === 'LinkedIn' ? `Message ${firstNameOf(p)} on LinkedIn` : l.label, href: l.label === 'LinkedIn' ? trackedLinkedIn(l.href, p.username) : l.href, sub: l.text }));
 
 export function chipsFor(p: PublicProfile, owner: boolean): string[] {
   const f = firstNameOf(p);
   if (owner) return ['What should I learn next?', 'What is missing on my profile?', 'How do I look to a recruiter?', 'Which badge is closest?'];
-  return [`Summarise ${f} in 3 lines`, `Is ${f} a fit for an Azure AI role?`, `What has ${f} achieved on MSDEVBUILD?`,
+  return [`Summarise ${f} in 3 lines`, `Is ${f} a fit for an Azure AI role?`, ...(parseProjects(p.projects).length ? [`What has ${f} built?`] : []), ...(parseCerts(p.certifications).length ? [`Which certifications does ${f} hold?`] : []), `What has ${f} achieved on MSDEVBUILD?`,
     closestTrack(p) ? `Which track is ${f} closest to completing?` : `How do I contact ${f}?`, `What should ${f} learn next?`,
-    ...parseExtra(p.nimbus).qa.slice(0, 2).map((x) => x.q)];
+    ...shownAnswers(p.nimbus).slice(0, 2).map((x) => x.q)];
 }
 export function opening(p: PublicProfile, owner: boolean): Reply {
   if (!owner) return { text: `Ask me about ${firstNameOf(p)}'s skills, progress and experience.`, chips: chipsFor(p, false) };
@@ -154,7 +158,8 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
   const { owner } = c;
   const about = has(q, f) || /\b(he|she|they|his|her|hers|their|him|them|this person|this candidate|the candidate|this profile)\b/.test(q) || (owner && /\b(i|my|me)\b/.test(q));
   const site = /\b(msdevbuild|course|lesson|article|blog|what is|how to)\b/.test(q) && !about;
-  const near = about || (!site && q.split(/\s+/).length <= 5);
+  const named = parseProjects(p.projects).some((x) => has(q, x.name));
+  const near = about || named || (!site && q.split(/\s+/).length <= 5);
   const h = parseExtra(p.nimbus);
   const roles = parseRoles(p.experience);
   const skills = parseSkills(p.skills);
@@ -174,6 +179,7 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
       const st = strength(p);
       const todo = st.checks.filter((x) => !x.done);
       const extra = h.qa.length ? [] : ['Add your own answers, so I can use your words with visitors'];
+      if (!parseProjects(p.projects).length) extra.unshift('Add a project you built');
       const list = [...todo.map((x) => x.label), ...extra];
       return list.length ? { text: `Your profile is ${st.score}% complete. Still to do:`, list, links: [{ label: 'Edit my profile', href: `/profile/#${todo[0]?.section ?? 'answers'}` }] } : { text: 'Nothing is missing. Every section is complete.' };
     }
@@ -181,7 +187,7 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
   }
   if (!near) return null;
 
-  if (/summar|in (3|three) lines|tell me about|who is|introduce|why (should|hire)|strength/.test(q)) return summary(p, c);
+  if (!/\bprojects?\b/.test(q) && /summar|in (3|three) lines|tell me about|who is|introduce|why (should|hire)|strength/.test(q)) return summary(p, c);
   if (/\b(fit|suitable|match|good for|hire for|right for)\b/.test(q)) return roleFit(p, q, first);
   if (/closest|almost|nearest|nearly/.test(q) && !/badge/.test(q)) {
     const t = closestTrack(p);
@@ -190,6 +196,31 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
   }
   if (/closest|nearest|next/.test(q) && /badge/.test(q)) { const b = nearestBadge(p); return b ? { text: `${b.label}. To earn it, ${b.todo}.` } : { text: `${who} earned every badge.` }; }
   if (/learn next|study next|next step|recommend|should .*(learn|study)|what next/.test(q)) return next(p, owner, first);
+  if (/\bprojects?\b|portfolio|case stud|\b(built|build|builds|shipped)\b/.test(q)) {
+    const all = parseProjects(p.projects);
+    if (!all.length) return missing('a project', 'projects');
+    const one = all.find((x) => has(q, x.name));
+    const pick = one ? [one] : all;
+    return {
+      text: one ? `${one.name}: ${one.summary || one.category || 'no description on the profile.'}` : `${who} ${owner ? 'feature' : 'features'} ${s(all.length, 'project')}:`,
+      list: one ? (one.tech ? [`Built with: ${one.tech}`] : []) : all.map((x) => `${x.name}${x.summary ? `: ${x.summary}` : ''}`),
+      links: pick.flatMap((x) => (x.url || x.repo ? [{ label: one ? 'Open project' : x.name, href: x.url || x.repo }] : [])).slice(0, 3), chips: chipsFor(p, owner).slice(0, 2),
+    };
+  }
+  const certs = parseCerts(p.certifications);
+  if (certs.length && /certif|credential|licen[cs]e/.test(q) && !/msdevbuild|badge/.test(q)) {
+    const byProvider = certs.filter((x) => has(q, providerName(x)));
+    const named = certs.filter((x) => words(x.name).some((w) => /\d/.test(w) && has(q, w)));
+    const pick = named.length ? named : byProvider.length ? byProvider : certs;
+    const state = { expired: ', expired', soon: ', expires soon', ok: '' };
+    const own = parseAchievements(p.achievements).filter((a) => a.kind === 'cert').length;
+    return {
+      text: pick === certs ? `${who} ${owner ? 'list' : 'lists'} ${s(certs.length, 'certification')}:` : `${who} ${owner ? 'list' : 'lists'}:`,
+      list: [...pick.slice(0, 8).map((x) => `${x.name} (${providerName(x)}${state[certState(x)]})`), ...(pick.length > 8 ? [`and ${pick.length - 8} more on the profile`] : []),
+        ...(own && pick === certs ? [`Plus ${s(own, 'MSDEVBUILD course certificate')}`] : []), `Added by ${owner ? 'you' : first}. Open a link to check it with the issuer.`],
+      links: pick.filter((x) => x.url && certState(x) !== 'expired').slice(0, 3).map((x) => ({ label: x.name, href: x.url })), chips: chipsFor(p, owner).slice(0, 2),
+    };
+  }
   if (/achiev|badge|award|certif|credential|exam|passed/.test(q)) {
     const creds = parseAchievements(p.achievements).filter((a) => a.kind !== 'learning');
     const earned = earnedBadges(p);
@@ -213,7 +244,9 @@ export function askProfile(p: PublicProfile, raw: string, c: Ctx): Reply | null 
   if (know && !/^(experience|skills?)$/.test(know)) {
     const inRole = roles.find((r) => has(`${r.role} ${r.summary ?? ''}`.toLowerCase(), know));
     const listed = skills.find((x) => has(x.toLowerCase(), know));
-    if (listed || inRole) return { text: `Yes. ${[listed && `${listed} is in ${whose} skills`, inRole && `${listed ? 'it ' : `${know} `}comes up in the ${inRole.role} role${inRole.org ? ` at ${inRole.org}` : ''}`].filter(Boolean).join(', and ')}.` };
+    const proof = skillProofs(listed ? [listed] : [], parseAchievements(p.achievements)).find((x) => x.passed);
+    const used = parseProjects(p.projects).find((x) => has(`${x.name} ${x.summary} ${x.tech}`.toLowerCase(), know));
+    if (listed || inRole) return { text: `Yes. ${[listed && `${listed} is in ${whose} skills`, inRole && `${listed ? 'it ' : `${know} `}comes up in the ${inRole.role} role${inRole.org ? ` at ${inRole.org}` : ''}`].filter(Boolean).join(', and ')}.${proof ? ` ${proof.text} on MSDEVBUILD.` : ''}${used ? ` Used in the project ${used.name}.` : ''}`, links: proof?.url ? [{ label: 'See the result', href: proof.url }] : undefined };
     if (has(evidence(p), know)) return { text: `${whose.charAt(0).toUpperCase()}${whose.slice(1)} profile mentions ${know}.` };
     return { text: `${know.charAt(0).toUpperCase()}${know.slice(1)} is not on ${whose} profile. That does not mean ${owner ? 'you' : 'they'} cannot use it.`, links: owner ? [{ label: 'Add a skill', href: '/profile/#skills' }] : contactLinks(p) };
   }

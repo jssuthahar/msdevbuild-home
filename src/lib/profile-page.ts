@@ -1,13 +1,15 @@
 /**
- * The public profile page (/u/{username}) as HTML: an editorial, Swiss-style layout.
+ * The public profile page (/u/{username}) as HTML. Its job: impress in five seconds, then send the
+ * visitor to the member's LinkedIn.
  *
- *   Hero        name, headline, short bio, availability, place, links, photo, QR,
- *               Download CV (print to PDF) and Share
- *   Figures     badges, tracks in progress, skills, years (only the ones above zero)
- *   01…         numbered sections: Overview, Achievements (badges and progress), Expertise,
- *               Experience, Credentials, Learning, Education, Questions. A section with no data is left out for
- *               visitors and shown as a prompt to the owner, so numbering stays tight.
- *   Footer      links, share, QR, MSDEVBUILD and "Create your professional profile"
+ *   Hero        current role, big name, headline, bio, open to, place; Connect on LinkedIn, CV, Share;
+ *               large portrait with the learning-progress frame and the QR code
+ *   Stats       up to three: years, focus area, MSDEVBUILD progress
+ *   01…         numbered sections: About, Experience, Projects, Skills, Achievements, Certifications,
+ *               Learning, Education, Questions. A section with no data is left out for visitors and
+ *               shown as a prompt to the owner, so numbering stays tight.
+ *   Closing     "Let's connect" and Share, then the invitation to create a profile
+ *   Bar         the contact button again, fixed at the bottom while the hero's button is off screen, up to the closing card
  *
  * Every value comes from the profile (publicProfiles) and course results; nothing about a
  * particular person is written here. Static HTML first (search engines, no-JS, print);
@@ -16,12 +18,14 @@
 import type { PublicProfile } from './public-profile';
 import {
   esc, httpsOnly, duration, range, fmtMonth, coverCss, COVERS, academyName, achievementPct, careerYears,
-  parseRoles, parseSchools, parseSkills, parseAchievements, place, profileQa, shareCard, shareText, shortLinks, skillsFromAchievements, type RenderOpts, type Achievement,
+  parseRoles, parseSchools, parseSkills, parseAchievements, place, profileQa, shareCard, shareText, shortLinks, skillProofs, trackedLinkedIn, valueLine, type RenderOpts, type Achievement,
 } from './pro';
 import { badges as allBadges, medalSvg, badgePath, BADGE_AREAS, type BadgeArea } from './badges';
 import { memberProgress } from './member-progress';
 import { runningStreak } from './python/progress';
 import { parseExtra } from './nimbus-extra';
+import { parseProjects, projectTech, type Project } from './projects';
+import { certGroups, certState, certVerifiable, parseCerts, PROVIDERS, type Cert } from './certifications';
 import { chipsFor } from './nimbus-profile';
 import { cardSvg, vcard, profileUrl, qrPath } from './visiting-card';
 
@@ -56,15 +60,23 @@ export function skillCategory(skill: string): Cat {
 const enc = encodeURIComponent;
 const edit = (o: RenderOpts, section: string) => (o.owner ? `<a class="pf-edit" href="/profile/#${section}">Edit</a>` : '');
 const monogram = (s: string) => esc((s.trim().charAt(0) || '?').toUpperCase());
-/** Letters as spans for the name's jump-in (CSS --c = running letter index). */
 const letters = (s: string, from = 0) => [...s].map((ch, i) => `<span class="pf-ch" style="--c:${from + i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
 const hue = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const day = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const LINKS = [['linkedin', 'LinkedIn'], ['github', 'GitHub'], ['website', 'Website']] as const;
+const TICK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 1.8l2.7 2 3.3-.2 1 3.2 2.8 1.8-1.1 3.2 1.1 3.2-2.8 1.800-1 3.200-3.300-.200-2.700 2-2.700-2-3.300.200-1-3.200-2.800-1.800 1.100-3.200-1.100-3.200L5 6.800l1-3.200 3.300.200z" fill="currentColor"/><path d="M7.800 12l2.900 2.900 5.500-5.600" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LI = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M20.4 2H3.6A1.6 1.6 0 0 0 2 3.6v16.8A1.6 1.6 0 0 0 3.6 22h16.8a1.6 1.6 0 0 0 1.6-1.6V3.6A1.6 1.6 0 0 0 20.4 2zM8 19H5V9.5h3zM6.5 8.2a1.7 1.7 0 1 1 0-3.5 1.7 1.7 0 0 1 0 3.5zM19 19h-3v-4.700c0-1.100 0-2.500-1.500-2.500s-1.800 1.200-1.800 2.400V19h-3V9.500h2.900v1.300c.4-.8 1.400-1.500 2.800-1.500 3 0 3.600 2 3.600 4.500z"/></svg>';
 
 function qrSvg(url: string, size: number) {
   const q = qrPath(url);
   return `<svg viewBox="0 0 ${q.size} ${q.size}" width="${size}" height="${size}" role="img" aria-label="QR code for this profile"><rect width="100%" height="100%" fill="#fff"/><path d="${q.d}" fill="#0b1220" shape-rendering="crispEdges"/></svg>`;
+}
+
+/** A description as up to three points: its own lines, or its sentences. Nothing is dropped. */
+function bullets(summary = '') {
+  const s = summary.trim();
+  if (!s) return [];
+  const parts = (s.includes('\n') ? s.split(/\n+/) : s.split(/(?<=[a-z0-9)%+][.!?])\s+(?=[A-Z])/)).map((x) => x.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
+  return parts.length > 3 ? [...parts.slice(0, 2), parts.slice(2).join(' ')] : parts;
 }
 
 /** Skills a role used: the person's skills that its description mentions. */
@@ -85,9 +97,11 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
   const where = place(p, o.countryName);
   const url = profileUrl(p);
   const first = p.name.split(' ')[0] || p.name;
-  const links = LINKS.map(([k, label]) => ({ label, href: httpsOnly(p[k]) })).filter((l) => l.href);
   const photo = httpsOnly(p.photo);
-  const proven = new Set(skillsFromAchievements(ach));
+  const proofs = skillProofs(skills, ach);
+  const passed = proofs.filter((x) => x.passed);
+  const proven = new Set(passed.map((x) => x.skill));
+  const projects = parseProjects(p.projects);
   const bl = allBadges(p);
   const earned = bl.filter((b) => b.earned);
   const creds = ach.filter((a) => a.kind !== 'learning');
@@ -95,11 +109,21 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
   const years = careerYears(roles);
   const prog = memberProgress(p);
   const extra = parseExtra(p.nimbus);
-  const contact = shortLinks(p)[0];
+  // The first link the member has is the main action: LinkedIn, then GitHub, then their website.
+  const [contact, ...others] = shortLinks(p).map((l) => ({ ...l, href: l.label === 'LinkedIn' ? trackedLinkedIn(l.href, p.username) : l.href }));
+  const onLinkedIn = contact?.label === 'LinkedIn';
+  const contactLabel = onLinkedIn ? `${LI} Connect on LinkedIn` : contact?.label === 'GitHub' ? 'See my work on GitHub' : 'Visit my website';
+  const contactBtn = (pos: string, cls = '') => (contact ? `<a class="pf-btn pf-btn-main${cls}" href="${esc(contact.href)}" rel="nofollow ugc noopener me" target="_blank" data-contact="${pos}">${contactLabel} <span aria-hidden="true">→</span></a>` : '');
+  const nudge = onLinkedIn ? `<p class="pf-nudge"><a href="${esc(contact.href)}" rel="nofollow ugc noopener me" target="_blank" data-contact="inline">See full experience &amp; recommendations on LinkedIn <span aria-hidden="true">→</span></a></p>` : '';
   const accent = (COVERS[p.cover ?? ''] ?? COVERS.azure).css.match(/#[0-9a-f]{6}/i)?.[0] ?? '#0078d4';
   const bioLead = p.bio.match(/^[\s\S]{20,240}?[.!?](?=\s|$)/)?.[0] ?? (p.bio.length <= 240 ? p.bio : '');
   const bioRest = p.bio.slice(bioLead.length).trim();
+
   const nameParts = p.name.trim().split(/\s+/);
+
+  const avatar = (px: number, lazy = true) => (photo
+    ? `<img src="${esc(photo.replace(/=s\d+(-c)?$/, `=s${px * 2}-c`))}" alt="${lazy ? '' : esc(p.name)}" width="${px}" height="${px}" referrerpolicy="no-referrer" data-initial="${monogram(p.name)}" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'}>`
+    : `<span aria-hidden="true">${monogram(p.name)}</span>`);
 
   /* ---------- hero ---------- */
   const status = p.openTo ? `<p class="pf-status"><span class="pf-dot" aria-hidden="true"></span>Open to ${esc(p.openTo)}</p>` : '';
@@ -124,12 +148,13 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
     <div class="pf-share-row">
       <a class="pf-chip" href="https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}" target="_blank" rel="noopener">LinkedIn</a>
       <a class="pf-chip" href="https://wa.me/?text=${enc(`${shareMsg}: ${url}`)}" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="pf-chip" href="https://www.facebook.com/sharer/sharer.php?u=${enc(url)}" target="_blank" rel="noopener">Facebook</a>
       <a class="pf-chip" href="https://x.com/intent/post?text=${enc(shareMsg)}&amp;url=${enc(url)}" target="_blank" rel="noopener">X</a>
       <a class="pf-chip" href="mailto:?subject=${enc(`${p.name} on MSDEVBUILD`)}&amp;body=${enc(`${shareMsg}: ${url}`)}">Email</a>
     </div>
     <div class="pf-share-qr">
       ${qrSvg(url, 96)}
-      <div><b>Scan to open this profile</b>${shortLinks(p).map((l) => `<a href="${esc(l.href)}" rel="nofollow ugc noopener me" target="_blank"><span>${l.label}</span> ${esc(l.text)}</a>`).join('')}</div>
+      <div><b>Scan to open this profile</b><span>msdevbuild.com/u/${esc(p.username)}</span></div>
     </div>
     <div class="pf-share-row">
       <button type="button" class="pf-chip" data-card-dl="${esc(p.username)}-msdevbuild-card.png">Visiting card with QR</button>
@@ -139,23 +164,27 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
   </div>
 </details>`;
 
+  const line = valueLine(p);
+  const verified = certN > 0 || prog.completed > 0;
   const hero = `
 <header class="pf-hero" style="--pf-accent:${accent};--pf-cover:${coverCss(p.cover)}">
   <div class="pf-wrap pf-hero-grid">
     <div class="pf-hero-text">
-      <p class="pf-kicker pf-in" style="--d:0">${esc([cur?.role, cur?.org].filter(Boolean).join(' · ') || 'Professional profile')}${o.owner ? ' <a class="pf-edit" href="/profile/#intro">Edit</a>' : ''}</p>
+      <p class="pf-kicker pf-in" style="--d:0">${esc([cur?.role, cur?.org].filter(Boolean).join(' · ') || 'MSDEVBUILD member')}${edit(o, 'intro')}</p>
       <h1 class="pf-name" aria-label="${esc(p.name)}">${nameParts.length > 1 ? `<span class="pf-name-a">${letters(nameParts.slice(0, -1).join(' '))}</span> <span class="pf-name-b">${letters(nameParts.at(-1)!, nameParts.slice(0, -1).join(' ').length + 1)}</span>` : letters(p.name)}</h1>
-      ${certN || prog.completed ? '<p class="pf-tickline pf-in" style="--d:1"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 1.8l2.7 2 3.3-.2 1 3.2 2.8 1.8-1.1 3.2 1.1 3.2-2.8 1.8-1 3.2-3.3-.2-2.7 2-2.7-2-3.3.2-1-3.2-2.8-1.8 1.1-3.2-1.1-3.2L5 6.8l1-3.2 3.3.2z" fill="#0078d4"/><path d="M7.8 12l2.9 2.9 5.5-5.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Verified by MSDEVBUILD results</p>' : ''}
-      ${p.headline ? `<p class="pf-headline pf-in" style="--d:2">${esc(p.headline)}</p>` : ''}
+      ${verified ? `<p class="pf-tickline pf-in" style="--d:1">${TICK} Verified by MSDEVBUILD results</p>` : ''}
+      ${line ? `<p class="pf-headline pf-in" style="--d:2">${esc(line)}</p>` : ''}
       ${bioLead ? `<p class="pf-lede pf-in" style="--d:3">${esc(bioLead)}</p>` : ''}
       <div class="pf-meta pf-in" style="--d:4">
         ${status}
         ${where ? `<p class="pf-place">${p.country ? `${o.flag(p.country)} ` : ''}${esc(where)}</p>` : ''}
-        ${links.length ? `<p class="pf-links">${links.map((l) => `<a href="${esc(l.href)}" rel="nofollow ugc noopener me" target="_blank">${l.label}<span aria-hidden="true"> ↗</span></a>`).join('')}</p>` : ''}
+        ${others.length ? `<p class="pf-links">${others.map((l) => `<a href="${esc(l.href)}" rel="nofollow ugc noopener me" target="_blank">${l.label}<span aria-hidden="true"> ↗</span></a>`).join('')}</p>` : ''}
       </div>
+      <p class="pf-print">${[...shortLinks(p).map((l) => `${l.label}: ${esc(l.href.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))}`), `msdevbuild.com/u/${esc(p.username)}`].join(' · ')}</p>
       <div class="pf-actions pf-in" style="--d:5">
-        ${contact ? `<a class="pf-btn pf-btn-main" href="${esc(contact.href)}" rel="nofollow ugc noopener me" target="_blank">${contact.label === 'LinkedIn' ? `Message on LinkedIn` : `Contact on ${contact.label === 'Website' ? 'their website' : contact.label}`}</a>` : ''}
-        <button type="button" class="pf-btn${contact ? ' pf-btn-ghost' : ''}" data-cv>Download CV</button>
+        ${contactBtn('hero')}
+        ${roles.length || schools.length ? `<button type="button" class="pf-btn${contact ? ' pf-btn-ghost' : ''}" data-cv>Download CV</button>` : ''}
+        ${!contact && !roles.length && !schools.length ? `<button type="button" class="pf-btn" data-nimbus-open="Summarise ${esc(first)} in 3 lines">Ask about ${esc(first)}</button>` : ''}
         ${sharePanel}
       </div>
     </div>
@@ -183,39 +212,71 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
   </div></div>
 </section>`;
 
-  /* ---------- figures ---------- */
-  const figures = ([
-    [earned.length, earned.length === 1 ? 'Badge earned' : 'Badges earned'],
-    [prog.inProgress, prog.inProgress === 1 ? 'Track in progress' : 'Tracks in progress'],
-    [skills.length, skills.length === 1 ? 'Skill' : 'Skills'],
-    [years, years === 1 ? 'Year of experience' : 'Years of experience'],
-    [Math.max(runningStreak(p.streak), o.owner ? o.streak ?? 0 : 0), 'Day streak'],
-  ] as [number, string][]).filter(([n]) => n > 0);
-  const figs = figures.length > 1 ? `<div class="pf-wrap"><ul class="pf-figures" aria-label="At a glance">${figures.map(([n, l]) => `<li${l === 'Day streak' && !o.owner ? ` data-streak="${esc(p.streak ?? '')}"` : ''}><b data-count="${n}">${n}</b><span>${esc(l)}</span></li>`).join('')}</ul></div>` : '';
+  /* ---------- stats: three at most, none that make a profile look small ---------- */
+  const cats = CATS.map(([c, label]) => ({ label, items: skills.filter((s) => skillCategory(s) === c) })).filter((g) => g.items.length);
+  // The first skill of the area with the most skills ("Azure OpenAI" for someone with three AI skills).
+  const focus = [...cats].sort((a, b) => b.items.length - a.items.length || skills.indexOf(a.items[0]) - skills.indexOf(b.items[0]))[0]?.items[0];
+  const num = (n: number, plus = '') => `<b><span data-count="${n}">${n}</span>${plus}</b>`;
+  const stats = [
+    years ? `${num(years, '+')}<span>${years === 1 ? 'Year' : 'Years'} of experience</span>` : '',
+    focus ? `<b class="pf-fig-t">${esc(focus)}</b><span>Focus area</span>` : '',
+    prog.completed ? `${num(prog.completed)}<span>MSDEVBUILD ${prog.completed === 1 ? 'course' : 'courses'}</span>` : earned.length ? `${num(earned.length)}<span>MSDEVBUILD ${earned.length === 1 ? 'badge' : 'badges'}</span>` : '',
+  ].filter(Boolean);
+  const figs = stats.length > 1 ? `<div class="pf-wrap"><ul class="pf-figures" aria-label="At a glance">${stats.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : '';
 
   /* ---------- sections ---------- */
   const sections: { id: string; title: string; body: string }[] = [];
   const add = (id: string, title: string, body: unknown) => { if (typeof body === 'string' && body.trim()) sections.push({ id, title, body }); };
 
-  // Overview
-  const cats = CATS.map(([c, label]) => ({ label, items: skills.filter((s) => skillCategory(s) === c) })).filter((g) => g.items.length);
-  const highlights = [
-    cur && `${cur.role}${cur.org ? ` at ${cur.org}` : ''}${cur.start ? `, since ${fmtMonth(cur.start)}` : ''}`,
-    creds[0] && `${creds[0].title}${achievementPct(creds[0]) !== null ? ` (${achievementPct(creds[0])}%)` : ''}`,
-    earned.length > 1 && `${earned.length} MSDEVBUILD badges, including ${earned.slice(0, 2).map((b) => b.label).join(' and ')}`,
-    roles.length > 1 && `${roles.length} roles across ${new Set(roles.map((r) => r.org).filter(Boolean)).size || roles.length} organisations`,
-  ].filter(Boolean) as string[];
-  add('about', 'Overview', (p.bio || highlights.length || o.owner) && `
-${bioLead ? `<blockquote class="pf-quote">${esc(bioLead)}</blockquote>` : o.owner ? '<p class="pf-empty">Add an About: what you do, and what you want to do next.</p>' : ''}
+  // About
+  add('about', 'About', (p.bio || extra.proud || o.owner) && `
+${bioLead ? `<blockquote class="pf-quote">${esc(bioLead)}</blockquote>` : o.owner && !p.bio ? '<p class="pf-empty">Add an About: what you do, and what you want to do next.</p>' : ''}
 ${bioRest ? `<p class="pf-body">${esc(bioRest)}</p>` : ''}
-<dl class="pf-facts">
-  ${years ? `<div><dt>Experience</dt><dd>${years}+ years</dd></div>` : ''}
-  ${cats.length ? `<div><dt>Expertise</dt><dd>${esc(cats.slice(0, 3).map((c) => c.label).join(', '))}</dd></div>` : ''}
-  ${p.openTo ? `<div><dt>Interested in</dt><dd>${esc(p.openTo)}</dd></div>` : ''}
-  ${where ? `<div><dt>Based in</dt><dd>${esc(where)}</dd></div>` : ''}
-</dl>
-${extra.proud ? `<h3 class="pf-h3">Proudest work</h3><p class="pf-body">${esc(extra.proud)}</p>` : ''}
-${highlights.length ? `<h3 class="pf-h3">Career highlights</h3><ol class="pf-highlights">${highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ol>` : ''}`);
+${extra.proud ? `<h3 class="pf-h3">Proudest work</h3><p class="pf-body">${esc(extra.proud)}</p>` : ''}`);
+
+  // Experience
+  add('experience', 'Experience', (roles.length || o.owner) && (roles.length ? `<ol class="pf-timeline">${roles.map((r) => {
+    const tech = roleTech(r.summary, skills);
+    const mark = `<div class="pf-role-mark" style="--h:${hue(r.org || r.role)}" data-m="${monogram(r.org || r.role)}" aria-hidden="true"></div>`;
+    const now = r.end ? '' : ' <span class="pf-now">Current</span>';
+    const org = [r.org, r.type, r.location].filter(Boolean).join(' · ');
+    // Only a title and a company: one line, without the empty date column.
+    if (!r.start && !r.end && !r.summary) return `
+<li class="pf-role pf-role-mini">${mark}<div class="pf-role-body"><h3>${esc(r.role)}${now}</h3>${org ? `<p class="pf-role-org">${esc(org)}</p>` : ''}</div></li>`;
+    const points = bullets(r.summary);
+    return `
+<li class="pf-role${r.end ? '' : ' pf-role-now'}">
+  <div class="pf-role-when"><span>${esc(range(r.start, r.end) || (r.end ? '' : 'Present'))}</span>${r.start ? `<small>${esc(duration(r.start, r.end))}</small>` : ''}</div>
+  ${mark}
+  <div class="pf-role-body">
+    <h3>${esc(r.role)}${now}</h3>
+    ${org ? `<p class="pf-role-org">${esc(org)}</p>` : ''}
+    ${points.length > 1 ? `<ul class="pf-points">${points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : points.length ? `<p class="pf-body">${esc(points[0])}</p>` : ''}
+    ${tech.length ? `<ul class="pf-tech" aria-label="Technologies">${tech.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+  </div>
+</li>`; }).join('')}</ol>${nudge}` : '<p class="pf-empty">Add your current and past roles.</p>'));
+
+  // Featured projects. The cover is drawn from the name, so a card never waits for a picture.
+  const projectCard = (x: Project, i: number) => `
+<li class="pf-proj" style="--h:${175 + (hue(x.name) % 100)};--i:${i}">
+  <div class="pf-proj-art" data-m="${monogram(x.name)}" aria-hidden="true"></div>
+  <div class="pf-proj-body">
+    ${x.category ? `<p class="pf-proj-cat">${esc(x.category)}</p>` : ''}
+    <h3>${esc(x.name)}</h3>
+    ${x.summary ? `<p class="pf-body">${esc(x.summary)}</p>` : ''}
+    ${projectTech(x).length ? `<ul class="pf-tech" aria-label="Built with">${projectTech(x).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+    ${x.url || x.repo ? `<p class="pf-proj-links">${([[x.url, 'Open project'], [x.repo, 'View code']] as const).filter(([u]) => u).map(([u, l]) => `<a href="${esc(u)}" target="_blank" rel="noopener nofollow ugc" aria-label="${l}: ${esc(x.name)}">${l} <span aria-hidden="true">↗</span></a>`).join('')}</p>` : ''}
+  </div>
+</li>`;
+  add('projects', 'Projects', (projects.length > 1 || o.owner) && (projects.length ? `${projects.length < 2 ? '<p class="pf-empty pf-gap">Only you see this. Add one more project and the section shows to visitors.</p>' : ''}<ul class="pf-projs">${projects.map(projectCard).join('')}</ul>` : '<p class="pf-empty">Show what you built. Two or three projects say more than a long list of skills.</p>'));
+
+  // Expertise
+  add('skills', 'Skills', (cats.length || o.owner) && (cats.length ? `${passed.length ? `
+<h3 class="pf-h3 pf-h3-first">Proven skills</h3>
+<ul class="pf-proofs">${passed.map((x) => `<li><span class="pf-tick" aria-hidden="true">✓</span><div><b>${esc(x.skill)}</b><span>${esc(x.text)}</span></div>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="See the result behind ${esc(x.skill)}">See result <span aria-hidden="true">↗</span></a>` : ''}</li>`).join('')}</ul>
+<h3 class="pf-h3">All skills</h3>` : ''}
+<div class="pf-skillgrid">${cats.map((g) => `<div class="pf-skillcat"><h3 class="pf-h3">${esc(g.label)}</h3><ul>${g.items.map((s) => `<li${proven.has(s) ? ' class="pf-proven" title="Backed by an MSDEVBUILD result"' : ''}>${esc(s)}${proven.has(s) ? '<span class="pf-tick" aria-label="verified">✓</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>
+${proven.size ? '<p class="pf-note"><span class="pf-tick">✓</span> Backed by an exam passed or a course completed on MSDEVBUILD.</p>' : ''}` : '<p class="pf-empty">Add the skills you want to be found for.</p>'));
 
   // Achievements: progress per learning track, then every badge (locked ones say how to unlock them).
   const ring = (pct: number) => `<svg class="pf-ring" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="27" pathLength="100"/><circle class="pf-ring-v" cx="32" cy="32" r="27" pathLength="100" style="--p:${pct}"/></svg>`;
@@ -239,7 +300,9 @@ ${highlights.length ? `<h3 class="pf-h3">Career highlights</h3><ol class="pf-hig
   const badgeList = o.owner
     ? `${tabs}<ul class="pf-badges">${ordered.map(badgeCard).join('')}</ul>`
     : `${earned.length ? `${tabs}<ul class="pf-badges">${earned.map(badgeCard).join('')}</ul>` : ''}${lockedN ? `<details class="pf-more" data-locked><summary>${earned.length ? `${lockedN} more to unlock` : `See the ${lockedN} badges to earn`}</summary>${earned.length ? '' : tabs}<ul class="pf-badges">${ordered.slice(earned.length).map(badgeCard).join('')}</ul></details>` : ''}`;
-  const achievements = () => add('achievements', 'Achievements', `
+  const days = Math.max(runningStreak(p.streak), o.owner ? o.streak ?? 0 : 0);
+  add('achievements', 'Achievements', (o.owner || earned.length > 0 || prog.tracks.length > 0) && `
+${days ? `<p class="pf-streak"${o.owner ? '' : ` data-streak="${esc(p.streak ?? '')}"`}>🔥 <b>${days}</b> Day streak</p>` : ''}
 ${prog.tracks.length ? `
 <div class="pf-level">
   <div class="pf-ringbox">${ring(prog.overall ?? 0)}<b>${prog.overall}%</b></div>
@@ -247,34 +310,25 @@ ${prog.tracks.length ? `
 </div>
 <h3 class="pf-h3">Learning tracks</h3>
 <ul class="pf-learning">${prog.tracks.map((t) => `
-<li><a href="${esc(t.url)}" target="_blank" rel="noopener"><span class="pf-learn-code">${esc(t.code)}</span><span class="pf-learn-body"><b>${esc(t.title)}</b><small>${esc(t.areaName)} · ${t.completed} of ${t.total} lessons${t.certified ? ' · Certified' : ''}${t.lastActivity ? ` · Last active <time datetime="${esc(t.lastActivity)}">${esc(day(t.lastActivity))}</time>` : ''}</small><span class="pf-bar"><i style="--p:${t.pct}%"></i></span></span><span class="pf-learn-pct">${t.pct}%</span></a></li>`).join('')}</ul>` : earned.length ? '<p class="pf-empty">No learning track started yet.</p>' : `<p class="pf-empty">No badges yet. <a href="/python/">Start a track</a> to earn the first one.</p>`}
+<li><a href="${esc(t.url)}" target="_blank" rel="noopener"><span class="pf-learn-code">${esc(t.code)}</span><span class="pf-learn-body"><b>${esc(t.title)}</b><small>${esc(t.areaName)} · ${t.completed} of ${t.total} lessons${t.certified ? ' · Certified' : ''}${t.lastActivity ? ` · Last active <time datetime="${esc(t.lastActivity)}">${esc(day(t.lastActivity))}</time>` : ''}</small><span class="pf-bar"><i style="--p:${t.pct}%"></i></span></span><span class="pf-learn-pct">${t.pct}%</span></a></li>`).join('')}</ul>` : earned.length ? (o.owner ? '<p class="pf-empty">No learning track started yet.</p>' : '') : `<p class="pf-empty">No badges yet. <a href="/python/">Start a track</a> to earn the first one.</p>`}
 <h3 class="pf-h3" id="badges">Badges · ${earned.length} of ${bl.length}</h3>
 ${badgeList}`);
-  // Second when there is something to show; a new member leads with skills and experience instead.
-  const proud = o.owner || earned.length > 0 || prog.tracks.length > 0;
-  if (proud) achievements();
-
-  // Expertise
-  add('skills', 'Expertise', (cats.length || o.owner) && (cats.length ? `
-<div class="pf-skillgrid">${cats.map((g) => `<div class="pf-skillcat"><h3 class="pf-h3">${esc(g.label)}</h3><ul>${g.items.map((s) => `<li${proven.has(s) ? ' class="pf-proven" title="Backed by MSDEVBUILD course results"' : ''}>${esc(s)}${proven.has(s) ? '<span class="pf-tick" aria-label="verified">✓</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>
-${proven.size ? '<p class="pf-note"><span class="pf-tick">✓</span> Backed by MSDEVBUILD course results.</p>' : ''}` : '<p class="pf-empty">Add the skills you want to be found for.</p>'));
-
-  // Experience
-  add('experience', 'Experience', (roles.length || o.owner) && (roles.length ? `<ol class="pf-timeline">${roles.map((r) => {
-    const tech = roleTech(r.summary, skills);
-    return `
-<li class="pf-role${r.end ? '' : ' pf-role-now'}">
-  <div class="pf-role-when"><span>${esc(range(r.start, r.end) || (r.end ? '' : 'Present'))}</span>${r.start ? `<small>${esc(duration(r.start, r.end))}</small>` : ''}</div>
-  <div class="pf-role-mark" style="--h:${hue(r.org || r.role)}" aria-hidden="true">${monogram(r.org || r.role)}</div>
-  <div class="pf-role-body">
-    <h3>${esc(r.role)}${r.end ? '' : ' <span class="pf-now">Current</span>'}</h3>
-    ${r.org || r.type || r.location ? `<p class="pf-role-org">${esc([r.org, r.type, r.location].filter(Boolean).join(' · '))}</p>` : ''}
-    ${r.summary ? `<p class="pf-body">${esc(r.summary)}</p>` : ''}
-    ${tech.length ? `<ul class="pf-tech" aria-label="Technologies">${tech.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-  </div>
-</li>`; }).join('')}</ol>` : '<p class="pf-empty">Add your current and past roles.</p>'));
-
-  // Credentials: certificates and passed exams.
+  // Certifications: from any provider first, then what was earned on MSDEVBUILD.
+  const certs = parseCerts(p.certifications);
+  const certRow = (c: Cert) => {
+    const st = certState(c);
+    const checked = certVerifiable(c);
+    const facts = [c.issued && `Issued ${fmtMonth(c.issued)}`, c.expires && `${st === 'expired' ? 'Expired' : 'Expires'} ${fmtMonth(c.expires)}`].filter(Boolean).join(' · ');
+    return `<li class="pf-cx">
+  <div><h4>${esc(c.name)}</h4>${facts ? `<p>${esc(facts)}</p>` : ''}${c.id ? `<p>ID <code>${esc(c.id)}</code></p>` : ''}</div>
+  <div class="pf-cx-end">${checked && st !== 'expired' ? `<span class="pf-cx-tag pf-cx-ok">${TICK} Verified link</span>` : ''}${st === 'soon' ? '<span class="pf-cx-tag pf-cx-soon">Expiring soon</span>' : st === 'expired' ? '<span class="pf-cx-tag pf-cx-old">Expired</span>' : ''}${c.url ? `<a class="pf-cx-link" href="${esc(c.url)}" rel="nofollow ugc noopener" target="_blank">${checked ? 'Check with issuer' : 'View certificate'}<span class="sr-only">: ${esc(c.name)}</span> <span aria-hidden="true">↗</span></a>` : ''}</div>
+</li>`;
+  };
+  const certHtml = certs.length ? `<div class="pf-cgs">${certGroups(certs).map((g) => `<section class="pf-cg" style="--c:${PROVIDERS[g.provider].color}">
+<h3><span class="pf-cg-mark" data-m="${PROVIDERS[g.provider].mark || monogram(g.name)}" aria-hidden="true"></span>${esc(g.name)}<small>${g.items.length}<span class="sr-only"> ${g.items.length === 1 ? 'certificate' : 'certificates'}</span></small></h3>
+<ul>${g.items.map(certRow).join('')}</ul></section>`).join('')}</div>
+<p class="pf-note">Added by ${esc(first)}.${certs.some((c) => certVerifiable(c) && certState(c) !== 'expired') ? ' “Verified link” means the link opens the issuer’s own site or Credly.' : ''}</p>` : '';
+  // MSDEVBUILD certificates and passed exams.
   const credRow = (a: Achievement) => {
     const pct = achievementPct(a);
     const tier = a.kind === 'cert' ? 'gold' : 'blue';
@@ -294,8 +348,9 @@ ${proven.size ? '<p class="pf-note"><span class="pf-tick">✓</span> Backed by M
   ${pct !== null ? `<div class="pf-score"><b>${pct}<small>%</small></b><span>score</span></div>` : ''}
 </li>`;
   };
-  add('certifications', 'Credentials', (creds.length || o.owner) && `
-${creds.length ? `<ol class="pf-creds">${creds.map(credRow).join('')}</ol><p class="pf-note">Issued by MSDEVBUILD ${[...new Set(creds.map(academyName))].join(' and ')}. Practice and course results, not Microsoft, Python Software Foundation or other vendor certifications.</p>` : '<p class="pf-empty">Pass an exam or earn a certificate in any MSDEVBUILD course and it shows here.</p>'}`);
+  const ownHtml = creds.length ? `${certs.length ? '<div class="pf-own"><h3 class="pf-own-h">Earned on MSDEVBUILD</h3>' : ''}<ol class="pf-creds">${creds.map(credRow).join('')}</ol><p class="pf-note">Issued by MSDEVBUILD ${[...new Set(creds.map(academyName))].join(' and ')}. Practice and course results, not Microsoft, Python Software Foundation or other vendor certifications.</p>${certs.length ? '</div>' : ''}` : '';
+  add('certifications', 'Certifications', (creds.length || certs.length || o.owner) && `${edit(o, 'certifications')}
+${certHtml}${ownHtml}${certHtml || ownHtml ? '' : '<p class="pf-empty">Add your Microsoft, AWS, Google or other certificates. Exams you pass on MSDEVBUILD show here by themselves.</p>'}`);
 
   // Learning (activity)
   const VERB = { cert: 'Earned', mock: 'Passed', learning: 'Studied' } as const;
@@ -304,19 +359,17 @@ ${creds.length ? `<ol class="pf-creds">${creds.map(credRow).join('')}</ol><p cla
 ${feed[0] ? `<p class="pf-active" data-active="${esc(feed[0].date.slice(0, 10))}"><span class="pf-dot" aria-hidden="true"></span>Last active <time datetime="${esc(feed[0].date.slice(0, 10))}" data-rel>${esc(day(feed[0].date))}</time></p>` : ''}
 ${feed.length ? `<ol class="pf-feed">${feed.map((a) => `<li><time datetime="${esc(a.date.slice(0, 10))}" data-rel>${esc(day(a.date))}</time><p><b>${VERB[a.kind]}</b> ${esc(a.kind === 'learning' ? `${a.code}: ${a.detail}` : a.title.replace(/^Passed the /, ''))}</p></li>`).join('')}</ol>` : ''}` : '<p class="pf-empty">Start a lesson in any course and your activity shows here.</p>'));
 
-  if (!proud) achievements();
-
   // Education
   add('education', 'Education', (schools.length || o.owner) && (schools.length ? `<ol class="pf-timeline pf-edu">${schools.map((e) => `
-<li class="pf-role">
-  <div class="pf-role-when"><span>${esc([fmtMonth(e.start), fmtMonth(e.end)].filter(Boolean).join(' – '))}</span></div>
-  <div class="pf-role-mark" style="--h:${hue(e.school)}" aria-hidden="true">${monogram(e.school)}</div>
+<li class="pf-role${e.start || e.end ? '' : ' pf-role-mini'}">
+  ${e.start || e.end ? `<div class="pf-role-when"><span>${esc([fmtMonth(e.start), fmtMonth(e.end)].filter(Boolean).join(' – '))}</span></div>` : ''}
+  <div class="pf-role-mark" style="--h:${hue(e.school)}" data-m="${monogram(e.school)}" aria-hidden="true"></div>
   <div class="pf-role-body"><h3>${esc(e.school)}</h3>${e.degree ? `<p class="pf-role-org">${esc(e.degree)}</p>` : ''}</div>
 </li>`).join('')}</ol>` : '<p class="pf-empty">Add your school, college or university.</p>'));
 
   // Questions (answer engines quote these; same text as the FAQPage data)
   const qa = profileQa(p, o.countryName);
-  add('answers', `About ${first}`, qa.length > 1 && `<dl class="pf-qa">${qa.map((x) => `<div><dt>${esc(x.q)}</dt><dd>${esc(x.a)}</dd></div>`).join('')}</dl>`);
+  add('answers', 'Questions', qa.length > 1 && `<div class="pf-qa">${qa.map((x) => `<details><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join('')}</div>${nudge}`);
 
   const body = sections.map((s, i) => `
 <section class="pf-sec" id="${s.id}" aria-labelledby="${s.id}-h">
@@ -341,26 +394,25 @@ ${feed.length ? `<ol class="pf-feed">${feed.map((a) => `<li><time datetime="${es
   </div>
 </div></section>`;
 
-  /* ---------- footer ---------- */
-  const footer = `
-<footer class="pf-foot" style="--pf-accent:${accent}">
-  <div class="pf-wrap pf-foot-grid">
-    <div>
-      <p class="pf-foot-name">${esc(p.name)}</p>
-      ${p.headline ? `<p class="pf-foot-sub">${esc(p.headline)}</p>` : ''}
-      ${links.length ? `<p class="pf-links">${links.map((l) => `<a href="${esc(l.href)}" rel="nofollow ugc noopener me" target="_blank">${l.label}<span aria-hidden="true"> ↗</span></a>`).join('')}</p>` : ''}
-      <p class="pf-foot-url"><button type="button" data-copy-link="${esc(url)}">msdevbuild.com/u/${esc(p.username)} <span aria-hidden="true">⧉</span></button></p>
-    </div>
-    <div class="pf-foot-qr">${qrSvg(url, 112)}<span>Scan to share</span></div>
-    <div class="pf-foot-cta">
-      <p class="pf-foot-brand">✦ MSDEVBUILD</p>
-      ${o.owner
-        ? '<p>This is your public profile.</p><a class="pf-btn pf-btn-light" href="/profile/">Edit profile</a>'
-        : `<p>Want to know more? Nimbus answers questions about ${esc(first)}.</p><button type="button" class="pf-btn pf-btn-light" data-nimbus-open="Summarise ${esc(first)} in 3 lines">Ask Nimbus about ${esc(first)}</button>`}
-    </div>
+  /* ---------- closing card: the last thing to do here is get in touch ---------- */
+  const closing = `
+<section class="pf-closing" style="--pf-accent:${accent}" aria-labelledby="closing-h"><div class="pf-wrap"><div class="pf-closing-card">
+  <div class="pf-closing-ph">${avatar(112)}</div>
+  <div class="pf-closing-text"><h2 id="closing-h">${contact ? "Like what you see? Let's connect." : `Want to know more about ${esc(first)}?`}</h2><p>${contact ? `${esc(first)} is one click away${onLinkedIn ? ' on LinkedIn' : ''}.` : `Nimbus can answer your questions about ${esc(first)}.`}</p></div>
+  <div class="pf-closing-act">
+    ${contactBtn('closing') || `<button type="button" class="pf-btn" data-nimbus-open="Summarise ${esc(first)} in 3 lines">Ask Nimbus about ${esc(first)}</button>`}
+    <button type="button" class="pf-btn pf-btn-ghost" data-share-open>Share this profile</button>
   </div>
-</footer>`;
+</div></div></section>`;
 
-  return `<article class="pf">${hero}${ask}${figs}${body}${join}${footer}</article>`;
+  /* ---------- the contact button again, while neither the hero nor the closing card is on screen ---------- */
+  const bar = contact ? `
+<aside class="pf-stick" style="--pf-accent:${accent}" aria-label="Contact ${esc(first)}" data-stick hidden><div class="pf-wrap">
+  <span class="pf-stick-ph">${avatar(40)}</span><b>${esc(first)}<span>${esc(p.name.slice(first.length))}</span></b>${contactBtn('sticky')}
+</div></aside>` : '';
+
+  // Nimbus sits just before the questions, so nothing comes between the hero and the member's own story.
+  const at = body.lastIndexOf('\n<section class="pf-sec" id="answers"');
+  const main = at < 0 ? body + ask : body.slice(0, at) + ask + body.slice(at);
+  return `<article class="pf">${hero}${figs}${main}${closing}${join}${bar}</article>`;
 }
-

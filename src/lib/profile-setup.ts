@@ -3,6 +3,9 @@
  * from what MSDEVBUILD already knows (Google sign-in, the saved private profile,
  * an earlier draft or published profile, Azure and Python results).
  *
+ * A CV or LinkedIn PDF can fill most of it in one go (cv-read.ts, cv-parse.ts): read in the browser,
+ * shown for review, never uploaded.
+ *
  * Questions whose answers are already known are skipped by default ("only what's
  * missing"), and every pre-filled answer stays editable. Nothing is saved here:
  * openSetup() hands the answers back and /profile saves or publishes them through
@@ -12,9 +15,13 @@
  * this browser (msdb-setup:{uid}) to draft the headline and About, and to
  * personalise suggestions.
  */
-import type { PublicProfile } from './public-profile';
+import { suggestUsername, type PublicProfile } from './public-profile';
+import { countryFromTimeZone } from '@msdevbuild/config/country';
+import { cleanCerts, parseCerts, serializeCerts, type Cert } from './certifications';
+import type { CvResult } from './cv-parse';
+import { EXTRA_LIMITS, QA_IDEAS, cleanExtra, parseExtra, type OwnAnswer } from './nimbus-extra';
 export { skillsFromAchievements } from './pro';
-import { COVERS, coverCss, parseRoles, parseSchools, parseSkills, strength, skillsFromAchievements, serializeSkills, serializeRoles, serializeSchools, type Achievement, type Role, type School } from './pro';
+import { COVERS, careerYears, coverCss, parseRoles, parseSchools, parseSkills, strength, skillsFromAchievements, serializeSkills, serializeRoles, serializeSchools, type Achievement, type Role, type School } from './pro';
 
 /* ------------------------------------------------------------ data */
 
@@ -57,6 +64,8 @@ interface Answers {
   headline: string; bio: string; tone: number;
   linkedin: string; github: string; website: string;
   cover: string; username: string;
+  /** Extra answers for Ask Nimbus: the member's own, then suggested questions. */
+  extra: { q: string; a: string; only: boolean }[];
 }
 /** What is kept privately in this browser between visits. */
 interface Saved { persona?: PersonaId; years?: number; goals?: string[]; tone?: number; seen?: string; done?: string }
@@ -75,11 +84,17 @@ export interface SetupInput {
 }
 export interface SetupResult {
   fields: Pick<PublicProfile, 'name' | 'headline' | 'bio' | 'city' | 'country' | 'openTo' | 'linkedin' | 'github' | 'website' | 'cover' | 'username'>;
-  roles: Role[]; schools: School[]; skills: string[]; showPhoto: boolean; publish: boolean;
+  roles: Role[]; schools: School[]; skills: string[]; showPhoto: boolean; publish: boolean; answers: OwnAnswer[]; certs: Cert[];
 }
 
 /* ------------------------------------------------------------ drafting */
 
+const personaFor = (text: string, student: boolean): PersonaId | '' => {
+  const t = text.toLowerCase();
+  if (student) return 'student';
+  const hit = ([['educator', /trainer|teacher|lecturer|professor|tutor/], ['ai', /\b(ai|ml|data|analyst|machine learning|scientist)\b/], ['mobile', /mobile|android|\bios\b|flutter|maui/], ['cloud', /cloud|devops|\bsre\b|infrastructure|platform|administrator/], ['dev', /developer|engineer|architect|programmer|software/]] as [PersonaId, RegExp][]).find(([, re]) => re.test(t));
+  return hit?.[0] ?? '';
+};
 const persona = (id: string) => PERSONAS.find((p) => p.id === id);
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const goalTexts = (ids: string[]) => ids.map((g) => GOALS.find((x) => x.id === g)?.text ?? '').filter(Boolean);
@@ -146,13 +161,17 @@ interface Step {
 export function openSetup(input: SetupInput, done: (r: SetupResult | null) => void) {
   const saved = loadSaved(input.uid);
   const cur = input.current;
-  const roles = parseRoles(cur.experience);
-  const schools = parseSchools(cur.education);
-  const now = roles.find((r) => !r.end) ?? roles[0];
+  let roles = parseRoles(cur.experience);
+  let schools = parseSchools(cur.education);
+  let certs = parseCerts(cur.certifications);
+  let now = roles.find((r) => !r.end) ?? roles[0];
   const achSkills = skillsFromAchievements(input.achievements);
   const goalIds = saved.goals ?? GOALS.filter((g) => cur.openTo?.toLowerCase().includes(g.text.split(' ')[0])).map((g) => g.id);
 
+  const own = parseExtra(cur.nimbus).qa;
+  const ideas = QA_IDEAS.filter((q) => !own.some((x) => x.q === q)).slice(0, Math.max(0, 3 - own.length));
   const a: Answers = {
+    extra: [...own.map((x) => ({ ...x, only: !!x.only })), ...ideas.map((q) => ({ q, a: '', only: true }))],
     name: cur.name || input.googleName, showPhoto: input.showPhoto,
     persona: saved.persona ?? '', years: saved.years ?? 2,
     title: now?.role ?? '', org: now?.org ?? '', student: !now && !!schools[0], school: schools[0]?.school ?? '', degree: schools[0]?.degree ?? '',
@@ -161,6 +180,11 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
     linkedin: cur.linkedin, github: cur.github, website: cur.website,
     cover: COVERS[cur.cover ?? ''] ? cur.cover! : 'azure', username: cur.username,
   };
+  /** Offered as the country, and used only when the member presses Next on that question. */
+  const zone = countryFromTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? '';
+  const guess = input.countries.some(([c]) => c === zone) ? zone : '';
+  let yearsKnown = saved.years !== undefined;
+  let swapped = '';
   // Headline and About are drafted from the answers until the person types their own.
   let ownHeadline = !!a.headline.trim();
   let ownBio = a.bio.trim().length >= 80;
@@ -169,7 +193,8 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
     ...cur, name: a.name, headline: a.headline || draftHeadline(a), bio: a.bio || draftBio(a, input.achievements, a.tone),
     photo: a.showPhoto ? input.photo : '', city: a.city, country: a.country, openTo: openToText(a.goals),
     skills: serializeSkills(a.skills), linkedin: a.linkedin, github: a.github, website: a.website, cover: a.cover, username: a.username,
-    experience: a.title ? serializeRoles([{ role: a.title, org: a.org, start: '', end: '' }]) : cur.experience,
+    experience: a.title ? serializeRoles([{ ...(now ?? { start: '', end: '' }), role: a.title, org: a.org }, ...roles.filter((r) => r !== now)]) : cur.experience,
+    certifications: serializeCerts(certs),
     education: a.school ? serializeSchools([{ school: a.school, degree: a.degree }]) : cur.education,
   });
 
@@ -217,7 +242,7 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
       check: (x) => (x.persona ? '' : 'Tap the one that fits best.'),
     },
     {
-      id: 'years', known: () => saved.years !== undefined,
+      id: 'years', known: () => yearsKnown,
       render: () => {
         const out = h('output', { class: 'ps-years-out' });
         const paint = () => { const [, label, icon] = yearsLabel(a.years); out.replaceChildren(h('span', { class: 'ps-years-ico' }, icon), h('b', {}, a.years >= 20 ? '20+ years' : `${a.years} year${a.years === 1 ? '' : 's'}`), h('small', {}, label)); };
@@ -279,9 +304,11 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
         hint: 'Helps people nearby find you for meetups, roles and talks.',
         body: h('div', { class: 'ps-grid2' }, field('City', 'city', { max: 60, ph: 'Kuala Lumpur', ac: 'address-level2' }),
           h('label', { class: 'ps-field' }, h('span', {}, 'Country'),
-            h('select', { onchange: (e: Event) => { a.country = (e.target as HTMLSelectElement).value; refresh(); } },
-              h('option', { value: '' }, 'Prefer not to say'), ...input.countries.map(([c, n]) => h('option', { value: c, selected: c === a.country }, n))))),
+            h('select', { 'data-country': true, onchange: (e: Event) => { a.country = (e.target as HTMLSelectElement).value; refresh(); } },
+              h('option', { value: '' }, 'Prefer not to say'), ...input.countries.map(([c, n]) => h('option', { value: c, selected: c === (a.country || guess) }, n))),
+            !a.country && guess ? h('small', { class: 'ps-count' }, 'Guessed from your time zone. Change it if it is wrong.') : null)),
       }),
+      check: (x) => { x.country = dlg.querySelector<HTMLSelectElement>('[data-country]')?.value ?? x.country; return ''; },
     },
     {
       id: 'story', known: () => ownHeadline && ownBio,
@@ -311,11 +338,21 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
       }),
     },
     {
+      id: 'nimbus', known: (x) => x.extra.some((y) => y.a.trim()),
+      render: () => ({
+        q: 'What should Nimbus tell people who ask about you?',
+        hint: 'All optional. 🔒 Only Nimbus keeps an answer off your page. Nimbus still tells it to anyone who asks, so don\'t add anything secret.',
+        body: h('div', { class: 'ps-stack' }, ...a.extra.map((x) => h('div', { class: 'ps-ask' },
+          h('label', { class: 'ps-field' }, h('span', {}, x.q), h('textarea', { rows: 2, maxLength: EXTRA_LIMITS.a, value: x.a, oninput: (e: Event) => { x.a = (e.target as HTMLTextAreaElement).value; refresh(); } })),
+          h('label', { class: 'ps-switch' }, h('input', { type: 'checkbox', checked: x.only, 'aria-label': `Only Nimbus answers: ${x.q}`, onchange: (e: Event) => { x.only = (e.target as HTMLInputElement).checked; } }), h('span', {}, '🔒 Only Nimbus'))))),
+      }),
+    },
+    {
       id: 'look', known: () => input.published,
       render: () => {
         const status = h('small', { class: 'ps-count' });
         let t = 0;
-        const check = async () => { const n = a.username; status.textContent = 'Checking…'; const p = await input.checkUsername(n); if (n === a.username) { status.textContent = p || `msdevbuild.com/u/${n} is yours ✓`; status.toggleAttribute('data-bad', !!p); } };
+        const check = async () => { const n = a.username; status.textContent = 'Checking…'; const p = await input.checkUsername(n); if (n === a.username) { status.textContent = p || `${swapped && n === a.username ? `${swapped} is taken, so we picked a free one. ` : ''}msdevbuild.com/u/${n} is yours ✓`; status.toggleAttribute('data-bad', !!p); } };
         void check();
         return {
           q: 'Make it yours: pick a cover and your link',
@@ -325,7 +362,7 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
               h('button', { type: 'button', class: 'ps-cover', style: `background:${c.css}`, 'aria-pressed': String(a.cover === id), 'aria-label': c.label, onclick: () => { a.cover = id; rerender(); } }, h('span', {}, c.label)))),
             h('label', { class: 'ps-field' }, h('span', {}, 'Your profile link'),
               h('span', { class: 'ps-uname' }, h('span', {}, 'msdevbuild.com/u/'), h('input', { value: a.username, maxLength: 30, autocapitalize: 'none', oninput: (e: Event) => {
-                const el = e.target as HTMLInputElement; el.value = el.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'); a.username = el.value;
+                const el = e.target as HTMLInputElement; el.value = el.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'); a.username = el.value; swapped = '';
                 clearTimeout(t); t = window.setTimeout(check, 350);
               } })), status)),
         };
@@ -335,7 +372,7 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
   ];
 
   /* ---------- shell ---------- */
-  const missing = steps.filter((s) => !s.known(a));
+  let missing = steps.filter((s) => !s.known(a));
   let showAll = missing.length === 0;
   let flow = showAll ? steps : missing;
   let i = 0;
@@ -366,22 +403,27 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
   }
 
   let intro = true;
+  /** What the uploaded CV says, while the member reviews it. */
+  let cv: CvResult | null = null;
   function rerender(dir = 0) {
     msg.textContent = '';
     const total = flow.length;
-    const pos = intro ? 0 : i >= total ? total : i + 1;
+    const pos = intro || cv ? 0 : i >= total ? total : i + 1;
     bar.setAttribute('aria-valuenow', String(Math.round((pos / (total + 1)) * 100)));
     (bar.firstChild as HTMLElement).style.width = `${(pos / (total + 1)) * 100}%`;
     dots.replaceChildren(...flow.map((_s, k) => h('li', { class: !intro && k === i ? 'on' : (!intro && k < i) || i >= total ? 'done' : '' })));
     mode.textContent = showAll ? (missing.length ? `Only what's missing (${missing.length})` : '') : `Review all ${steps.length}`;
-    mode.hidden = !mode.textContent || intro || i >= total;
+    mode.hidden = !mode.textContent || intro || !!cv || i >= total;
     const card = h('div', { class: `ps-card${dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : ''}` });
-    back.hidden = intro; skip.hidden = intro || i >= total;
-    if (intro) card.append(...welcome());
+    back.hidden = intro && !cv; skip.hidden = intro || !!cv || i >= total;
+    if (cv) card.append(...review(cv));
+    else if (intro) card.append(...welcome());
     else if (i >= total) card.append(...celebrate());
     else {
       const s = flow[i].render(a);
-      card.append(h('p', { class: 'ps-step' }, `Question ${i + 1} of ${total}`), h('h2', { id: 'ps-q', class: 'ps-q' }, s.q), s.hint ? h('p', { class: 'ps-hint' }, s.hint) : '', s.body);
+      const more = i < total - 1 && a.name.trim().length >= 2;
+      card.append(h('p', { class: 'ps-step' }, `Question ${i + 1} of ${total}`), h('h2', { id: 'ps-q', class: 'ps-q' }, s.q), s.hint ? h('p', { class: 'ps-hint' }, s.hint) : '', s.body,
+        more ? h('button', { type: 'button', class: 'ps-skip ps-early', onclick: () => go(total) }, 'Finish now, add the rest later') : '');
       next.textContent = i === total - 1 ? 'See my profile ✨' : 'Next →';
     }
     stage.replaceChildren(card);
@@ -405,11 +447,102 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
       h('p', { class: 'ps-wave', 'aria-hidden': 'true' }, '👋'),
       h('h2', { id: 'ps-q', class: 'ps-q' }, `Hi ${first || 'there'}! Let's make your profile shine.`),
       h('p', { class: 'ps-hint' }, missing.length
-        ? `About ${Math.max(1, Math.round(missing.length * 0.3))} minute${missing.length > 3 ? 's' : ''}. We already filled in what we know, so you only answer what's missing. Everything stays editable.`
-        : 'Your profile already has everything. Walk through it to polish your story, or close this and edit any section directly.'),
+        ? 'The fastest way: upload your resume, and we fill in your profile for you.'
+        : 'Your profile already has everything. Upload a newer resume to add what changed, or walk through your answers.'),
+      importCard(),
+      h('p', { class: 'ps-or' }, h('span', {}, missing.length ? 'or answer quick questions' : 'or review your answers')),
       known.length ? h('div', { class: 'ps-known' }, h('p', {}, 'Already filled in for you'), h('ul', {}, ...known.map((k) => h('li', {}, h('span', { 'aria-hidden': 'true' }, '✓'), k)))) : null,
-      h('ul', { class: 'ps-unlocks' }, ...unlocks(preview()).map((u) => h('li', { class: u.on ? 'on' : '' }, h('span', { class: 'ps-lock', 'aria-hidden': 'true' }, u.on ? '✓' : '🔒'), h('b', {}, u.label), h('small', {}, u.why)))),
     ].filter(Boolean) as Node[];
+  }
+
+  /* ---------- start from a CV or a LinkedIn PDF ---------- */
+  function importCard() {
+    const busy = h('span', {}, 'PDF, Word or text');
+    const title = h('b', {}, 'Upload your resume or LinkedIn PDF');
+    const use = async (get: (m: typeof import('./cv-read')) => Promise<import('./cv-read').CvText>) => {
+      msg.textContent = ''; busy.textContent = 'Reading…'; next.disabled = true; box.setAttribute('aria-busy', 'true');
+      try {
+        const [read, parse] = await Promise.all([import('./cv-read'), import('./cv-parse')]);
+        const got = parse.parseCv(await get(read), input.countries);
+        if (!dlg.isConnected) return;
+        if (!rows(got).length) { msg.textContent = 'We found nothing new to fill in. Paste the text instead, or answer the quick questions.'; return; }
+        cv = got; rerender(1);
+        stage.querySelector('h2')?.focus();
+      } catch (e) { msg.textContent = e instanceof Error && /\.$/.test(e.message) ? e.message : 'We could not read this. Check your connection and try again.'; } finally { busy.textContent = 'PDF, Word or text'; next.disabled = false; box.removeAttribute('aria-busy'); }
+    };
+    const file = h('input', { type: 'file', accept: '.pdf,.docx,.txt,application/pdf', 'aria-describedby': 'ps-safe', onchange: () => { const f = file.files?.[0]; file.value = ''; if (f) void use((m) => m.readCv(f)); } });
+    const box = h('label', { class: 'ps-drop', ondragover: (e: DragEvent) => { e.preventDefault(); box.toggleAttribute('data-over', true); }, ondragleave: () => box.removeAttribute('data-over'),
+      ondrop: (e: DragEvent) => { e.preventDefault(); box.removeAttribute('data-over'); const f = e.dataTransfer?.files[0]; if (f) void use((m) => m.readCv(f)); } },
+      file, h('span', { class: 'ps-drop-ico', 'aria-hidden': 'true' }, '📄'), title, busy);
+    const text = h('textarea', { rows: 5, placeholder: 'Paste your resume here', 'aria-label': 'Resume text' });
+    return h('div', { class: 'ps-stack' }, box,
+      h('p', { class: 'ps-count', id: 'ps-safe' }, '🔒 Read on your device. The file is never uploaded, and you check everything before it is used.'),
+      h('details', { class: 'ps-how' }, h('summary', {}, 'How do I get my LinkedIn PDF?'), h('p', {}, 'On a computer, open your own LinkedIn profile, choose More (or Resources) under your name, then Save to PDF. A profile link alone is not enough: LinkedIn does not let other sites read it.')),
+      h('details', { class: 'ps-how' }, h('summary', {}, 'Paste text instead'), h('div', { class: 'ps-field' }, text,
+        h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => { if (text.value.trim().length < 60) { msg.textContent = 'Paste a bit more text first.'; return; } void use(async (m) => ({ lines: m.linesOf(text.value), links: [] })); } }, 'Read this text'))));
+  }
+
+  const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+  type Row = { label: string; detail: string; /** What the profile says now. */ old?: string; /** Ticked although there is an old value. */ on?: boolean; use: () => void };
+  /** What the CV adds to the profile. An answer the member already gave is only replaced when they tick it. */
+  function rows(c: CvResult): Row[] {
+    const out: Row[] = [];
+    const one = (label: string, value: string, old: string, use: () => void) => { if (value && !same(value, old)) out.push({ label, detail: value, old: old || undefined, use }); };
+    // "Asha" from Google and "Asha Rao" on the CV: the fuller name is ticked.
+    const fuller = !input.published && ` ${c.name.toLowerCase()} `.includes(` ${a.name.trim().toLowerCase()} `);
+    if (c.name && !same(c.name, a.name)) out.push({ label: 'Name', detail: c.name, old: a.name || undefined, on: fuller, use: () => { a.name = c.name; } });
+    one('Headline', c.headline, a.headline, () => { a.headline = c.headline; ownHeadline = true; });
+    one('About', c.bio.length >= 40 ? c.bio : '', a.bio, () => { a.bio = c.bio; ownBio = true; });
+    const where = [c.city, input.countries.find(([k]) => k === c.country)?.[1]].filter(Boolean).join(', ');
+    one('Location', where, [a.city, input.countries.find(([k]) => k === a.country)?.[1]].filter(Boolean).join(', '), () => { a.city = c.city; a.country = c.country; });
+    const newRoles = c.roles.filter((r) => !roles.some((x) => same(x.role, r.role) && same(x.org, r.org))).slice(0, 6 - roles.length);
+    if (newRoles.length) out.push({ label: `${newRoles.length} job${newRoles.length > 1 ? 's' : ''}`, detail: newRoles.map((r) => `${r.role}${r.org ? ` at ${r.org}` : ''}`).join(' · '), use: () => {
+      roles = [...roles, ...newRoles];
+      now = roles.find((r) => !r.end) ?? roles[0];
+      a.title = now.role; a.org = now.org; a.student = false;
+      if (careerYears(roles)) { a.years = Math.min(20, careerYears(roles)); yearsKnown = true; }
+    } });
+    const newSchools = c.schools.filter((s) => !schools.some((x) => same(x.school, s.school))).slice(0, 3 - schools.length);
+    if (newSchools.length) out.push({ label: 'Education', detail: newSchools.map((s) => [s.school, s.degree].filter(Boolean).join(': ')).join(' · '), use: () => {
+      schools = [...schools, ...newSchools]; a.school = schools[0].school; a.degree = schools[0].degree ?? '';
+      if (!roles.length) a.student = true;
+    } });
+    const newSkills = c.skills.filter((s) => !a.skills.some((x) => same(x, s))).slice(0, 15 - a.skills.length);
+    if (newSkills.length) out.push({ label: `${newSkills.length} skill${newSkills.length > 1 ? 's' : ''}`, detail: newSkills.join(', '), use: () => { a.skills = parseSkills([...a.skills, ...newSkills].join(',')); } });
+    const newCerts = c.certs.filter((x) => !certs.some((y) => same(x.name, y.name)));
+    if (newCerts.length) out.push({ label: `${newCerts.length} certificate${newCerts.length > 1 ? 's' : ''}`, detail: newCerts.map((x) => x.name).join(' · '), use: () => { certs = cleanCerts([...certs, ...newCerts]); } });
+    for (const [label, k] of [['LinkedIn', 'linkedin'], ['GitHub', 'github'], ['Website', 'website']] as const) one(label, c[k], a[k], () => { a[k] = c[k]; });
+    return out;
+  }
+  let ticks: { row: Row; box: HTMLInputElement }[] = [];
+  function review(c: CvResult): Node[] {
+    ticks = rows(c).map((row) => ({ row, box: h('input', { type: 'checkbox', checked: !row.old || !!row.on }) }));
+    next.textContent = 'Use these details →';
+    return [
+      h('h2', { id: 'ps-q', class: 'ps-q', tabIndex: -1 }, 'Here is what we found'),
+      h('p', { class: 'ps-hint' }, 'Untick anything you do not want. You can change every detail later. We never copy your email, phone number or birth date.'),
+      h('ul', { class: 'ps-found' }, ...ticks.map(({ row, box }) => h('li', {}, h('label', {}, box, h('span', {}, h('b', {}, row.label), h('span', {}, row.detail), row.old ? h('small', {}, `${row.on ? 'Replaces' : 'Tick to replace'}: ${row.old}`) : null))))),
+    ];
+  }
+  function useCv() {
+    ticks.forEach((t) => { if (t.box.checked) t.row.use(); });
+    cv = null; intro = false; i = 0;
+    if (!a.persona) a.persona = personaFor(`${a.title} ${a.headline}`, a.student);
+    if (!input.published && a.name && !a.username) { a.username = suggestUsername(a.name); void freeUsername(); }
+    missing = steps.filter((s) => !s.known(a));
+    showAll = false; flow = missing;
+    rerender(1);
+  }
+  /** A taken link is swapped for a free one before the member sees it. */
+  async function freeUsername() {
+    const want = a.username;
+    if (input.published || !want || !(await input.checkUsername(want))) return;
+    for (const end of [(a.country || guess).toLowerCase(), 'dev', 'builds', '2', '3'].filter(Boolean)) {
+      const name = `${want.slice(0, 22)}-${end}`;
+      if (await input.checkUsername(name)) continue;
+      if (a.username === want) { a.username = name; swapped = want; }
+      return;
+    }
   }
 
   function celebrate(): Node[] {
@@ -443,18 +576,21 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
       { label: 'Your own link', why: `msdevbuild.com/u/${a.username || 'you'}`, on: input.published || !!a.username },
       { label: 'Recruiter-ready skills', why: '5+ skills so people find you by what you do', on: !!done('skills') },
       { label: 'A LinkedIn preview card', why: 'Headline and About fill your share card', on: !!(done('headline') && done('about')) },
-      { label: 'Proof of learning', why: input.achievements.length ? 'Course results are shown automatically' : 'Pass a course exam to unlock', on: !!done('certs') },
-      { label: 'All-star profile', why: s.score === 100 ? 'Every section done' : `${s.checks.filter((c) => !c.done).length} sections to go`, on: s.score === 100 },
+      { label: 'Proof of learning', why: input.achievements.length ? 'Course results are shown automatically' : certs.length ? 'Your certificates show on your profile' : 'Pass a course exam to unlock', on: !!done('certs') },
+      { label: 'All-star profile', why: s.score === 100 ? 'Every section done' : `${s.checks.filter((c) => !c.done).length} section${s.checks.filter((c) => !c.done).length === 1 ? '' : 's'} to go`, on: s.score === 100 },
     ];
   }
 
   function go(to: number, dir = to > i ? 1 : -1) {
+    if (cv) { cv = null; rerender(-1); return; }
     if (intro) { intro = false; i = 0; rerender(1); return; }
     if (to < 0) { intro = true; rerender(-1); return; }
     i = Math.min(to, flow.length); rerender(dir);
   }
 
   async function advance() {
+    if (next.disabled) return;
+    if (cv) return useCv();
     if (intro) return go(0);
     if (i >= flow.length) return finish(true);
     const problem = await flow[i].check?.(a);
@@ -483,14 +619,17 @@ export function openSetup(input: SetupInput, done: (r: SetupResult | null) => vo
     done({
       fields: { name: a.name.trim(), headline: p.headline, bio: p.bio, city: a.city, country: a.country, openTo: p.openTo ?? '', linkedin: a.linkedin, github: a.github, website: a.website, cover: a.cover, username: a.username },
       roles: nextRoles, schools: nextSchools, skills: a.skills, showPhoto: a.showPhoto, publish,
+      answers: cleanExtra({ qa: a.extra }).qa, certs,
     });
   }
 
-  dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
+  // Closing the file picker without a file also sends "cancel", from the file input.
+  dlg.addEventListener('cancel', (e) => { if (e.target !== dlg) return; e.preventDefault(); finish(null); });
   dlg.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); void advance(); }
+    if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement) && !(e.target as Element).closest('summary, input[type=file]')) { e.preventDefault(); void advance(); }
   });
   rerender();
+  void freeUsername();
   dlg.showModal();
   next.focus();
 }

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import ProfilePromo from '@msdevbuild/config/components/ProfilePromo.astro';
 import SiteLive from '@msdevbuild/config/components/SiteLive.astro';
 import SocialLinks from '@msdevbuild/config/components/SocialLinks.astro';
 import NimbusBot from '@msdevbuild/config/components/NimbusBot.astro';
@@ -114,6 +115,9 @@ const faqSchema = [{
       {STATS.map((s) => <div><dt>{s.label}</dt><dd>{s.n}</dd></div>)}
     </dl>
   </section>
+
+  <!-- What to do here: profile, certificate, share -->
+  <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6"><ProfilePromo variant="path" pinned /></div>
 
   <!-- Certification courses (Azure) -->
   <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6" aria-labelledby="courses-h">

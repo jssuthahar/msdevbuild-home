@@ -2,7 +2,7 @@
 /**
  * /u/{username}/: a member's professional profile (LinkedIn-style), built from
  * publicProfiles at deploy time so search engines get real HTML:
- *   - title "Name – Headline", a meta description that answers "Who is Name?"
+ *   - title "Name – Primary role", and a description that answers "Who is Name?"
  *   - ProfilePage + Person schema (job, employer, skills, education, credentials)
  *   - its own 1200×630 share image (/u/{username}/og.png) for LinkedIn previews
  *   - noindex when the owner turned "Show in search engines" off
@@ -10,11 +10,11 @@
  * profile strength and LinkedIn sharing (src/lib/pro-client.ts).
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import ShareButtons from '@msdevbuild/config/components/ShareButtons.astro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles, type PublicProfile } from '../../lib/public-profile';
-import { personSchema, shareCard, shareText, currentRole, profileQa } from '../../lib/pro';
+import { personSchema, shareCard, pageTitle, profileQa } from '../../lib/pro';
 import { profileHtml } from '../../lib/profile-page';
+import { withoutNimbusOnly } from '../../lib/nimbus-extra';
 import { SITE } from '../../config';
 
 export async function getStaticPaths() {
@@ -23,14 +23,11 @@ export async function getStaticPaths() {
 }
 interface Props { p: PublicProfile }
 const { p } = Astro.props;
+// "Only Nimbus" answers stay out of the built page; Nimbus gets them from the live profile.
+const forPage = { ...p, nimbus: withoutNimbusOnly(p.nimbus) };
 const url = `${SITE.url}/u/${p.username}/`;
-const cur = currentRole(p);
-const role = p.headline || (cur ? `${cur.role}${cur.org ? ` at ${cur.org}` : ''}` : '');
-// "Asha Rao – Cloud engineer at Contoso" (kept short: titles are cut at ~600px).
-// Name + role kept to ~50 characters so " | MSDEVBUILD" still fits in Google's 600px title.
-const roleMax = Math.max(16, 38 - p.name.length);
-const title = role ? `${p.name} – ${role.length > roleMax ? `${role.slice(0, roleMax - 1).trimEnd()}…` : role}` : `${p.name} (@${p.username})`;
-const { title: shareTitle, description } = shareCard(p, nameOf);
+const title = pageTitle(p);
+const { description } = shareCard(p, nameOf);
 const html = profileHtml(p, { countryName: nameOf, flag: flagOf });
 // Answer-engine data: the same questions the page shows under "Quick answers".
 const qa = profileQa(p, nameOf);
@@ -51,15 +48,13 @@ const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, 
   imageAlt={`Profile card of ${p.name} on MSDEVBUILD`}
   ogType="profile"
   author={p.name}
-  shareTitle={shareTitle}
   noindex={p.searchable === 'no'}
   ads={false}
 >
   <div class="pf-page">
     <div data-profile data-username={p.username} data-updated={p.updatedAt ?? ''} set:html={html} />
-    <script type="application/json" id="nim-profile" set:html={JSON.stringify(p).replace(/</g, '\\u003c')} />
-    <div class="pf-wrap mt-10 flex flex-col items-center gap-3 text-center" data-share>
-      <ShareButtons url={url} text={shareText(p)} class="justify-center" />
+    <script type="application/json" id="nim-profile" set:html={JSON.stringify(forPage).replace(/</g, '\\u003c')} />
+    <div class="px-5 pt-10 text-center" data-share>
       <a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a>
     </div>
   </div>
@@ -72,6 +67,7 @@ const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, 
     void mountProfile(root, root.dataset.username!, root.dataset.updated!).then((state) => {
       if (state !== 'gone') return;
       root.remove();
+      document.documentElement.removeAttribute('data-pf-stick');
       document.querySelector('[data-share]')?.remove();
       // Written here, not in the HTML: crawlers and answer engines must not read it on a public profile.
       const gone = document.createElement('p');
