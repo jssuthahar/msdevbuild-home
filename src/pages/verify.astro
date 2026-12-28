@@ -1,0 +1,186 @@
+---
+/**
+ * /verify/?id=MSDB-…&u={username}: anyone can check an MSDEVBUILD certificate. The record is read
+ * live and checked in the browser, signature included (src/lib/verify.ts); without an
+ * ID the page is a search box. Certificates on /u/{username}/ link here.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PY_COURSES, DISCLAIMER, plain } from '../data/python';
+import { SD_TRACKS } from '../data/system-design/mobile/tracks';
+import { loadSources } from '../lib/catalog';
+import type { KnownCourse } from '../lib/verify';
+import { signingOn } from '../lib/signed-cert';
+
+const { azure } = await loadSources();
+const courses: Record<string, KnownCourse> = Object.fromEntries([
+  ...PY_COURSES.filter((c) => c.exam).map((c) => [c.slug, { code: c.code, name: c.name, area: 'Python', href: `/python/${c.slug}/`, learned: c.objectives.map(plain) }]),
+  ...SD_TRACKS.map((t) => [t.slug, { code: t.code, name: t.name, area: t.track, href: t.base, learned: [] }]),
+  ...azure.courses.filter((c) => c.status === 'live').map((c) => [c.slug, { code: c.code, name: c.name.replace(/^Microsoft /, ''), area: 'Azure', href: c.url ?? `https://azure.msdevbuild.com/${c.slug}/`, learned: (c.outcomes ?? []).map(plain), practice: true }]),
+]);
+---
+<BaseLayout
+  title="Verify a Certificate"
+  description="Check an MSDEVBUILD certificate free: enter the certificate ID to see the holder, course, score and date from the live record. No account needed."
+  ads={false}
+>
+  <div class="vf-page" data-verify>
+    <section class="vf-hero"><div class="vf-wrap" data-out aria-live="polite">
+      <div class="vf-ask">
+        <h1>Verify a certificate</h1>
+        <p>Enter the certificate ID to see who earned it, for which course, and when. It is free and needs no account.</p>
+        <form class="vf-form" data-form>
+          <label class="sr-only" for="vf-id">Certificate ID</label>
+          <input id="vf-id" name="id" required maxlength="30" placeholder="MSDB-PY101-0000000" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+          <button class="vf-btn vf-gold" type="submit">Check</button>
+        </form>
+        {signingOn && <label class="vf-file">or <span>check a badge file</span><input type="file" accept=".png,.jwt,image/png" data-file /></label>}
+        <p class="vf-msg" data-msg role="status"></p>
+      </div>
+    </div></section>
+    <div class="vf-wrap vf-body">
+      <div data-more></div>
+      <section class="vf-card" aria-labelledby="vf-how">
+        <h2 id="vf-how">What this check tells you</h2>
+        {signingOn && <p><strong>Digitally signed</strong> means the MSDEVBUILD server chose the questions, kept the time, marked the exam and signed the result. Your browser checks that signature with <a href="/badges/jwks.json">our public key</a>, so nobody else can make or change such a certificate.</p>}
+        <p>{signingOn ? <><strong>Certificate verified</strong> is for certificates without a signature. The</> : 'The'} page reads the record from the holder's public profile at the moment you open it. It then compares the name, course, score, date and ID with the check code made when the certificate was issued, so an edited certificate is reported.</p>
+        <p>Course exams are taken online, without supervision. Treat the certificate as proof of course work, not as an identity check or a proctored exam. {DISCLAIMER}</p>
+      </section>
+    </div>
+    <script type="application/json" data-courses set:html={JSON.stringify(courses).replace(/</g, '\\u003c')} />
+  </div>
+</BaseLayout>
+
+<script>
+  import { verify, CERT_ID, type KnownCourse, type Verified } from '../lib/verify';
+  import { readJws } from '../lib/signed-cert';
+  import { save, saveBadge, unbake } from '../lib/badge-file';
+  import { certSvg, badgeSvg, downloadPng } from '../lib/python/certificate';
+  import { esc, httpsOnly, shortLinks, trackedLinkedIn, SITE_URL } from '../lib/pro';
+  import { qrPath } from '../lib/visiting-card';
+
+  const root = document.querySelector<HTMLElement>('[data-verify]')!;
+  const out = root.querySelector<HTMLElement>('[data-out]')!;
+  const more = root.querySelector<HTMLElement>('[data-more]')!;
+  const msg = root.querySelector<HTMLElement>('[data-msg]')!;
+  const form = root.querySelector<HTMLFormElement>('[data-form]')!;
+  const input = form.querySelector('input')!;
+  const courses = JSON.parse(root.querySelector('[data-courses]')!.textContent!) as Record<string, KnownCourse>;
+
+  const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const mark = (ok: boolean) => `<span class="vf-mark${ok ? '' : ' vf-no'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="${ok ? 'M5 12.5l4.2 4.2L19 7' : 'M6 6l12 12M18 6L6 18'}" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+
+  function show(v: Verified) {
+    const { p, cert: c, course } = v;
+    const holder = p?.name ?? c.name;
+    const first = holder.split(' ')[0];
+    const link = `${SITE_URL}/verify/?id=${c.id}${v.jws || !p ? '' : `&u=${p.username}`}`;
+    const photo = httpsOnly(p?.photo ?? '').replace(/=s\d+(-c)?$/, '=s240-c');
+    const li = p && shortLinks(p).find((l) => l.label === 'LinkedIn');
+    const title = `${c.code} ${course.name}`;
+    const resume = `${title}${course.practice ? ' (practice certificate)' : ' course certificate'}, MSDEVBUILD, ${day(c.date)}. Certificate ID ${c.id}. ${link}`;
+    const [y, m] = c.date.split('-');
+    const add = `https://www.linkedin.com/profile/add?${new URLSearchParams({ startTask: 'CERTIFICATION_NAME', name: `${title}${course.practice ? ' (practice)' : ''}`, organizationName: 'MSDEVBUILD', issueYear: y, issueMonth: String(Number(m)), certUrl: link, certId: c.id })}`;
+    // Azure draws its own certificate; here it is the badge with a link to the original.
+    const art = course.practice ? badgeSvg({ code: c.code, title: course.name }) : certSvg(c);
+    const qr = qrPath(link);
+    const fact = (k: string, x: string) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`;
+
+    out.innerHTML = `
+<div class="vf-top">
+  <div>
+    <p class="vf-pill${v.ok ? '' : ' vf-bad'}">${mark(v.ok)} ${v.ok ? (v.jws ? 'Digitally signed by MSDEVBUILD' : 'Certificate verified') : 'Could not be verified'}</p>
+    <div class="vf-who">
+      <span class="vf-photo"><span aria-hidden="true">${esc([...holder][0]?.toUpperCase())}</span>${photo ? `<img src="${esc(photo)}" alt="" width="120" height="120" referrerpolicy="no-referrer">` : ''}</span>
+      <div><h1>${esc(v.ok ? c.name : p?.name ?? 'Unknown holder')}</h1><p>${esc(title)}</p></div>
+    </div>
+    <div class="vf-act">
+      <button type="button" class="vf-btn vf-gold" data-share>Share certificate</button>
+      ${p ? `<a class="vf-btn" href="/u/${esc(p.username)}/">View profile</a>` : ''}
+    </div>
+  </div>
+  <figure class="vf-paper${course.practice ? ' vf-badge' : ''}">${v.ok ? art : `<p>The certificate picture is hidden because its details could not be confirmed.</p>`}${v.ok ? '<figcaption><button type="button" class="vf-btn vf-small" data-png>Download picture</button></figcaption>' : ''}</figure>
+</div>
+<dl class="vf-facts">${!v.ok ? fact('Certificate ID', c.id) + fact('Claimed course', title) + fact('Status', 'Not confirmed') : `
+  ${fact('Course', title)}${fact('Issued on', day(c.date))}${fact('Final exam', `${c.percent}%`)}${fact('Certificate ID', c.id)}${fact('Issued by', `MSDEVBUILD ${course.area}`)}${fact('Type', course.practice ? 'Practice certificate' : 'Course certificate')}`}
+</dl>`;
+
+    more.innerHTML = `
+<section class="vf-card" aria-labelledby="vf-c"><h2 id="vf-c">Checked just now</h2>
+  <ul class="vf-checks">${v.checks.map((k) => `<li>${mark(k.ok)}<div><b>${esc(k.title)}</b><p>${esc(k.text)}</p></div></li>`).join('')}</ul>
+  ${v.sameName || !v.ok || !p ? '' : `<p class="vf-note">The certificate says “${esc(c.name)}” and the profile says “${esc(p.name)}”. Ask the holder if you are not sure it is the same person.</p>`}
+</section>
+${v.jws && v.ok ? `<section class="vf-card vf-dbadge" id="badge" aria-labelledby="vf-b">
+  ${badgeSvg({ code: c.code, title: course.name, course: c.course }, 230)}
+  <div><h2 id="vf-b">Signed digital badge</h2>
+    <p>The signed certificate is inside this badge picture. Any website that supports Open Badges 3.0, an open standard, can check it without asking us.</p>
+    <div class="vf-act"><button type="button" class="vf-btn vf-gold" data-badge>Download badge</button><button type="button" class="vf-btn" data-jws>Signed file for checkers</button></div>
+    <details><summary>How to use this badge</summary><ul>
+      <li><b>Holder:</b> add the picture to any badge wallet or portal that accepts Open Badges 3.0.</li>
+      <li><b>Employer:</b> put the picture or the signed file in any Open Badges 3.0 checker, or in the check on this page.</li>
+      <li><b>Send the original file.</b> Chat apps and social media make pictures smaller and remove the signature.</li>
+    </ul></details>
+  </div>
+</section>` : ''}
+<div class="vf-two">
+  ${course.learned.length ? `<section class="vf-card" aria-labelledby="vf-l"><h2 id="vf-l">What the course covers</h2><ul class="vf-learned">${course.learned.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p><a href="${esc(course.href)}">See the course</a></p></section>` : `<section class="vf-card" aria-labelledby="vf-l"><h2 id="vf-l">About the course</h2><p>${esc(title)} is a free MSDEVBUILD ${esc(course.area)} course with a final exam.</p><p><a href="${esc(course.href)}">See the course</a></p></section>`}
+  <section class="vf-card" aria-labelledby="vf-s"><h2 id="vf-s">Use this certificate</h2>
+    <div class="vf-qr"><svg viewBox="0 0 ${qr.size} ${qr.size}" width="116" height="116" role="img" aria-label="QR code that opens this page"><rect width="100%" height="100%" fill="#fff"/><path d="${qr.d}" fill="#0b1220" shape-rendering="crispEdges"/></svg><p>Scan to open this check. Employers see the same live record.</p></div>
+    <div class="vf-act">
+      <button type="button" class="vf-btn" data-copy="${esc(link)}">Copy link</button>
+      <button type="button" class="vf-btn" data-copy="${esc(resume)}">Copy resume line</button>
+      <a class="vf-btn" href="${esc(add)}" target="_blank" rel="noopener">Add to LinkedIn</a>
+    </div>
+  </section>
+</div>
+${li ? `<section class="vf-card vf-contact"><div><h2>Want to talk to ${esc(first)}?</h2><p>Contact ${esc(first)} directly on LinkedIn.</p></div><a class="vf-btn vf-gold" href="${esc(trackedLinkedIn(li.href, p!.username))}" target="_blank" rel="nofollow ugc noopener">Connect on LinkedIn</a></section>` : ''}`;
+    // Nothing about an unconfirmed certificate is worth passing on.
+    if (!v.ok) { out.querySelector('[data-share]')?.remove(); more.querySelector('.vf-two')?.remove(); }
+
+    const say = (b: HTMLElement, t: string) => { const o = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1600); };
+    const copy = async (b: HTMLElement, t: string) => { try { await navigator.clipboard.writeText(t); say(b, 'Copied'); } catch { prompt('Copy this:', t); } };
+    more.querySelectorAll<HTMLElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => void copy(b, b.dataset.copy!)));
+    out.querySelector<HTMLElement>('[data-share]')?.addEventListener('click', (e) => {
+      const b = e.currentTarget as HTMLElement;
+      if (navigator.share) void navigator.share({ title: `${c.name}: ${title}`, url: link }).catch(() => {}); else void copy(b, link);
+    });
+    more.querySelector('[data-jws]')?.addEventListener('click', () => save(v.jws!, 'text/plain', `${c.id}-badge.jwt`));
+    more.querySelector<HTMLElement>('[data-badge]')?.addEventListener('click', (e) => {
+      const b = e.currentTarget as HTMLElement;
+      void saveBadge(c.course, c.id, v.jws!).catch(() => say(b, 'Not loaded, try again'));
+    });
+    out.querySelector('[data-png]')?.addEventListener('click', () => void downloadPng(art, `${c.code}-${c.name.replace(/\W+/g, '-')}.png`, course.practice ? 600 : 1600, course.practice ? 600 : 1130));
+    document.title = v.ok ? `${c.name}: ${title} certificate | MSDEVBUILD` : 'Certificate not verified | MSDEVBUILD';
+  }
+
+  async function run(id: string, user: string) {
+    msg.className = 'vf-msg';
+    if (!CERT_ID.test(id)) { msg.textContent = 'That is not a certificate ID. It looks like MSDB-PY101-0CC3FJ7.'; msg.classList.add('vf-err'); return; }
+    msg.textContent = 'Checking the record…';
+    try {
+      const v = await verify(id, user, courses);
+      if (v) { show(v); return; }
+      msg.textContent = `No public record has the ID ${id}. The ID may be mistyped, or the holder has not published a profile. Ask them for their certificate link.`;
+    } catch { msg.textContent = 'The records could not be reached, so nothing was checked. Try again in a moment.'; }
+    msg.classList.add('vf-err');
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = input.value.trim().toUpperCase();
+    if (CERT_ID.test(id)) history.replaceState(null, '', `/verify/?id=${id}`);
+    void run(id, '');
+  });
+  // A badge file: its own signature first, then the live record (it may have been withdrawn since).
+  root.querySelector('[data-file]')?.addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    const jws = f.size < 5e6 ? unbake(new Uint8Array(await f.arrayBuffer())) : null;
+    const r = jws ? await readJws(jws).catch(() => null) : null;
+    if (r?.valid) { input.value = r.cert.id; history.replaceState(null, '', `/verify/?id=${r.cert.id}`); void run(r.cert.id, ''); return; }
+    msg.className = 'vf-msg vf-err';
+    msg.textContent = !jws ? 'There is no signed badge in this file. Chat apps and social media remove it: ask for the original file.' : 'This badge was not signed by MSDEVBUILD, or it was changed. Do not rely on it.';
+  });
+  const q = new URLSearchParams(location.search);
+  const id = (q.get('id') ?? '').trim().toUpperCase();
+  if (id) { input.value = id; void run(id, (q.get('u') ?? '').toLowerCase()); }
+</script>

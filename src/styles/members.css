@@ -11,6 +11,20 @@
 }
 [data-theme='dark'] .mc-stage::before { opacity: 1.4; }
 
+/* ---------- Navy banner, as on profiles and /verify/. The search panel or first cards lie over its edge. ---------- */
+.mc-hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(6rem, 10vw, 8rem); color: #fff; background: radial-gradient(46% 90% at 0 0, #0b5cb0, transparent 72%), radial-gradient(44% 90% at 100% 0, rgb(75 63 192 / .85), transparent 72%), #07183a; }
+.mc-hero h1 { max-width: 48rem; color: #fff; }
+.mc-hero .eyebrow { color: #ffd766; }
+.mc-hero p:not(.eyebrow) { color: #cfe3ff; }
+.mc-hero .chip { border-color: rgb(255 255 255 / .28); background: rgb(255 255 255 / .12); color: #fff; }
+.mc-gold { display: inline-flex; align-items: center; min-height: 2.9rem; padding: 0 1.4rem; border-radius: 999px; background: #ffd766; color: #07183a; font-weight: 700; transition: background .2s, transform .2s; }
+.mc-gold:hover { background: #ffe39a; transform: translateY(-2px); }
+.mc-gold:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.mc-over { position: relative; margin-top: clamp(-5rem, -7vw, -3.5rem); }
+/* Glass over the navy edge would turn grey. */
+:root:not([data-theme='dark']) .mc-over .ms { background: linear-gradient(145deg, var(--bg) 60%, #ecf4ff); }
+@media (prefers-reduced-motion: reduce) { .mc-gold, .mc-gold:hover { transition: none; transform: none; } }
+
 /* ---------- Grid ---------- */
 .mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15.5rem, 100%), 1fr)); gap: 1.4rem; margin: 0; padding: 0; list-style: none; }
 .mc-li { display: flex; min-width: 0; }

@@ -42,14 +42,14 @@ const schema = [
 ---
 <BaseLayout title={`Tech professionals in ${country}`} description={answer.length > 155 ? `${answer.slice(0, 154).trimEnd()}…` : answer} schema={schema} noindex={people.length < 3}>
   <div class="mc-stage">
-  <section class="mx-auto max-w-6xl px-4 pt-14 pb-6 sm:px-6">
-    <p class="eyebrow text-accent"><a href="/u/" class="hover:underline">Community</a> · {flagOf(cc)} {country}</p>
+  <section class="mc-hero"><div class="mx-auto max-w-6xl px-4 sm:px-6">
+    <p class="eyebrow"><a href="/u/" class="hover:underline">Community</a> · {flagOf(cc)} {country}</p>
     <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">Tech professionals in {country}</h1>
-    <p class="mt-4 max-w-2xl text-lg text-muted">{answer}</p>
+    <p class="mt-4 max-w-2xl text-lg">{answer}</p>
     {topSkills.length > 0 && <ul class="mt-5 flex flex-wrap gap-2" aria-label="Common skills">{topSkills.map((s) => <li class="chip">{s}</li>)}</ul>}
-    <div class="mt-6"><a href="/profile/" class="btn btn-primary">Add my profile</a></div>
-  </section>
-  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-label={`Members in ${country}`}>
+    <div class="mt-6"><a href="/profile/" class="mc-gold">Add my profile</a></div>
+  </div></section>
+  <section class="mc-over mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-label={`Members in ${country}`}>
     <ul class="mc-grid">
       {sorted.map((p, i) => <MemberCard p={p} i={i} />)}
     </ul>

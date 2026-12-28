@@ -29,7 +29,7 @@ const date = b.date && new Date(`${b.date}T00:00:00Z`).toLocaleDateString('en-GB
   noindex
   ads={false}
 >
-  <div class="pf-page">
+  <div class="pf-page pf-badgepage">
     <article class="pf pf-onebadge" data-badge-user={p.username} data-badge-id={b.id}>
       <Fragment set:html={medalSvg(b, 148)} />
       <p class="pf-onebadge-s">{BADGE_AREAS[b.area]} badge</p>

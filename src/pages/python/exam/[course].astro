@@ -47,22 +47,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'Python', href: '/python/' 
 </BaseLayout>
 
 <script>
-  import { mountExam } from '@msdevbuild/config/exam';
+  import { startExam } from '../../../lib/python/exam-client';
   import { highlight } from '../../../lib/python/highlight';
-  import { update, XP } from '../../../lib/python/progress';
-  import { pushToPublicProfile } from '../../../lib/python/achievements';
-
-  mountExam({
-    highlight,
-    // Certification results feed the course certificate (src/lib/python/certificate.ts).
-    onResult: ({ course, certifies, result }) => {
-      if (!certifies) return;
-      update((p) => {
-        const firstPass = result.passed && !(p.exams[course] ?? []).some((a) => a.passed);
-        (p.exams[course] ??= []).push({ score: result.score, total: result.max, pct: result.pct, passed: result.passed, secs: result.secs, at: result.at });
-        if (firstPass) p.xp += XP.examPass;
-      });
-      if (result.passed) void pushToPublicProfile();
-    },
-  });
+  startExam({ highlight });
 </script>

@@ -4,6 +4,7 @@
  * page, switches to the owner view: edit pencils on every section, profile
  * strength and LinkedIn sharing. Used by the static page and the 404 fallback.
  */
+import { getSigned } from './signed-cert';
 import { getPublicByUsername, type PublicProfile } from './public-profile';
 import { profileHtml } from './profile-page';
 import { strength, linkedInShareUrl, linkedInPost, SITE_URL } from './pro';
@@ -119,6 +120,31 @@ function celebrateNewBadges(p: PublicProfile) {
 }
 
 /** The contact bar: shown while the hero's contact button is off screen, until the closing card (with the same button) comes up. */
+// The printed CV shows everything: open what is folded, and fold it again afterwards.
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeprint', () => document.querySelectorAll<HTMLDetailsElement>('[data-print-open]:not([open])').forEach((d) => { d.open = true; d.dataset.reclose = ''; }));
+  window.addEventListener('afterprint', () => document.querySelectorAll<HTMLDetailsElement>('[data-reclose]').forEach((d) => { d.open = false; delete d.dataset.reclose; }));
+}
+
+/** Marks the section being read in the jump bar. */
+let jumpIo: IntersectionObserver | undefined;
+function markSection(root: HTMLElement) {
+  jumpIo?.disconnect();
+  const row = root.querySelector<HTMLElement>('[data-jump] > div');
+  if (!row || !('IntersectionObserver' in window)) return;
+  const links = [...row.querySelectorAll<HTMLAnchorElement>('a')];
+  jumpIo = new IntersectionObserver((seen) => seen.forEach((e) => {
+    if (!e.isIntersecting) return;
+    links.forEach((a) => {
+      if (a.hash !== `#${e.target.id}`) { a.removeAttribute('aria-current'); return; }
+      a.setAttribute('aria-current', 'true');
+      // Only the bar moves, never the page.
+      row.scrollTo({ left: a.offsetLeft - (row.clientWidth - a.offsetWidth) / 2 });
+    });
+  }), { rootMargin: '-35% 0px -60% 0px' });
+  links.forEach((a) => { const s = root.querySelector(a.hash); if (s) jumpIo!.observe(s); });
+}
+
 let stickIo: IntersectionObserver | undefined;
 function bindStick(root: HTMLElement) {
   stickIo?.disconnect();
@@ -284,6 +310,7 @@ function bindCard(root: HTMLElement) {
     setTimeout(() => { dl.textContent = label; dl.disabled = false; }, 1800);
   });
   const nat = root.querySelector<HTMLButtonElement>('[data-share-native]');
+  markSection(root);
   if (nat && typeof navigator.share === 'function') {
     nat.hidden = false;
     nat.addEventListener('click', () => { void navigator.share({ title: nat.dataset.title, text: nat.dataset.text, url: nat.dataset.url }).catch(() => {}); });
@@ -291,6 +318,17 @@ function bindCard(root: HTMLElement) {
   root.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((copy) => copy.addEventListener('click', () => {
     void navigator.clipboard.writeText(copy.dataset.copyLink!).then(() => { const t = copy.innerHTML; copy.textContent = 'Link copied ✓'; setTimeout(() => { copy.innerHTML = t; }, 1600); });
   }));
+}
+
+/** "Digitally signed" on each certificate whose signature is valid now and belongs to this member. */
+function markSigned(root: HTMLElement, uid: string) {
+  root.querySelectorAll<HTMLElement>('[data-cert-id]').forEach(async (el) => {
+    const s = await getSigned(el.dataset.certId!).catch(() => null);
+    if (!s?.valid || s.revoked || s.cert.uid !== uid) return;
+    const t = document.createElement('span');
+    t.className = 'pf-signed'; t.textContent = '✓ Digitally signed';
+    el.append(t);
+  });
 }
 
 /**
@@ -312,6 +350,7 @@ export async function mountProfile(root: HTMLElement, username: string, builtUpd
     fixAvatars(root);
     enhance(root);
   }
+  markSigned(root, live.uid);
   if (owner) { const w = document.createElement('div'); w.className = 'pf-wrap pf-owner-wrap'; w.append(ownerBar(live)); root.prepend(w); celebrateNewBadges(live); }
   return 'live';
 }

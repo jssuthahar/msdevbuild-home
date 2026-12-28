@@ -2,7 +2,8 @@
  * Python course certificates (same approach as Azure's "Ready" certificate).
  * Issued in the browser after passing a course's final exam, stored in localStorage, and
  * shared as a link whose query string carries the details plus a checksum, so an edited
- * link is detected. There is no server, so this detects edits, not forgery; the page says so.
+ * link is detected. That detects edits, not forgery; the page says so. When the server marked the
+ * exam, the certificate is signed instead (exam-client.ts claimCert).
  */
 import { load, type ExamAttempt } from './progress';
 import { SD_TRACKS } from '../../data/system-design/mobile/tracks';
@@ -16,6 +17,8 @@ export interface Cert {
   title: string;    // Python Core
   percent: number;
   date: string;     // YYYY-MM-DD
+  /** Signed by the server (src/lib/signed-cert.ts); shared as /verify/?id=… */
+  signed?: true;
 }
 
 /** Branding per track: Python courses (py-*), AI section courses (SD_TRACKS track 'AI') or System Design domains. */
@@ -37,29 +40,40 @@ const KEY = (course: string) => `msdb:python:cert:${course}`;
 const SALT = 'msdevbuild-python-academy-v1';
 
 /** FNV-1a, base36. Detects edits, not forgery. */
-function fnv(s: string) {
+export function fnv(s: string) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
 }
 export const checksum = (c: Cert) => fnv(`${SALT}|${c.name}|${c.id}|${c.course}|${c.percent}|${c.date}`);
 
-/** Best passing final-exam attempt for a course, if any. */
+/** Best passing final-exam attempt for a course, if any. One the server marked comes first: it can be signed. */
 export function bestPass(course: string): ExamAttempt | undefined {
-  return (load().exams[course] ?? []).filter((a) => a.passed).sort((a, b) => b.pct - a.pct)[0];
+  return (load().exams[course] ?? []).filter((a) => a.passed).sort((a, b) => Number(!!b.session) - Number(!!a.session) || b.pct - a.pct)[0];
 }
 
 export function loadCert(course: string): Cert | null {
   try { const raw = localStorage.getItem(KEY(course)); return raw ? (JSON.parse(raw) as Cert) : null; } catch { return null; }
 }
 
+/** The learner's certificate to show. null also when a later pass can replace an unsigned one with a signed one. */
+export function currentCert(course: string): Cert | null {
+  const c = loadCert(course);
+  return c && !c.signed && bestPass(course)?.session ? null : c;
+}
+
 export function issueCert(name: string, course: { slug: string; code: string; title: string }, a: ExamAttempt): Cert {
   const clean = name.trim().replace(/\s+/g, ' ').slice(0, 60);
   const id = `MSDB-${course.code.replace(/-/g, '')}-${fnv(`${clean}|${a.at}`).toUpperCase().padStart(7, '0').slice(0, 7)}`;
   const cert: Cert = { name: clean, id, course: course.slug, code: course.code, title: course.title, percent: a.pct, date: a.at.slice(0, 10) };
-  try { localStorage.setItem(KEY(course.slug), JSON.stringify(cert)); } catch { /* private mode: the link still works */ }
+  return saveCert(cert);
+}
+export function saveCert(cert: Cert): Cert {
+  try { localStorage.setItem(KEY(cert.course), JSON.stringify(cert)); } catch { /* private mode: the link still works */ }
   return cert;
 }
+/** The link to give to others: the live check for a signed certificate, else the link that carries the details. */
+export const shareUrl = (c: Cert) => (c.signed ? `${location.origin}/verify/?id=${c.id}` : certUrl(c));
 
 export function certUrl(c: Cert, origin = location.origin) {
   const q = new URLSearchParams({ n: c.name, id: c.id, k: c.course, code: c.code, t: c.title, p: String(c.percent), d: c.date, c: checksum(c) });
@@ -78,7 +92,7 @@ export function linkedInAddUrl(c: Cert) {
   const [y, m] = c.date.split('-');
   const q = new URLSearchParams({
     startTask: 'CERTIFICATION_NAME', name: `${c.code} ${c.title} (${brandFor(c.course).li})`, organizationName: 'MSDEVBUILD',
-    issueYear: y, issueMonth: String(Number(m)), certUrl: certUrl(c), certId: c.id,
+    issueYear: y, issueMonth: String(Number(m)), certUrl: shareUrl(c), certId: c.id,
   });
   return `https://www.linkedin.com/profile/add?${q}`;
 }
@@ -103,7 +117,7 @@ export function badgeSvg(c: Pick<Cert, 'code' | 'title'> & { course?: string }, 
 }
 
 /** The certificate (1600×1130, landscape A4-ish). */
-export function certSvg(c: Cert, verifyHost = `msdevbuild.com${brandFor(c.course).path.replace(/\/$/, '')}`) {
+export function certSvg(c: Cert, verifyHost = c.signed ? 'msdevbuild.com/verify' : `msdevbuild.com${brandFor(c.course).path.replace(/\/$/, '')}`) {
   const b = brandFor(c.course);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1130" width="1600" height="1130" role="img" aria-label="${esc(c.code)} certificate for ${esc(c.name)}">
   <rect width="1600" height="1130" fill="#fdfcf7"/>

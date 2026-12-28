@@ -221,7 +221,7 @@ export async function listChangedSince(since: string, max = 60): Promise<PublicP
   return ((await r.json()) as any[]).filter((x) => x.document).map((x) => fromDoc(x.document)).filter((p) => USERNAME_RE.test(p.username) && !!p.name.trim());
 }
 
-export async function listPublicProfiles(max = 2000): Promise<PublicProfile[]> {
+export async function listPublicProfiles(max = 2000, strict = false): Promise<PublicProfile[]> {
   const out: PublicProfile[] = [];
   let pageToken = '';
   try {
@@ -236,6 +236,7 @@ export async function listPublicProfiles(max = 2000): Promise<PublicProfile[]> {
       pageToken = d.nextPageToken ?? '';
     } while (pageToken && out.length < max);
   } catch (e) {
+    if (strict) throw e; // "could not look" must not read as "nobody there"
     console.warn(`[public-profiles] list unavailable, building none: ${(e as Error).message}`);
     return [];
   }

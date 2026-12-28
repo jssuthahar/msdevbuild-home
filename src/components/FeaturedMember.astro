@@ -1,0 +1,95 @@
+---
+/**
+ * One community member on the home page, the next one on every visit or refresh. Everyone who allows
+ * search engines and has a photo and a headline takes a turn, newest profiles first; the browser only
+ * remembers who was shown last. Without JavaScript the first member shows.
+ */
+import { flagOf, nameOf } from '@msdevbuild/config/country';
+import type { PublicProfile } from '../lib/public-profile';
+import { currentRole, httpsOnly, parseAchievements, parseSkills, place, trackedLinkedIn } from '../lib/pro';
+import { earnedBadges } from '../lib/badges';
+import { verifiedBy } from '../lib/verified';
+
+interface Props { members: PublicProfile[] }
+const list = Astro.props.members.filter((p) => p.searchable !== 'no' && httpsOnly(p.photo) && (p.headline || currentRole(p))).slice(0, 40).map((p) => {
+  const role = currentRole(p);
+  const badges = earnedBadges(p).length, certs = parseAchievements(p.achievements).filter((a) => a.kind === 'cert').length;
+  const about = p.bio.trim();
+  return {
+    user: p.username, name: p.name, first: p.name.trim().split(/\s+/)[0],
+    line: p.headline || [role!.role, role!.org].filter(Boolean).join(' at '),
+    photo: httpsOnly(p.photo).replace(/=s\d+(-c)?$/, '=s640-c'),
+    about: about.length > 190 ? `${about.slice(0, 190).replace(/\s+\S*$/, '')}…` : about,
+    skills: parseSkills(p.skills).slice(0, 5),
+    where: place(p, nameOf) ? `${p.country ? `${flagOf(p.country)} ` : ''}${place(p, nameOf)}` : '',
+    results: [badges && `${badges} badge${badges > 1 ? 's' : ''}`, certs && `${certs} certificate${certs > 1 ? 's' : ''}`].filter(Boolean).join(' · '),
+    verified: verifiedBy(p).length > 0,
+    linkedin: /^https:\/\/([a-z0-9-]+\.)*linkedin\.com\//i.test(httpsOnly(p.linkedin)) ? trackedLinkedIn(p.linkedin, p.username) : '',
+  };
+});
+---
+{list.length > 0 && (
+  <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6" aria-labelledby="fm-h">
+    <div class="fm" data-fm>
+      <h2 id="fm-h" class="fm-tag">Featured community member</h2>
+      {list.map((m, i) => (
+        <article class="fm-card" data-user={m.user} hidden={i > 0}>
+          <div class="fm-photo"><span aria-hidden="true">{[...m.first][0]?.toUpperCase()}</span><img src={i ? undefined : m.photo} data-src={i ? m.photo : undefined} alt="" width="640" height="640" loading="lazy" referrerpolicy="no-referrer" /></div>
+          <div class="fm-body">
+            <h3>{m.name}{m.verified && <span class="fm-ok">✓ Verified</span>}</h3>
+            <p class="fm-line">{m.line}</p>
+            {m.about && <p class="fm-about">{m.about}</p>}
+            {m.skills.length > 0 && <ul aria-label="Skills">{m.skills.map((s) => <li>{s}</li>)}</ul>}
+            {(m.where || m.results) && <p class="fm-facts">{[m.where, m.results].filter(Boolean).join(' · ')}</p>}
+            <p class="fm-act">
+              <a class="fm-gold" href={`/u/${m.user}/`}>View {m.first}'s profile</a>
+              {m.linkedin && <a class="fm-ghost" href={m.linkedin} target="_blank" rel="nofollow ugc noopener">LinkedIn<span class="sr-only"> of {m.name}</span> <span aria-hidden="true">↗</span></a>}
+            </p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+)}
+
+{/* Runs before the first paint of the card, so nobody sees one member replaced by another. */}
+<script is:inline>
+  (() => {
+    const cards = [...document.querySelectorAll('[data-fm] [data-user]')];
+    if (!cards.length) return;
+    let last = '';
+    try { last = localStorage.getItem('msdb:featured') || ''; } catch { /* private mode */ }
+    const pick = cards[(cards.findIndex((c) => c.dataset.user === last) + 1) % cards.length];
+    try { localStorage.setItem('msdb:featured', pick.dataset.user); } catch { /* private mode */ }
+    cards.forEach((c) => { c.hidden = c !== pick; });
+    const img = pick.querySelector('img');
+    img.addEventListener('error', () => img.remove());
+    if (img.dataset.src) img.src = img.dataset.src;
+  })();
+</script>
+
+<style>
+  .fm { position: relative; overflow: hidden; border-radius: 2rem; color: #fff; background: radial-gradient(50% 110% at 0 0, #0b5cb0, transparent 72%), radial-gradient(46% 110% at 100% 0, rgb(75 63 192 / .9), transparent 72%), #07183a; box-shadow: 0 30px 60px -30px rgb(7 24 58 / .7); }
+  .fm-tag { position: absolute; z-index: 1; top: 1.4rem; left: 1.4rem; margin: 0; padding: .4rem 1rem; border: 1px solid rgb(255 255 255 / .3); border-radius: 999px; background: rgb(7 24 58 / .72); color: #ffe39a; font-size: .9rem; font-weight: 700; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .fm-card { display: grid; grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); min-height: 24rem; }
+  .fm-card[hidden] { display: none; }
+  .fm-photo { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(135deg, #0078d4, #4b3fc0); font-size: 6rem; font-weight: 800; }
+  .fm-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fm-body { display: grid; align-content: center; justify-items: start; gap: .9rem; padding: clamp(1.4rem, 4vw, 3rem); }
+  .fm-body p, .fm-body ul { margin: 0; }
+  .fm h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: 0; color: #fff; font-size: clamp(1.9rem, 4vw, 2.9rem); font-weight: 800; line-height: 1.08; letter-spacing: -.03em; overflow-wrap: anywhere; }
+  .fm-ok { padding: .2rem .7rem; border: 1px solid rgb(255 215 102 / .6); border-radius: 999px; background: rgb(255 215 102 / .14); color: #ffe39a; font-size: .85rem; font-weight: 700; letter-spacing: 0; }
+  .fm-line { color: #a9d2ff; font-size: 1.15rem; font-weight: 600; }
+  .fm-about { max-width: 38rem; color: #d7e5fa; line-height: 1.6; }
+  .fm ul { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0; list-style: none; }
+  .fm li { padding: .3rem .8rem; border: 1px solid rgb(255 255 255 / .26); border-radius: 999px; background: rgb(255 255 255 / .1); font-size: .9rem; font-weight: 600; }
+  .fm-facts { color: #c4d8f5; }
+  .fm-act { display: flex; flex-wrap: wrap; gap: .6rem; padding-top: .3rem; }
+  .fm-act a { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.9rem; padding: 0 1.35rem; border-radius: 999px; font-weight: 700; }
+  .fm-gold { background: #ffd766; color: #07183a; }
+  .fm-gold:hover { background: #ffe39a; }
+  .fm-ghost { border: 1px solid rgb(255 255 255 / .35); background: rgb(255 255 255 / .1); color: #fff; }
+  .fm-ghost:hover { background: rgb(255 255 255 / .2); }
+  .fm-act a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  @media (max-width: 760px) { .fm-card { grid-template-columns: minmax(0, 1fr); } .fm-photo { aspect-ratio: 1.1; } }
+</style>

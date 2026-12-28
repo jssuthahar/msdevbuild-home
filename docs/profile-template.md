@@ -29,7 +29,10 @@ the browser from the live record. Everything comes from `publicProfiles/{uid}` i
 | `searchable` | no | `no` adds noindex | Indexed |
 
 - **Download CV** prints the page as a CV. It shows when there is a role or a school. There is no CV upload.
-- **Stats** show when at least two of the three have a value.
+- **Stats** show when at least two of the three have a value. The third is certifications, else courses finished, else badges.
+- **About** shows only what the banner does not say already (more text or proudest work).
+- **Experience** shows the three latest of five or more roles; the rest open on request and in the printed CV.
+- **Jump bar** shows from four sections.
 - The owner sees prompts in place of empty sections.
 
 ## LinkedIn clicks

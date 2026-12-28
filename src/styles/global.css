@@ -6,6 +6,7 @@
 @import '@msdevbuild/config/learn.css';
 @import './profile.css';
 @import './members.css';
+@import './verify.css';
 @source '../../node_modules/@msdevbuild/config';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));

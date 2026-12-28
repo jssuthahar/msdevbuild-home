@@ -36,18 +36,18 @@ const schema = [{
   description="Meet the MSDEVBUILD community: search engineers and learners by name, skill, role or country. Publish your own profile at msdevbuild.com/u/you."
 >
   <div class="mc-stage">
-    <section class="mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
-      <p class="eyebrow text-accent">Community</p>
+    <section class="mc-hero"><div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <p class="eyebrow">Community</p>
       <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">People learning and building with MSDEVBUILD</h1>
-      <p class="mt-4 max-w-2xl text-lg text-muted" data-ms-intro>
+      <p class="mt-4 max-w-2xl text-lg" data-ms-intro>
         {people.length > 0 ? `${people.length} member${people.length > 1 ? 's' : ''}${countries.length ? ` in ${countries.length} countr${countries.length > 1 ? 'ies' : 'y'}` : ''}, with verified badges and certificates.` : 'Everyone here chose to share a public profile.'} Find people by skill, role or place.
       </p>
       <div class="mt-6 flex flex-wrap gap-3">
-        <a href="/profile/#public" class="btn btn-primary">Create my public profile</a>
+        <a href="/profile/#public" class="mc-gold">Create my public profile</a>
       </div>
-    </section>
+    </div></section>
 
-    <section class="mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-label="Members">
+    <section class="mc-over mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-label="Members">
       {people.length === 0 ? (
         <div class="tile items-center text-center">
           <p class="text-lg font-semibold">No public profiles yet.</p>

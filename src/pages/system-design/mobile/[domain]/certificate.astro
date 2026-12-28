@@ -56,7 +56,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/sy
           <input id="pc-name" required maxlength="60" autocomplete="name" placeholder="Your full name" class="pc-input" /></label>
         <button class="btn btn-accent">Create certificate</button>
       </form>
-      <p class="mt-3 text-xs text-muted">Check the spelling: the name is part of the certificate ID.</p>
+      <p class="mt-3 text-xs text-muted">Check the spelling: it cannot be changed on this certificate later.</p>
     </section>
 
     <section id="pc-show" hidden>
@@ -76,7 +76,7 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/sy
         <button id="pc-copy" type="button" class="btn btn-outline">🔗 Copy verify link</button>
       </div>
       <p class="mt-3 text-sm text-muted">PDF: your browser's print window opens with the certificate only. Choose <strong>Save as PDF</strong>.</p>
-      <p class="mt-6 text-xs text-muted">Course completion certificate from MSDEVBUILD Mobile System Design, issued in your browser after the exam. Verification checks that a link has not been edited; it is not a Microsoft or vendor certification.</p>
+      <p class="mt-6 text-xs text-muted">Course completion certificate from MSDEVBUILD Mobile System Design, issued after the exam. A certificate from an exam marked by our server is digitally signed; for others, verification checks that the link has not been edited; it is not a Microsoft or vendor certification.</p>
       <ProfilePromo href="/profile/" topic={d.code} />
     </section>
   </div>
@@ -106,7 +106,8 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/sy
 </style>
 
 <script>
-  import { bestPass, loadCert, issueCert, certFromUrl, certUrl, certSvg, badgeSvg, linkedInAddUrl, downloadPng, type Cert } from '../../../../lib/python/certificate';
+  import { bestPass, currentCert, certFromUrl, certUrl, shareUrl, certSvg, badgeSvg, linkedInAddUrl, downloadPng, type Cert } from '../../../../lib/python/certificate';
+  import { claimCert, downloadBadge } from '../../../../lib/python/exam-client';
   import { update, XP } from '../../../../lib/python/progress';
   import { sfx } from '../../../../lib/python/sfx';
   import { pushToPublicProfile } from '../../../../lib/python/achievements';
@@ -120,22 +121,23 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/sy
     $('pc-warn').hidden = valid !== false;
     $('pc-ok').hidden = valid !== true || mine;
     $('pc-mine').hidden = !mine;
+    $('pc-mine').textContent = c.signed ? '✓ Your certificate, digitally signed' : 'Your certificate';
     $('pc-svg').innerHTML = certSvg(c);
     ($('pc-li') as HTMLAnchorElement).href = linkedInAddUrl(c);
     $('pc-li').hidden = !mine;
     document.title = `${c.name}: ${c.code} certificate | MSDEVBUILD`;
     const file = `${c.code}-certificate-${c.name.replace(/\W+/g, '-')}`;
     $('pc-png').onclick = () => downloadPng(certSvg(c), `${file}.png`, 1600, 1130);
-    $('pc-badge').onclick = () => downloadPng(badgeSvg(c), `${c.code}-badge.png`, 600, 600);
+    $('pc-badge').onclick = () => void downloadBadge($('pc-badge'), c);
     $('pc-pdf').onclick = () => print();
     $('pc-copy').onclick = async () => {
-      const url = certUrl(c);
+      const url = shareUrl(c);
       try { await navigator.clipboard.writeText(url); $('pc-copy').textContent = '✓ Link copied'; } catch { prompt('Copy this link:', url); }
     };
   }
 
   const fromUrl = certFromUrl(location.search);
-  const mine = loadCert(course.slug);
+  const mine = currentCert(course.slug);
   if (fromUrl) {
     show(fromUrl.cert, mine?.id === fromUrl.cert.id, fromUrl.valid);
   } else if (mine) {
@@ -146,11 +148,12 @@ const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/sy
     if (best) {
       $('pc-claim').hidden = false;
       $('pc-best').textContent = `${best.pct}% (${best.score}/${best.total})`;
-      $('pc-form').addEventListener('submit', (e) => {
+      $('pc-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = ($('pc-name') as HTMLInputElement).value.trim();
         if (!name) return;
-        const cert = issueCert(name, course, best);
+        const cert = await claimCert($('pc-form') as HTMLFormElement, name, course, best);
+        if (!cert) return;
         void pushToPublicProfile().then((r) => { if (r === 'updated') $('pc-profile').hidden = false; });
         update((p) => { p.xp += XP.examPass; });
         sfx.done();

@@ -223,9 +223,9 @@
 @media (max-width: 640px) {
   .pf-role { grid-template-columns: 2.75rem minmax(0, 1fr); }
   .pf-role:not(:last-child)::before { left: 1.375rem; }
-  .pf-role-when { grid-column: 2; grid-row: 2; padding-top: .4rem; display: flex; gap: .5rem; }
+  .pf-role-when { grid-column: 2; grid-row: 1; padding-top: .2rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; }
   .pf-role-mark { grid-column: 1; grid-row: 1 / span 3; }
-  .pf-role-body { grid-column: 2; grid-row: 1; }
+  .pf-role-body { grid-column: 2; grid-row: 2; }
   .pf-role-body h3 { margin-top: .25rem; }
 }
 
@@ -430,7 +430,10 @@ html[data-pf-stick] #nimbus { margin-bottom: 64px; }
   .pf-name { font-size: 26pt; }
   .pf-kicker { margin-bottom: 3mm; }
   .pf-headline { margin-top: 2mm; font-size: 12pt; }
-  .pf-lede { display: none; } /* About says it */
+  .pf-lede:not(.pf-lede-only) { display: none; } /* About says it */
+  .pf-jump, .pf-earlier > summary, #about:has(.pf-empty) { display: none; }
+  .pf-earlier { margin: 4mm 0 0; }
+  [data-locked]:not([open]) { display: none; }
   .pf-meta { margin-top: 2mm; font-size: 9.5pt; }
   .pf-figures b { font-size: 18pt; }
   .pf-figures { border: 0; box-shadow: none; }
@@ -477,3 +480,100 @@ html[data-pf-stick] #nimbus { margin-bottom: 64px; }
 @keyframes pf-drop { 0% { opacity: 0; transform: translateY(-2.5rem) scale(.92); } 55% { opacity: 1; transform: translateY(.6rem) scale(1.02); } 75% { transform: translateY(-.25rem); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pf-ch, .pf-bounce, .pf-name:hover .pf-ch { animation: none !important; } .pf-portrait, .pf-qr { transition: none !important; } }
 @media print { .pf-ch, .pf-bounce { animation: none !important; opacity: 1 !important; transform: none !important; } .pf-name .pf-name-b { display: inline; } }
+
+/* ---------- Glass: navy banner, glass section cards. Screen only, so the printed CV stays plain. ---------- */
+@media screen {
+  .pf-page { --pf-glass: linear-gradient(145deg, rgb(255 255 255 / .9), rgb(255 255 255 / .64) 55%, rgb(236 244 255 / .76)); --pf-edge: rgb(255 255 255 / .95); --pf-lift: 0 0 0 1px rgb(7 24 58 / .06), 0 22px 50px -22px rgb(7 24 58 / .3), inset 0 1px 0 #fff; position: relative; isolation: isolate; }
+  [data-theme='dark'] .pf-page { --pf-glass: linear-gradient(145deg, rgb(26 46 92 / .72), rgb(13 24 52 / .72)); --pf-edge: rgb(255 255 255 / .12); --pf-lift: 0 24px 50px -24px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .1); }
+  /* Soft colour for the glass to pick up */
+  .pf-page::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(44rem 40rem at 0 24%, rgb(0 120 212 / .2), transparent 68%), radial-gradient(40rem 40rem at 100% 42%, rgb(138 63 252 / .16), transparent 68%), radial-gradient(44rem 40rem at 4% 72%, rgb(14 165 233 / .18), transparent 68%); }
+
+  /* Banner. The colours are set again here, so every part inside follows. */
+  .pf-hero { --text: #fff; --bg: #0b1f49; --bg-subtle: #10275a; --pf-mute: #c4d8f5; --pf-line: rgb(255 255 255 / .24); --pf-ink: #a9d2ff; color: #fff; padding-bottom: clamp(6rem, 10vw, 8.5rem);
+    background: radial-gradient(46% 90% at 0 0, color-mix(in srgb, var(--pf-accent) 75%, #07183a), transparent 72%), radial-gradient(44% 90% at 100% 0, rgb(75 63 192 / .75), transparent 72%), #07183a; }
+  .pf-hero::before { display: none; }
+  .pf-hero:has(.pf-share[open]) { z-index: 5; }
+  .pf-name { font-size: clamp(2.8rem, 6.6vw, 5.6rem); }
+  .pf-kicker::before { background: #ffd766; }
+  .pf-name .pf-name-b { color: #ffd766; }
+  .pf-hero .pf-headline { color: #a9d2ff; font-weight: 600; }
+  .pf-btn, .pf-chip { border-radius: 999px; }
+  .pf-hero .pf-btn-ghost, .pf-status { border-color: rgb(255 255 255 / .3); background: rgb(255 255 255 / .12); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .pf-hero .pf-btn-ghost:hover { background: rgb(255 255 255 / .22); }
+  .pf-hero .pf-btn-main { border-color: #ffd766; background: #ffd766; color: #07183a; }
+  .pf-hero .pf-btn-main:hover { background: #ffe39a; }
+  .pf-hero .pf-btn:focus-visible { outline-color: #fff; }
+  .pf-status { border-radius: 999px; color: #fff; }
+  .pf-dot { background: #22c55e; }
+  .pf-hero .pf-tickline svg { color: #ffd766; }
+  .pf-portrait { border: 1px solid rgb(255 255 255 / .4); border-radius: 1.8rem; box-shadow: 0 40px 80px -30px rgb(0 0 0 / .7); }
+  .pf-frame { inset: -14px; border-radius: 2.6rem; }
+  .pf-qr { border-radius: 1.1rem; }
+  .pf-share-panel { border-radius: 1.4rem; box-shadow: 0 30px 70px -20px rgb(0 0 0 / .8); }
+
+  /* Glass surfaces */
+  .pf-figures, .pf-sec-grid, .pf-sec + .pf-sec .pf-sec-grid, .pf-ask-card, .pf-closing-card { border: 1px solid var(--pf-edge); border-radius: 1.75rem; background: var(--pf-glass); box-shadow: var(--pf-lift); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+  .pf-figures { background: var(--bg); position: relative; z-index: 3; margin-top: clamp(-5rem, -7vw, -3.5rem); }
+  .pf-hero:has(+ .pf-sec) { padding-bottom: clamp(3rem, 5vw, 4.5rem); }
+  .pf-figures b { color: var(--pf-ink); }
+  .pf-sec, .pf-sec + .pf-sec { width: min(72rem, 100%); margin: 1.25rem auto 0; padding: 0; }
+  .pf-sec-grid, .pf-sec + .pf-sec .pf-sec-grid { width: auto; margin: 0 clamp(1.25rem, 4vw, 2.5rem); padding: clamp(1.4rem, 3.4vw, 2.6rem); }
+  .pf-sec-grid { grid-template-columns: 13.5rem minmax(0, 1fr); gap: clamp(1.4rem, 3vw, 2.2rem); }
+  .pf-ask { margin-top: 1.25rem; }
+  .pf-closing { margin-top: 1.25rem; }
+  .pf-num { color: var(--pf-ink); }
+
+  /* Jump bar */
+  .pf-jump { position: sticky; top: calc(var(--header-h) + .5rem); z-index: 20; width: fit-content; max-width: calc(100% - 2rem); margin: 1.25rem auto 0; overflow: hidden; border: 1px solid var(--pf-edge); border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); box-shadow: var(--pf-lift); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+  .pf-jump > div { position: relative; display: flex; gap: .15rem; padding: .35rem; overflow-x: auto; scrollbar-width: none; }
+  .pf-jump > div::-webkit-scrollbar { display: none; }
+  .pf-jump a { flex: none; padding: .5rem .95rem; border-radius: 999px; color: var(--pf-mute); font-size: .92rem; font-weight: 650; text-decoration: none; transition: background .2s, color .2s; }
+  .pf-jump a:hover { color: var(--text); background: color-mix(in srgb, var(--pf-accent) 12%, transparent); }
+  .pf-jump a:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: -2px; }
+  .pf-jump a[aria-current] { background: #07183a; color: #fff; }
+  [data-theme='dark'] .pf-jump a[aria-current] { background: #ffd766; color: #07183a; }
+  .pf-sec, .pf-ask { scroll-margin-top: 4.5rem; }
+  .pf-sec-label { top: calc(var(--header-h) + 5.5rem); }
+  .pf-quote { display: none; } /* the banner says it */
+  .pf-earlier { margin-top: 1.8rem; }
+  .pf-earlier > summary, .pf-more > summary { padding: .5rem 1.1rem; border: 1px solid var(--pf-line); border-radius: 999px; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+  .pf-earlier[open] > summary { margin-bottom: 1.8rem; }
+
+  /* Skills: one row per area. Certificates: two columns. */
+  .pf-skillgrid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pf-skillcat { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .5rem 1.5rem; align-items: baseline; padding: .9rem 0; border-top: 1px solid var(--pf-line); }
+  .pf-skillcat:first-child { padding-top: 0; border-top: 0; }
+  .pf-skillcat .pf-h3 { margin: 0; }
+  @media (min-width: 861px) {
+    .pf-cg ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pf-cx + .pf-cx { border-top: 0; }
+    .pf-cx:nth-child(n + 3) { border-top: 1px solid var(--pf-line); }
+    .pf-cx:nth-child(even) { border-left: 1px solid var(--pf-line); }
+    .pf-cx:only-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 560px) { .pf-skillcat { grid-template-columns: minmax(0, 1fr); } .pf-cx { padding: .8rem 1.1rem; } }
+
+  /* Smaller pieces on the glass */
+  .pf-cg, .pf-badge, .pf-proj, .pf-proofs li { border-radius: 1.25rem; background: color-mix(in srgb, var(--bg) 62%, transparent); }
+  .pf-locked { background: transparent; }
+  .pf-role-mark { border-radius: .9rem; }
+  .pf-tech li { border-radius: 999px; }
+
+  /* MSDEVBUILD certificates: navy glass, like the certificate page they open */
+  .pf-own { padding: 0; border: 0; background: none; }
+  .pf-creds { display: grid; gap: 1rem; }
+  .pf-cred, .pf-cred:first-child { --text: #fff; --pf-mute: #c4d8f5; --pf-ink: #a9d2ff; padding: 1.5rem; border: 1px solid rgb(255 255 255 / .2); border-radius: 1.5rem; color: #fff; background: radial-gradient(60% 120% at 0 0, rgb(0 120 212 / .7), transparent 70%), radial-gradient(50% 120% at 100% 0, rgb(75 63 192 / .65), transparent 70%), #07183a; box-shadow: 0 20px 40px -20px rgb(7 24 58 / .7), inset 0 1px 0 rgb(255 255 255 / .25); }
+  .pf-cred .pf-verify { padding: .6rem 1.15rem; border-radius: 999px; background: #ffd766; color: #07183a; text-decoration: none; }
+  .pf-cred .pf-verify:hover { background: #ffe39a; }
+  .pf-signed { display: inline-block; margin-left: .7rem; padding: .15rem .7rem; border: 1px solid rgb(255 215 102 / .6); border-radius: 999px; background: rgb(255 215 102 / .14); color: #ffe39a; font-size: .85rem; font-weight: 700; }
+  /* One badge: the medal on a glass card over the navy */
+  .pf-badgepage { padding: clamp(2rem, 6vw, 4.5rem) 1.25rem; background: radial-gradient(46% 80% at 0 0, #0b5cb0, transparent 72%), radial-gradient(44% 80% at 100% 10%, rgb(75 63 192 / .8), transparent 72%), #07183a; }
+  .pf-badgepage .pf-onebadge { --text: #fff; --bg: #0b1f49; --pf-mute: #c4d8f5; --pf-line: rgb(255 255 255 / .3); color: #fff; padding: clamp(2rem, 6vw, 3.5rem) clamp(1.25rem, 5vw, 3rem); border: 1px solid rgb(255 255 255 / .28); border-radius: 2rem; background: rgb(255 255 255 / .1); box-shadow: 0 40px 80px -30px rgb(0 0 0 / .7), inset 0 1px 0 rgb(255 255 255 / .3); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .pf-badgepage .pf-onebadge > svg { filter: drop-shadow(0 20px 30px rgb(0 0 0 / .5)); }
+  .pf-badgepage .pf-btn { border-color: #ffd766; background: #ffd766; color: #07183a; }
+  .pf-badgepage .pf-btn:hover { background: #ffe39a; }
+  .pf-badgepage .share-row .share-b { border-color: rgb(255 255 255 / .35); background: rgb(255 255 255 / .12); color: #fff; }
+  .pf-badgepage .share-row .share-b:hover { background: rgb(255 255 255 / .24); }
+}
+@media screen and (max-width: 860px) { .pf-sec-grid, .pf-sec + .pf-sec .pf-sec-grid { grid-template-columns: minmax(0, 1fr); margin: 0 1rem; } }
+@media (prefers-reduced-transparency: reduce) { .pf-page { --pf-glass: var(--bg); } }

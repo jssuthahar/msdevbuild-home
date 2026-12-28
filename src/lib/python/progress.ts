@@ -5,7 +5,7 @@
  */
 const KEY = 'msdb:python:v1';
 
-export interface ExamAttempt { score: number; total: number; pct: number; passed: boolean; secs: number; at: string }
+export interface ExamAttempt { score: number; total: number; pct: number; passed: boolean; secs: number; at: string; /** Marked by the server: its session, needed to sign the certificate. */ session?: string }
 export interface Progress {
   lessons: Record<string, { quiz?: number; done?: boolean; challenge?: boolean; steps?: boolean; stars?: number; at?: string }>;
   exams: Record<string, ExamAttempt[]>;
