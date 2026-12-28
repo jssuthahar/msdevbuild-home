@@ -1,7 +1,7 @@
 ---
 /**
  * /u/: the MSDEVBUILD community. Members who published a profile and allow search engines,
- * as glass cards (MemberCard), with instant search: name, role, company, skills, city and
+ * as portrait cards (MemberCard) under a glass search panel, with instant search: name, role, company, skills, city and
  * country, plus filters (country, skill, certified) and sorting. The query is
  * kept in the URL (?q=, &country=, &skill=), so a search can be shared, and the home page
  * search box lands here.
@@ -56,11 +56,12 @@ const schema = [{
       ) : (
         <>
           <form class="ms" role="search" data-ms onsubmit="return false">
+            <div><h2 class="ms-title">Find a member</h2><p class="ms-sub">Search by name, skill, role, company or city</p></div>
             <div class="ms-row">
               <label class="ms-q">
                 <span class="sr-only">Search members</span>
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                <input type="search" name="q" placeholder="Search name, skill, role, company or city" autocomplete="off" enterkeyhint="search" data-ms-q />
+                <input type="search" name="q" placeholder="Name, skill or city" autocomplete="off" enterkeyhint="search" data-ms-q />
                 <kbd aria-hidden="true">/</kbd>
               </label>
               <label><span class="sr-only">Country</span>
@@ -84,8 +85,18 @@ const schema = [{
             <div class="ms-meta"><span role="status" aria-live="polite" data-ms-count></span><button type="button" class="ms-clear" data-ms-clear hidden>Clear all</button></div>
           </form>
 
-          <ul class="mc-grid mt-6" data-ms-list data-built-to={builtTo}>
+          <ul class="mc-grid" data-ms-list data-built-to={builtTo}>
             {sorted.map((p, i) => <MemberCard p={p} i={i} />)}
+            <li class="mc-li" data-ms-join>
+              <div class="mc mc-join">
+                <div class="mc-photo" aria-hidden="true"><svg viewBox="0 0 24 24" width="92" height="92" fill="currentColor"><circle cx="9" cy="8" r="4"/><path d="M1.5 20a7.5 7.5 0 0 1 15 0zM18 7h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></div>
+                <div class="mc-body">
+                  <p class="mc-name">Your name here</p>
+                  <p class="mc-role">Publish your free profile and join the list.</p>
+                  <a class="mc-go" href="/profile/#public">Create my profile</a>
+                </div>
+              </div>
+            </li>
           </ul>
           <div class="ms-empty" data-ms-empty hidden><b>No one matches that yet.</b>Try a different skill or country, or <a class="text-accent underline" href="/profile/#public">be the first with your profile</a>.</div>
 
@@ -124,6 +135,7 @@ const schema = [{
     const empty = document.querySelector<HTMLElement>('[data-ms-empty]')!;
     const count = form.querySelector<HTMLElement>('[data-ms-count]')!;
     const clear = form.querySelector<HTMLButtonElement>('[data-ms-clear]')!;
+    const join = list.querySelector<HTMLElement>('[data-ms-join]')!;
     let items = [...list.querySelectorAll<HTMLElement>('[data-member]')];
     const flags = new Set<string>();
     let skill = '';
@@ -162,10 +174,12 @@ const schema = [{
       const key = (li: HTMLElement) => (sort.value === 'name' ? li.dataset.name! : sort.value === 'new' ? li.dataset.updated! : li.dataset.badges!.padStart(3, '0') + li.dataset.updated!);
       const ordered = [...items].sort((a, b) => (sort.value === 'name' ? key(a).localeCompare(key(b)) : key(b).localeCompare(key(a))));
       ordered.forEach((li, i) => { li.style.setProperty('--i', String(i)); list.append(li); });
+      list.append(join); // always the last card
+      join.hidden = shown === 0;
       empty.hidden = shown > 0;
       const active = !!(terms.length || cc || skill || flags.size);
       const total = `${items.length} member${items.length > 1 ? 's' : ''}`;
-      count.innerHTML = active ? `<b>${shown}</b> of ${total}` : `<b>${total}</b>`;
+      count.innerHTML = active ? `Showing <b>${shown}</b> of ${total}` : `Showing <b>${items.length}</b> member${items.length > 1 ? 's' : ''}`;
       clear.hidden = !active;
       form!.querySelectorAll<HTMLButtonElement>('[data-ms-skill]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.msSkill === skill)));
       form!.querySelectorAll<HTMLButtonElement>('[data-ms-flag]').forEach((b) => b.setAttribute('aria-pressed', String(flags.has(b.dataset.msFlag!))));

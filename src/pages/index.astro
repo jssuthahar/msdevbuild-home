@@ -323,7 +323,7 @@ const faqSchema = [{
           </form>
         </div>
         <ul class="mc-grid mt-5">
-          {members.filter((p) => p.searchable !== 'no').slice(0, 6).map((p, i) => <MemberCard p={p} i={i} />)}
+          {members.filter((p) => p.searchable !== 'no').slice(0, 8).map((p, i) => <MemberCard p={p} i={i} />)}
         </ul>
         <p class="mt-5"><a href="/u/" class="text-sm font-semibold text-accent hover:underline">See all members →</a></p>
       </div>
