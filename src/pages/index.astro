@@ -23,6 +23,7 @@ const { items, totals } = catalog;
 const byKind = (k: string) => items.filter((i) => i.kind === k);
 const liveCourses = byKind('course').filter((i) => i.live);
 const soonCourses = byKind('course').filter((i) => !i.live);
+const roadmap = [...soonCourses].sort((a, b) => Number(b.facts[0] === 'Up next') - Number(a.facts[0] === 'Up next'));
 const sims = byKind('simulation').slice(0, 4);
 const projects = byKind('project').slice(0, 4);
 const series = byKind('series').slice(0, 4);
@@ -67,11 +68,10 @@ const faqSchema = [{
 ---
 <BaseLayout title={SITE.title} description={SITE.homeDescription} schema={faqSchema}>
   <!-- Hero -->
-  <section class="relative overflow-hidden">
+  <section class="home-hero relative overflow-hidden">
     {/* Before the first paint, so a member never sees the visitor's version flash by. */}
     <script is:inline>try { if (JSON.parse(localStorage.getItem('msdb-user') || 'null')) document.documentElement.dataset.auth = 'in'; } catch {}</script>
-    <div class="hero-glow" aria-hidden="true"></div>
-    <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pt-12 pb-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.15fr_1fr]">
+    <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pt-12 pb-32 sm:px-6 sm:pt-16 lg:grid-cols-[1.15fr_1fr]">
       <div>
         <p class="eyebrow text-accent">Don't just learn to code. Learn to build.</p>
         <h1 class="display mt-4 text-4xl leading-[1.08] tracking-tight sm:text-5xl">
@@ -102,15 +102,15 @@ const faqSchema = [{
     </div>
   </section>
 
-  <!-- Where the learner left off (hidden until there is Python progress in this browser) -->
-  <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6"><ContinueCard /></div>
-
   <!-- Stats -->
-  <section class="mx-auto max-w-6xl px-4 sm:px-6" aria-label="MSDEVBUILD in numbers">
+  <section class="home-stats mx-auto max-w-6xl px-4 sm:px-6" aria-label="MSDEVBUILD in numbers">
     <dl class="stats">
       {STATS.map((s) => <div><dt>{s.label}</dt><dd>{s.n}</dd></div>)}
     </dl>
   </section>
+
+  <!-- Where the learner left off (hidden until there is Python progress in this browser) -->
+  <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6"><ContinueCard /></div>
 
   <FeaturedMember members={members} />
 
@@ -135,9 +135,11 @@ const faqSchema = [{
   <!-- Coming next -->
   <section class="mx-auto max-w-6xl px-4 pt-10 sm:px-6" aria-labelledby="soon-h">
     <h3 id="soon-h" class="text-lg font-bold">On the roadmap <span class="text-sm font-normal text-muted">{soonCourses.length} more certifications</span></h3>
-    <ul class="soon mt-3">
-      {soonCourses.map((c) => <li><span class="soon-code">{c.badge}</span>{c.title}{c.facts[0] === 'Up next' && <span class="soon-next">Up next</span>}</li>)}
-    </ul>
+    {/* What comes next first; the long rest opens on request. */}
+    {[roadmap.slice(0, 8), roadmap.slice(8)].map((part, n) => {
+      const list = <ul class="soon mt-3">{part.map((c) => <li><span class="soon-code">{c.badge}</span>{c.title}{c.facts[0] === 'Up next' && <span class="soon-next">Up next</span>}</li>)}</ul>;
+      return n === 0 ? list : part.length > 0 && <details class="soon-more"><summary>Show {part.length} more</summary>{list}</details>;
+    })}
   </section>
 
   <!-- Why MSDEVBUILD -->
@@ -145,7 +147,7 @@ const faqSchema = [{
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <p class="eyebrow text-accent">Why MSDEVBUILD</p>
       <h2 id="why-h" class="display mt-2 max-w-3xl text-3xl sm:text-4xl">Don't just watch. Do it, break it, and understand why.</h2>
-      <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ul class="home-swipe mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {WHY.map((w) => (
           <li class="flex">
             <a href={w.href} class="tile w-full">
@@ -256,7 +258,7 @@ const faqSchema = [{
         </div>
         <a href={BRAND.blog} class="text-sm font-semibold text-accent hover:underline">All articles →</a>
       </div>
-      <ul class="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <ul class="home-swipe mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {posts.map((p) => (
           <li class="flex">
             <a href={p.link} class="tile w-full">
@@ -272,7 +274,7 @@ const faqSchema = [{
 
   <!-- Community + your own page: claim a URL, see a live preview -->
   <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6" aria-labelledby="com-h">
-    <div class="claim-grid glass-premium grid gap-10 rounded-3xl p-6 sm:p-10 lg:grid-cols-[1.05fr_1fr] lg:items-center">
+    <div class="claim-grid home-navy grid gap-10 rounded-3xl p-6 sm:p-10 lg:grid-cols-[1.05fr_1fr] lg:items-center">
       <div>
         <p class="eyebrow text-accent">Your professional profile</p>
         <h2 id="com-h" class="display mt-2 text-3xl sm:text-4xl">Claim your own page on MSDEVBUILD</h2>
@@ -310,7 +312,7 @@ const faqSchema = [{
     </div>
 
     {members.filter((p) => p.searchable !== 'no').length > 0 && (
-      <div class="mc-stage mt-10">
+      <div class="mc-stage home-com mt-10">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h3 class="text-xl font-bold tracking-tight">Meet the community</h3>
@@ -426,11 +428,29 @@ const faqSchema = [{
 </style>
 
 <style>
-  .hero-glow {
-    position: absolute; inset: -20% -10% auto auto; width: 60vmax; height: 60vmax; border-radius: 999px;
-    background: radial-gradient(closest-side, rgb(0 120 212 / .18), rgb(75 63 192 / .10) 55%, transparent 70%);
-    pointer-events: none;
+  /* Navy glass, as on profiles and Community. The colours are set again, so everything inside follows. */
+  .home-hero, .home-navy {
+    --text: #fff; --text-muted: #cfe3ff; --bg: #0b1f49; --bg-subtle: #10275a; --border: rgb(255 255 255 / .26); --accent-deep: #a9d2ff; --accent-soft: rgb(255 255 255 / .16);
+    --glass: rgb(255 255 255 / .1); --glass-line: rgb(255 255 255 / .28); --glass-shadow: inset 0 1px 0 rgb(255 255 255 / .22); --gp-text: linear-gradient(90deg, #ffd766, #ffe9a8);
+    color: #fff; background: radial-gradient(46% 80% at 0 0, #0b5cb0, transparent 72%), radial-gradient(48% 80% at 100% 0, rgb(75 63 192 / .9), transparent 72%), #07183a;
   }
+  .home-navy { box-shadow: 0 30px 60px -30px rgb(7 24 58 / .7); }
+  :is(.home-hero, .home-navy) :global(.eyebrow) { color: #ffd766; }
+  :is(.home-hero, .home-navy) :global(.btn-primary) { border-color: #ffd766; background: #ffd766; color: #07183a; }
+  :is(.home-hero, .home-navy) :global(.btn-primary:hover) { background: #ffe39a; }
+  :is(.home-hero, .home-navy) :global(.btn-outline) { border-color: rgb(255 255 255 / .35); background: rgb(255 255 255 / .1); color: #fff; }
+  :is(.home-hero, .home-navy) :global(.btn-outline:hover) { background: rgb(255 255 255 / .2); }
+  :is(.home-hero, .home-navy) :global(:focus-visible) { outline-color: #ffd766; }
+  .home-hero :global(.nf-card) { border-color: rgb(255 255 255 / .28); background: rgb(255 255 255 / .12); box-shadow: 0 30px 60px -30px rgb(0 0 0 / .8), inset 0 1px 0 rgb(255 255 255 / .3); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .home-hero :global(.nf-say) { border-color: transparent; background: #fff; color: #07183a; }
+  .home-hero .ask-bar-ico { color: #ffd766; }
+  .home-hero input::placeholder { color: rgb(255 255 255 / .72); }
+  .home-navy .claim, .home-hero .popular a { background: rgb(255 255 255 / .1); }
+  .home-navy .claim input::placeholder { color: rgb(255 255 255 / .6); }
+  .home-navy .claim-status[data-kind='good'] { color: #86efac; }
+  .home-navy .claim-status[data-kind='bad'] { color: #ffc9c2; }
+  .home-navy .mini-bar { background: rgb(255 255 255 / .08); }
+  .home-stats { position: relative; margin-top: -4.5rem; }
   .ask-bar {
     display: flex; align-items: center; gap: .5rem; max-width: 34rem; padding: .35rem .35rem .35rem 1rem;
     border-radius: 999px; border: 1px solid var(--glass-line); background: var(--glass); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px);
@@ -440,7 +460,7 @@ const faqSchema = [{
   .ask-bar input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .95rem; outline: none; }
 
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1px; overflow: hidden; border-radius: 1.25rem; border: 1px solid var(--glass-line); background: var(--border); box-shadow: var(--glass-shadow); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1px; overflow: hidden; border-radius: 1.75rem; border: 1px solid var(--bg); background: var(--border); box-shadow: 0 24px 50px -28px rgb(7 24 58 / .55); }
   .stats > div { display: flex; flex-direction: column-reverse; gap: .2rem; padding: 1.1rem 1.3rem; background: var(--bg); }
   .stats dd { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; background: var(--gp-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .stats dt { font-size: .82rem; color: var(--text-muted); }
@@ -452,6 +472,20 @@ const faqSchema = [{
   .popular span { color: var(--text-muted); margin-right: .2rem; }
   .popular a { padding: .25rem .7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-weight: 600; }
   .popular a:hover { border-color: var(--accent); color: var(--accent-deep); }
+  /* Phones: long lists swipe sideways instead of making the page longer. */
+  @media (max-width: 639px) {
+    .home-swipe { grid-auto-flow: column; grid-auto-columns: 78%; margin-inline: -1rem; padding: .3rem 1rem 1.4rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 1rem; scrollbar-width: none; }
+    .home-swipe::-webkit-scrollbar { display: none; }
+    .home-swipe > :global(li) { scroll-snap-align: start; min-width: 0; }
+  }
+  .soon-more { margin-top: .8rem; }
+  .soon-more summary { display: inline-flex; padding: .45rem 1.1rem; border: 1px solid var(--glass-line); border-radius: 999px; background: var(--glass); box-shadow: var(--glass-shadow); font-size: .9rem; font-weight: 650; cursor: pointer; list-style: none; }
+  .soon-more summary::-webkit-details-marker { display: none; }
+  .soon-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .soon-more[open] summary { display: none; }
+  .home-com::before { display: none; } /* The cards are navy: no colour needed behind them. */
+  .home-com .mc-grid { margin-top: 1.5rem; }
+  @media (max-width: 640px) { .home-com .mc-grid > :global(li:nth-child(n + 5)) { display: none; } }
   .soon { display: flex; flex-wrap: wrap; gap: .5rem; }
   .soon li { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .75rem; border-radius: 999px; border: 1px dashed var(--border); font-size: .82rem; color: var(--text-muted); }
   .soon-code { font-weight: 800; color: var(--text); }
