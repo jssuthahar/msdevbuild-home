@@ -28,7 +28,7 @@ const description = 'Free cyber security course for individuals and companies: p
 const crumbs = [{ name: 'Home', href: '/' }, { name: SECURITY_SECTION.label, href: SECURITY_SECTION.href }, { name: C.code, href: x }];
 const includes: [string, string][] = [
   ['🎮', `${lessons.length} simulations where you are the target`], ['🧪', `${lessons.length} practice labs: stop the attack`], ['🧊', `${lessons.length} attacks in 3D: raise the shields`], ['🔎', '“Real or trick?” in every lesson'],
-  ['🎬', '15 short videos with captions'], ['✅', 'Do and don’t for each attack'], ['🆘', 'Real problems, solved step by step'],
+  ['🎬', `${lessons.length} short videos with captions`], ['✅', 'Do and don’t for each attack'], ['🆘', 'Real problems, solved step by step'],
   ['📝', `${questions} quiz questions`], ['⏱', `Final exam: ${C.exam!.questions} questions`], ['🏆', 'Free certificate with an ID to check'],
 ];
 const audience = [
@@ -48,7 +48,7 @@ const faq = [
   { q: 'Is it safe to play the attack simulations?', a: 'Yes. The screens are pretend. Nothing you press sends a message, opens a real link or asks for your details.' },
   { q: 'Do I need technical knowledge?', a: 'No. Most lessons use everyday words. Two lessons are marked Expert and are written for people who manage IT.' },
   { q: 'Can my company use this course for security awareness training?', a: 'Yes. Follow the company path, and play one simulation together in each team meeting. Every person can pass the exam and get a certificate with an ID that you can check.' },
-  { q: 'Do I need to finish the lessons before the exam?', a: 'Yes, for the certification exam: it opens when all 15 lessons are done. The practice exam is open at any time.' },
+  { q: 'Do I need to finish the lessons before the exam?', a: `Yes, for the certification exam: it opens when all ${lessons.length} lessons are done. The practice exam is open at any time.` },
   { q: 'Is the certificate an official security certification?', a: 'No. It is a course completion certificate from MSDEVBUILD. It shows that you passed the final exam. It is not a Microsoft or vendor certification.' },
 ];
 const schema = [breadcrumbSchema(crumbs), {

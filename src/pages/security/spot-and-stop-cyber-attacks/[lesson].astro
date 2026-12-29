@@ -24,6 +24,7 @@ import SecScene from '../../../components/security/SecScene.astro';
 import SecSpot from '../../../components/security/SecSpot.astro';
 import SecVideo from '../../../components/security/SecVideo.astro';
 import SecDoDont from '../../../components/security/SecDoDont.astro';
+import SecFinder from '../../../components/security/SecFinder.astro';
 import SecSolve from '../../../components/security/SecSolve.astro';
 import type { ActSpot } from '../../../data/ai/activities';
 import { domainLessons, type SdLessonRef } from '../../../data/system-design/mobile';
@@ -45,7 +46,10 @@ const tabs = [
   { id: '3d', icon: '🧊', label: '3D View' },
   { id: 'lab', icon: '🧪', label: 'Practice Lab' },
 ];
+/** The one lesson with the "How was I hacked?" checker, right after Problem → Solution. */
+const finder = l.slug === 'how-accounts-get-hacked';
 const sections = [
+  ...(finder ? [{ slug: 'how-was-i-hacked', text: 'How was I hacked?', after: 'simulations' }] : []),
   ...(l.attack ? [{ slug: 'the-attack-in-motion', text: 'The attack in motion', after: 'explain-it-like-im-10' }] : []),
   { slug: 'real-or-trick', text: 'Real or trick?', after: 'the-technical-explanation' },
   { slug: 'how-to-solve-it', text: 'How to solve it', after: 'real-world-scenario' },
@@ -63,7 +67,15 @@ const at = (spot: ActSpot) => l.acts.acts.filter((a) => a.after === spot);
     </SimTabs>
   </Fragment>
   <Fragment slot="hero">{l.acts.problem && <AicProblem p={l.acts.problem} />}</Fragment>
-  <Fragment slot="after-hero">{at('hero').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}</Fragment>
+  <Fragment slot="after-hero">
+    {finder && (
+      <section class="lesson-section" data-section="finder" data-slide-title="How was I hacked?">
+        <h2 id="how-was-i-hacked">How was I hacked? Find your case</h2>
+        <SecFinder base={SEC_COURSE.base!} lessonKey={lessonKey} />
+      </section>
+    )}
+    {at('hero').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}
+  </Fragment>
   <Fragment slot="scene"><SecScene slug={l.slug} caption={caption} /></Fragment>
   <Fragment slot="after-eli10">
     {l.attack && (

@@ -47,6 +47,26 @@
     },
   };
 
+  /* 1b. One key for every door, then a key for each door */
+  SC['sec-how-accounts-get-hacked'] = {
+    dur: 9, width: 400,
+    label: 'A thief has one stolen key. It opens your shop, your email and your Facebook, because all three use the same password. Then every door gets its own key, and only the shop opens.',
+    draw(g, S) {
+      const T = on(S, this.dur), X = [-38, 28, 94], N = ['shop', 'email', 'Facebook'];
+      const own = hold(T, 4.2, 4.8, 8.0, 8.7), first = [0, 1, 2].map((i) => hold(T, 1.0 + i * 0.8, 1.3 + i * 0.8, 3.9, 4.3)), again = hold(T, 5.2, 5.5, 8.0, 8.7);
+      X.forEach((x, i) => {
+        const open = Math.max(first[i], i === 0 ? again : 0);
+        rr(g, x - 24, -104, 48, 104, 4); inkFill(g, open > 0.5 ? RED : own > 0.5 ? GRN : '#fff', 1.5);
+        circle(g, x, -46, 9); inkFill(g, own > 0.5 ? [YEL, BLU, '#ddd6fe'][i] : YEL, 1.3); text(g, open > 0.5 ? 'open' : 'closed', x, -72, 9, open > 0.5 ? C.redInk : C.ink); text(g, N[i], x, -112, 10, C.ink);
+      });
+      who(g, S, -132, 1, BAD, [36, -80], T < 0 ? 0 : Math.max(hold(T, 0.3, 0.8, 3.6, 4.2), hold(T, 4.9, 5.2, 7.2, 7.8)));
+      const k = T < 0 ? 0 : T < 4.2 ? seg(T, 0.8, 3.0) : seg(T, 5.0, 6.6), show = Math.max(hold(T, 0.5, 0.8, 3.6, 4.0), hold(T, 4.8, 5.0, 7.0, 7.4));
+      faded(g, show, () => { const x = -92 + k * 186; circle(g, x, -46, 6); inkFill(g, YEL, 1.5); ln(g, x + 6, -46, x + 20, -46, 2.4, C.ink); ln(g, x + 16, -46, x + 16, -40, 2, C.ink); });
+      who(g, S, 158, -1, null, [12, -120], hold(T, 6.8, 7.2, 8.0, 8.6));
+      bad(g, 28, -150, 'one password, every door', first[2]); good(g, 40, -150, 'one key opens one door', hold(T, 6.6, 7.0, 8.0, 8.7));
+    },
+  };
+
   /* 2. A ghost reads your chats until you log it out */
   SC['sec-whatsapp-linked-device-scam'] = {
     dur: 8.2, width: 400,

@@ -36,6 +36,7 @@ export const SEC_COURSE: SdDomain = {
     objectives: [
       'Recognise 12 newer attacks by the three signs they share',
       'Choose the safe next step on a phone, a computer and at work',
+      'Find out how an account was hacked: Facebook, WhatsApp, email or bank',
       'Lock your phone number, email, bank card and WhatsApp',
       'Handle a hacked account in the first 30 minutes',
       'Turn five habits into a team routine',
@@ -59,6 +60,6 @@ export const SEC_COURSE: SdDomain = {
 
 /** Two ways through the course, by lesson slug. */
 export const SEC_PATHS = [
-  { id: 'individual', icon: '🏠', title: 'For you and your family', line: 'Everyday words, no IT knowledge. Start here if you want to protect yourself, your parents or your children.', slugs: ['how-cyber-attacks-work', 'whatsapp-linked-device-scam', 'call-forwarding-code-scam', 'fake-phone-tower-sms', 'tap-your-card-scam', 'merge-call-scam', 'qr-code-scam', 'sim-swap-attack', 'account-hacked-what-to-do'] },
-  { id: 'company', icon: '🏢', title: 'For your company', line: 'For staff, finance, team leads and IT. Play one simulation together in each team meeting.', slugs: ['how-cyber-attacks-work', 'fake-captcha-attack', 'fake-ai-extension', 'invoice-bank-details-fraud', 'fake-it-helpdesk', 'device-code-phishing', 'account-hacked-what-to-do', 'security-controls-for-it-teams'] },
+  { id: 'individual', icon: '🏠', title: 'For you and your family', line: 'Everyday words, no IT knowledge. Start here if you want to protect yourself, your parents or your children.', slugs: ['how-cyber-attacks-work', 'how-accounts-get-hacked', 'whatsapp-linked-device-scam', 'call-forwarding-code-scam', 'fake-phone-tower-sms', 'tap-your-card-scam', 'merge-call-scam', 'qr-code-scam', 'sim-swap-attack', 'account-hacked-what-to-do'] },
+  { id: 'company', icon: '🏢', title: 'For your company', line: 'For staff, finance, team leads and IT. Play one simulation together in each team meeting.', slugs: ['how-cyber-attacks-work', 'how-accounts-get-hacked', 'fake-captcha-attack', 'fake-ai-extension', 'invoice-bank-details-fraud', 'fake-it-helpdesk', 'device-code-phishing', 'account-hacked-what-to-do', 'security-controls-for-it-teams'] },
 ];

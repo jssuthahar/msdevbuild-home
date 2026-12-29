@@ -1,6 +1,7 @@
 /** The line under each lesson's hand-made drawing (src/scenes/security.js). */
 export const SCENE_CAPTION: Record<string, string> = {
   'how-cyber-attacks-work': 'A story, a hurry and a request hang on one hook. See the hook, and stop.',
+  'how-accounts-get-hacked': 'One key for every door, or one key for each. Then a lost key opens only one.',
   'whatsapp-linked-device-scam': 'A linked device gets a copy of every chat, until you log it out.',
   'call-forwarding-code-scam': 'One dialled code turns the track, and your calls go to him.',
   'fake-phone-tower-sms': 'A fake tower can write any name on a text. Open your own app.',

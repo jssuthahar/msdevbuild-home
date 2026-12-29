@@ -2,6 +2,7 @@
 import type { Prop } from '../../lib/attack3d/scene';
 export const SCENE3D: Record<string, { props: [Prop, Prop, Prop, Prop]; you: string; intro: string }> = {
   'how-cyber-attacks-work': { props: ['mail', 'person', 'laptop', 'money'], you: '🧑 You', intro: 'Follow one fake message from the attacker to your money.' },
+  'how-accounts-get-hacked': { props: ['shop', 'keys', 'phone', 'lock'], you: '🔑 Your accounts', intro: 'A shop loses your password. Follow it from door to door.' },
   'whatsapp-linked-device-scam': { props: ['chat', 'laptop', 'phone', 'ghost'], you: '💬 Your chats', intro: 'Watch how the ghost gets into your chats, then lock it out.' },
   'call-forwarding-code-scam': { props: ['parcel', 'phone', 'tower', 'lock'], you: '📞 Your calls', intro: 'Dial the code and see your calls leave.' },
   'fake-phone-tower-sms': { props: ['tower', 'chat', 'laptop', 'card'], you: '💳 Your card', intro: 'Turn off 2G and see the fake tower lose your phone.' },

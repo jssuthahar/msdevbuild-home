@@ -23,6 +23,7 @@ const tools: [string, string, string, string][] = [
   ['🎮', 'One normal Tuesday', at('play', 'how-cyber-attacks-work'), 'Six events: attack or not?'],
   ['🧪', 'Practice Lab', at('lab', 'sim-swap-attack'), 'Switch on defences, launch the attack'],
   ['🧊', '3D View', at('3d', 'tap-your-card-scam'), 'Watch an attack travel, raise shields'],
+  ['🕵️', 'How was I hacked?', `${x}how-accounts-get-hacked/#how-was-i-hacked`, 'Facebook, WhatsApp, email, bank'],
   ['🆘', 'I was hacked', `${x}account-hacked-what-to-do/#how-to-solve-it`, 'The first 30 minutes'],
   ['⏱', 'Final exam', `${x}exam/`, `${d.exam!.questions} questions, ${d.exam!.pass}% to pass`],
   ['🏆', 'Certificate', `${x}certificate/`, 'Free, with an ID to check'],
@@ -30,7 +31,7 @@ const tools: [string, string, string, string][] = [
 const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'Security', href: '/security/' }, { name: d.code, href: x }, { name: 'Learn', href: `${x}learn/` }];
 const title = `${d.code} Cyber Security Dashboard`;
-const description = `Your ${d.code} cyber security learning space: 15 lessons in order, your progress, XP and streak, attack simulations, the exam and your certificate.`;
+const description = `Your ${d.code} cyber security learning space: ${lessons.length} lessons in order, your progress, XP and streak, attack simulations, the exam and your certificate.`;
 const schema = [breadcrumbSchema(crumbs), { '@type': 'WebPage', name: title, description, url: abs(`${x}learn/`), isPartOf: { '@id': `${abs(x)}#course` } }];
 ---
 <BaseLayout title={title} description={description} schema={schema} learn={sdLearnChrome(d)}>

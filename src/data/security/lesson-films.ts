@@ -1,5 +1,5 @@
 /**
- * Videos of the three lessons that are not one single attack, so they stay out of the 12-attack simulator.
+ * Videos of the lessons that are not one single attack, so they stay out of the 12-attack simulator.
  * Same shape and same renderer as the others (blog repo, .../diagrams/render-attack-videos.mjs).
  * After a change, render the video again: files in src/assets/security/<id>.mp4 and .jpg, seconds in durations.json.
  */
@@ -20,6 +20,22 @@ export const LESSON_FILMS: AttackSim[] = [
       { screen: ['Check it yourself', 'Open the shop’s own app'], behind: 'Use an app or number you already trust. Never use the link or number in the message.', risk: 0 },
     ],
     rule: 'Story, hurry, request? Stop, end, check.',
+  },
+  {
+    id: 'five-ways-in', emoji: '🔑', name: 'How did they get into my account?', group: 'Phone',
+    attack: [
+      { screen: ['Shoe shop', 'Our customer list was stolen'], behind: 'Way one: a website leaks your password. Thieves then try it on your email, Facebook and bank.', risk: 2 },
+      { screen: ['Sign in to watch the video', 'Email', 'Password'], behind: 'Way two: a copied login page. It keeps everything you type.', risk: 3 },
+      { screen: ['Free game', 'Turn off your antivirus'], behind: 'Way three: a bad program copies the passwords saved in your browser.', risk: 3 },
+      { screen: ['Trying…', 'P@ssw0rd', 'Rex2010', '123456'], behind: 'Way four: they guess. Common passwords, birthdays and pets come first.', risk: 2 },
+      { screen: ['Chat', '“I sent you a code by mistake. Send it to me?”'], behind: 'Way five: you tell them, because it sounds like a friend.', risk: 3 },
+    ],
+    solution: [
+      { screen: ['Password manager', 'Email: own password', 'Bank: own password'], behind: 'A different password for every account. One lost key opens one door only.', risk: 0 },
+      { screen: ['Add a passkey', 'Email first'], behind: 'Now the password alone is not enough. And a passkey does not work on a fake page.', risk: 0 },
+      { screen: ['Your devices', 'My phone', 'Unknown: log out'], behind: 'Look at the list of devices, and log out every one you do not know.', risk: 0 },
+    ],
+    rule: 'One account, one password, one extra lock.',
   },
   {
     id: 'first-30-minutes', emoji: '🆘', name: 'Hacked? The first 30 minutes', group: 'Phone',

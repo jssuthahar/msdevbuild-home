@@ -1,0 +1,63 @@
+---
+/** 🕵️ "How was I hacked?": choose the account, choose what you noticed, see the likely way in and what to do. Rules in data/security/how-hacked.ts. */
+import { HOW_HACKED } from '../../data/security/how-hacked';
+interface Props { base: string; lessonKey: string }
+const { base, lessonKey } = Astro.props;
+---
+<div class="shf" data-shf data-lesson={lessonKey}>
+  <p class="shf-intro">Nothing is sent. Choose the account, then open the line that sounds like you.</p>
+  <div class="shf-tabs" data-tabs role="group" aria-label="1. Which account?" hidden>
+    {HOW_HACKED.map((a, i) => <button type="button" data-acc={a.id} aria-pressed={i === 0 ? 'true' : 'false'}><span aria-hidden="true">{a.icon}</span> {a.name}</button>)}
+  </div>
+  {HOW_HACKED.map((a) => (
+    <div class="shf-acc" data-panel={a.id}>
+      <h3><span aria-hidden="true">{a.icon}</span> {a.name}: what did you notice?</h3>
+      {a.signs.map((s) => (
+        <details name={`shf-${a.id}`}>
+          <summary>{s.sign}</summary>
+          <div class="shf-body">
+            <p class="shf-how"><b>How it probably happened</b>{s.how}</p>
+            <div class="shf-fix"><b>What to do, in this order</b><ol>{s.fix.map((f) => <li>{f}</li>)}</ol></div>
+            {s.lesson && <p class="shf-l">Learn how it works: <a href={`${base}${s.lesson.slug}/`}>{s.lesson.label}</a></p>}
+          </div>
+        </details>
+      ))}
+      <p class="shf-help">{a.help ? <>Official help: <a href={a.help.href} target="_blank" rel="noopener">{a.help.label}</a></> : <>Official help: the phone number printed on your card.</>}</p>
+    </div>
+  ))}
+</div>
+<script>
+  import { finishAct } from '../../lib/ai/acts';
+  document.querySelectorAll<HTMLElement>('[data-shf]').forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-acc]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
+    const show = (id: string) => {
+      tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.acc === id)));
+      panels.forEach((p) => { p.hidden = p.dataset.panel !== id; });
+    };
+    root.querySelector<HTMLElement>('[data-tabs]')!.hidden = false;
+    tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.acc!)));
+    show(tabs[0].dataset.acc!);
+    root.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) finishAct(root.dataset.lesson!, 'how-was-i-hacked', 10); }));
+  });
+</script>
+<style is:global>
+  .shf { margin-top: .8rem; } .shf [hidden] { display: none !important; }
+  .shf p { margin: 0; } .shf-intro { font-weight: 600; }
+  .shf-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+  .shf-tabs button { min-height: 2.75rem; padding: .4rem 1rem; border-radius: 999px; border: 2px solid var(--card-line); background: var(--card); color: inherit; font-weight: 700; cursor: pointer; }
+  .shf-tabs button:hover { border-color: var(--accent); }
+  .shf-tabs button[aria-pressed='true'] { background: #0063b1; border-color: #0063b1; color: #fff; }
+  .shf button:focus-visible, .shf summary:focus-visible { outline: 3px solid #0078d4; outline-offset: 2px; }
+  .shf-acc h3 { margin: 1.1rem 0 .6rem; font-size: 1.1rem; }
+  .shf details { margin-top: .6rem; border: 1px solid var(--card-line); border-radius: 14px; background: var(--card); }
+  .shf details[open] { border-color: var(--accent); }
+  .shf summary { min-height: 2.75rem; padding: .8rem 1rem; font-weight: 700; line-height: 1.45; cursor: pointer; }
+  .shf-body { display: grid; gap: .8rem; padding: 0 1rem 1rem; line-height: 1.55; }
+  .shf-how, .shf-fix { padding: .8rem 1rem; border-radius: 12px; background: var(--pastel-grey); }
+  .shf-how { border-left: 5px solid #b3261e; } .shf-fix { border-left: 5px solid #107c10; }
+  .shf-body b { display: block; margin-bottom: .25rem; }
+  .shf-fix ol { margin: 0; padding-left: 1.3rem; list-style: decimal; } .shf-fix li { margin-top: .3rem; }
+  .shf a { color: var(--accent-deep); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .shf-help { margin-top: .9rem !important; font-size: .95rem; }
+</style>
