@@ -1,0 +1,143 @@
+---
+/**
+ * 🧪 Practice Lab: switch on defences, launch the attack and watch at which step it stops. "My first defence
+ * fails" removes the earliest working one, to teach layers. Three goals tick themselves.
+ */
+import type { DefenceLab } from '../../data/security/types';
+interface Props { lab: DefenceLab; lessonKey: string }
+const { lab, lessonKey } = Astro.props;
+const first = Math.min(...lab.defences.filter((d) => d.at > 0).map((d) => d.at));
+const goals = [
+  ['See it land: launch the attack with every defence off.', 'Leave all switches off and press Launch.'],
+  [`Stop it at step ${first}: “${lab.stages[first - 1].name}”.`, 'Ask yourself what would end the story before it really starts.'],
+  ['Survive a mistake: switch on “My first defence fails” and still stop the attack.', 'You need two defences that really work. One is behind the other.'],
+];
+---
+<section class="slb" data-slb data-lesson={lessonKey} data-first={first} aria-label="Practice lab: stop the attack">
+  <p class="slb-intro">{lab.intro}</p>
+  <ol class="slb-goals">
+    {goals.map(([t, h], i) => (
+      <li data-goal={i}><span class="slb-box" aria-hidden="true"></span><span class="min-w-0"><b>{t}</b><details><summary>Hint</summary>{h}</details></span></li>
+    ))}
+  </ol>
+  <p class="slb-score" data-score role="status">0 of 3 goals done</p>
+
+  <ol class="slb-road">
+    {lab.stages.map((s, i) => (
+      <li data-stage={i + 1}><span class="slb-ic" aria-hidden="true">{s.icon}</span><b>{i + 1}. {s.name}</b><small>{s.text}</small><span class="slb-mark" data-mark aria-hidden="true"></span></li>
+    ))}
+  </ol>
+
+  <div class="slb-defs" role="group" aria-label="Your defences">
+    {lab.defences.map((d, i) => (
+      <label class="slb-def" data-def={i} data-at={d.at}>
+        <input type="checkbox" /><span class="slb-sw" aria-hidden="true"></span>
+        <span class="min-w-0"><b><span aria-hidden="true">{d.icon}</span> {d.name}</b><small data-why hidden>{d.why}</small></span>
+      </label>
+    ))}
+  </div>
+  <div class="slb-act">
+    <button type="button" class="slb-go" data-go>🚀 Launch the attack</button>
+    <label class="slb-fail"><input type="checkbox" data-fail /> 💥 My first defence fails</label>
+  </div>
+  <div class="slb-out" data-out role="status" hidden></div>
+  <noscript><ul>{lab.defences.map((d) => <li><b>{d.name}:</b> {d.at ? `stops it at step ${d.at}. ` : 'does not stop it. '}{d.why}</li>)}</ul></noscript>
+</section>
+
+<script>
+  import { finishAct } from '../../lib/ai/acts';
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, still ? 0 : ms));
+  document.querySelectorAll<HTMLElement>('[data-slb]').forEach((root) => {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const stages = [...root.querySelectorAll<HTMLElement>('[data-stage]')];
+    const defs = [...root.querySelectorAll<HTMLElement>('[data-def]')];
+    const go = $<HTMLButtonElement>('[data-go]');
+    const fail = $<HTMLInputElement>('[data-fail]');
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('input')];
+    const done = new Set<number>();
+    const name = (d: HTMLElement) => d.querySelector('b')!.lastChild!.textContent!.trim();
+    const reset = () => {
+      stages.forEach((s) => { delete s.dataset.s; s.querySelector('[data-mark]')!.textContent = ''; });
+      defs.forEach((d) => { delete d.dataset.r; });
+      $('[data-out]').hidden = true;
+    };
+    inputs.forEach((i) => i.addEventListener('change', reset));
+    const goal = (i: number) => {
+      if (done.has(i)) return;
+      done.add(i);
+      $(`[data-goal="${i}"]`).dataset.done = 'true';
+      $('[data-score]').textContent = done.size === 3 ? '🎉 All 3 goals done. Lab complete.' : `${done.size} of 3 goals done`;
+      if (done.size === 3) finishAct(root.dataset.lesson!, 'practice-lab', 30);
+    };
+    go.addEventListener('click', async () => {
+      reset();
+      inputs.forEach((i) => { i.disabled = true; });
+      go.disabled = true;
+      const on = defs.filter((d) => d.querySelector('input')!.checked);
+      const work = on.filter((d) => d.dataset.at !== '0').sort((a, b) => Number(a.dataset.at) - Number(b.dataset.at));
+      const broken = fail.checked ? work.shift() : undefined;
+      if (broken) broken.dataset.r = 'broken';
+      const hero = work[0];
+      const stop = hero ? Number(hero.dataset.at) : 0;
+      for (const [i, s] of stages.entries()) {
+        s.dataset.s = 'now';
+        await wait(650);
+        const held = stop === i + 1;
+        s.dataset.s = held ? 'stop' : 'hit';
+        s.querySelector('[data-mark]')!.textContent = held ? '🛡️ Stopped' : '✕ Passed';
+        if (held) break;
+      }
+      on.forEach((d) => { d.querySelector<HTMLElement>('[data-why]')!.hidden = false; if (!d.dataset.r) d.dataset.r = d.dataset.at === '0' ? 'myth' : d === hero ? 'hero' : 'spare'; });
+      const myths = on.filter((d) => d.dataset.at === '0').map((d) => `“${name(d)}”`);
+      const out = $('[data-out]');
+      out.hidden = false;
+      out.dataset.ok = String(!!stop);
+      const h = document.createElement('b');
+      h.textContent = stop ? `🛡️ Stopped at step ${stop}. ` : '💥 The attack worked. ';
+      out.replaceChildren(h,
+        (broken ? `“${name(broken)}” failed this time. ` : '')
+        + (stop ? `“${name(hero)}” held. ` : on.length ? 'Nothing you switched on could stop it. ' : 'No defence was on. ')
+        + (myths.length ? `${myths.join(' and ')} did not help here.` : ''));
+      if (!on.length && !stop) goal(0);
+      if (stop === Number(root.dataset.first)) goal(1);
+      if (stop && broken) goal(2);
+      inputs.forEach((i) => { i.disabled = false; });
+      go.disabled = false;
+    });
+  });
+</script>
+
+<style is:global>
+  .slb { margin-top: .8rem; } .slb [hidden] { display: none !important; }
+  .slb-intro { font-weight: 600; }
+  .slb-goals { display: grid; gap: .45rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+  .slb-goals li { display: grid; grid-template-columns: 1.4rem 1fr; gap: .6rem; padding: .6rem .8rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); }
+  .slb-box { width: 1.25rem; height: 1.25rem; margin-top: .15rem; border-radius: 6px; border: 2px solid var(--card-line); }
+  .slb-goals [data-done='true'] { border-color: #107c10; background: var(--pastel-green); } .slb-goals [data-done='true'] .slb-box { background: #107c10; border-color: #107c10; }
+  .slb-goals details { font-size: .85rem; color: var(--text-muted); } .slb-goals summary { width: fit-content; cursor: pointer; font-weight: 700; }
+  .slb-score { margin-top: .6rem; font-weight: 800; }
+  .slb-road { display: grid; gap: .6rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  @media (min-width: 760px) { .slb-road { grid-template-columns: repeat(4, 1fr); } }
+  .slb-road li { display: flex; flex-direction: column; gap: .15rem; padding: .8rem; border-radius: 14px; border: 2px solid var(--card-line); background: var(--card); line-height: 1.4; transition: border-color .3s, transform .3s; }
+  .slb-ic { font-size: 1.7rem; line-height: 1.2; } .slb-road small, .slb-def small { color: var(--text-muted); }
+  .slb-mark { min-height: 1.4rem; margin-top: auto; font-size: .85rem; font-weight: 800; }
+  .slb-road [data-s='now'] { border-color: #f0801a; transform: translateY(-3px); }
+  .slb-road [data-s='hit'] { border-color: #b3261e; } .slb-road [data-s='hit'] .slb-mark { color: #c4314b; }
+  .slb-road [data-s='stop'] { border-color: #107c10; background: var(--pastel-green); }
+  .slb-defs { display: grid; gap: .5rem; margin-top: 1rem; }
+  @media (min-width: 760px) { .slb-defs { grid-template-columns: 1fr 1fr; } }
+  .slb-def { display: flex; gap: .7rem; align-items: flex-start; min-height: 3rem; padding: .65rem .85rem; border-radius: 12px; border: 1.5px solid var(--card-line); background: var(--card); cursor: pointer; line-height: 1.4; }
+  .slb-def small { display: block; }
+  .slb-def input { position: absolute; opacity: 0; }
+  .slb-sw { flex: none; position: relative; width: 2.5rem; height: 1.4rem; margin-top: .05rem; border-radius: 99px; background: #8a94a3; transition: background .2s; }
+  .slb-sw::after { content: ''; position: absolute; top: .18rem; left: .2rem; width: 1.04rem; height: 1.04rem; border-radius: 99px; background: #fff; transition: transform .2s; }
+  .slb-def input:checked + .slb-sw { background: #0067b8; } .slb-def input:checked + .slb-sw::after { transform: translateX(1.06rem); }
+  .slb-def input:focus-visible + .slb-sw { outline: 3px solid #0078d4; outline-offset: 2px; }
+  .slb-def[data-r='hero'] { border-color: #107c10; } .slb-def[data-r='myth'], .slb-def[data-r='broken'] { border-color: #b3261e; border-style: dashed; }
+  .slb-act { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; margin-top: 1rem; }
+  .slb-go { min-height: 2.9rem; padding: .55rem 1.4rem; border-radius: 999px; background: #b3261e; color: #fff; font-weight: 800; cursor: pointer; } .slb-go:disabled { opacity: .6; }
+  .slb-fail { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-weight: 700; cursor: pointer; } .slb-fail input { width: 1.2rem; height: 1.2rem; }
+  .slb-out { margin-top: .9rem; padding: .8rem 1rem; border-radius: 12px; border-left: 5px solid #b3261e; background: var(--bg-subtle, var(--pastel-grey)); line-height: 1.55; } .slb-out[data-ok='true'] { border-color: #107c10; }
+  @media (prefers-reduced-motion: reduce) { .slb * { transition: none !important; } }
+</style>

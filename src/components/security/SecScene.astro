@@ -1,0 +1,33 @@
+---
+/**
+ * The hand-made stick-figure scene of a Security lesson (src/scenes/security.js, id sec-<slug>).
+ * Same frame and runtime as <StickScene> in @msdevbuild/config; the drawings live here because only this site uses them.
+ */
+import '@msdevbuild/config/components/StickScene.astro';
+interface Props { slug: string; caption: string }
+const { slug, caption } = Astro.props;
+---
+<figure class="stick-frame not-prose">
+  <div class="sec-scene stick-slot" data-ready style="height:230px" data-id={`sec-${slug}`}></div>
+  <figcaption><span>{caption}</span><span class="stick-hint">Tap the drawing to play it again</span></figcaption>
+</figure>
+<script>
+  const slots = document.querySelectorAll<HTMLElement>('.sec-scene');
+  if (slots.length) {
+    void (async () => {
+      // @ts-ignore plain browser scripts without types
+      await import('../../../node_modules/@msdevbuild/config/scenes/stick.js');
+      // @ts-ignore
+      await import('../../../node_modules/@msdevbuild/config/scenes/kit.js');
+      // @ts-ignore
+      await import('../../scenes/security.js');
+      slots.forEach((slot) => {
+        const el = document.createElement('stick-scene');
+        el.setAttribute('scene', slot.dataset.id!);
+        el.setAttribute('play', 'view');
+        el.setAttribute('no-font', '');
+        slot.append(el);
+      });
+    })();
+  }
+</script>

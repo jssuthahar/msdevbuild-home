@@ -11,9 +11,9 @@ import { parseAchievements, parseRoles, parseSkills, strength, areaOf, careerYea
 
 export type Tier = 'gold' | 'silver' | 'bronze' | 'blue';
 /** Where a badge belongs: the filter tabs on the profile. The blog keeps no per-member activity, so it has no badges. */
-export type BadgeArea = 'courses' | 'python' | 'system-design' | 'ai' | 'azure' | 'community';
+export type BadgeArea = 'courses' | 'python' | 'system-design' | 'ai' | 'security' | 'azure' | 'community';
 export const BADGE_AREAS: Record<BadgeArea, string> = {
-  courses: 'Courses', python: 'Python', 'system-design': 'System Design', ai: 'AI', azure: 'Azure', community: 'Community',
+  courses: 'Courses', python: 'Python', 'system-design': 'System Design', ai: 'AI', security: 'Security', azure: 'Azure', community: 'Community',
 };
 export interface Badge {
   id: string;
@@ -48,6 +48,7 @@ export function badges(p: PublicProfile): Badge[] {
   const py = inArea('python');
   const sd = inArea('system-design');
   const ai = inArea('ai');
+  const sec = inArea('security');
   const codes = (l: Achievement[]) => [...new Set(l.map((a) => a.code))].join(', ');
   /** The first result that earned the badge; `nth` when it takes more than one. */
   const when = (l: Achievement[], nth = 1) => l.map((a) => a.date).filter(Boolean).sort()[nth - 1];
@@ -72,6 +73,8 @@ export function badges(p: PublicProfile): Badge[] {
       why: `Passed ${codes(sd)} in System Design`, how: 'Pass the final exam of any System Design course', href: '/system-design/' },
     { id: 'ai', area: 'ai', date: when(ai), label: 'AI optimizer', glyph: 'AI', tier: 'blue', earned: ai.length > 0,
       why: `Passed ${codes(ai)} in AI`, how: 'Pass the AIC-101 AI cost optimization exam', href: '/ai/cost-optimization/' },
+    { id: 'defender', area: 'security', date: when(sec), label: 'Cyber defender', glyph: 'SEC', tier: 'blue', earned: sec.length > 0,
+      why: `Passed ${codes(sec)} in Security`, how: 'Pass the SEC-101 Spot and stop cyber attacks exam', href: '/security/spot-and-stop-cyber-attacks/' },
     { id: 'finisher', area: 'courses', date: when(finished), label: 'Course finisher', glyph: '100%', tier: 'silver', earned: finished.length > 0,
       why: `Completed every lesson of ${codes(finished)}`, how: 'Finish every lesson in a course', href: PY },
     { id: 'learner', area: 'courses', date: when(perCourse, 2), label: 'Lifelong learner', glyph: 'LRN', tier: 'silver', earned: studying >= 2,

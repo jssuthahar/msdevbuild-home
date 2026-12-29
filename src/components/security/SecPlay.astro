@@ -1,0 +1,236 @@
+---
+/**
+ * 🎮 Simulation: you are the target. A pretend phone, computer or place on the left, the attacker's side on the right.
+ * mode "attack": bad goes one step deeper, safe stops it, slow stays; the last scene is the recovery.
+ * mode "day": separate events; every choice moves on and the score is counted at the end.
+ * Nothing is sent anywhere. Without JavaScript the same scenes are listed with the safe answer.
+ */
+import type { Play } from '../../data/security/types';
+interface Props { play: Play; lessonKey?: string; name: string }
+const { play, lessonKey, name } = Astro.props;
+---
+<section class="spl" data-spl data-lesson={lessonKey} aria-label={`Simulation: ${name}`}>
+  <p class="spl-intro">{play.intro}</p>
+  <div class="spl-app" hidden>
+    <div class="spl-top">
+      <ol class="spl-path" aria-hidden="true">{play.scenes.map((_, i) => <li>{i + 1}</li>)}</ol>
+      <span class="spl-safe">Pretend screens. Nothing is sent.</span>
+    </div>
+    <div class="spl-stage">
+      <div class="spl-dev" data-dev>
+        <div class="spl-bar"><span class="spl-ic" aria-hidden="true"></span><b data-from></b><small data-kind></small></div>
+        <div class="spl-screen" data-screen aria-live="polite"></div>
+      </div>
+      <div class="spl-side">
+        <div class="spl-att">
+          <p class="spl-lbl">🕵️ Meanwhile, the attacker…</p>
+          <p data-att></p>
+          <div class="spl-meter" role="img" data-meter><i></i><i></i><i></i></div>
+        </div>
+        <div class="spl-lost" hidden><p class="spl-lbl">What the attacker has now</p><ul data-lost></ul></div>
+      </div>
+    </div>
+    <div class="spl-turn">
+      <p class="spl-ask" data-ask tabindex="-1"></p>
+      <div class="spl-opts" data-opts role="group" aria-label="Your choices"></div>
+      <div class="spl-say" data-say role="status" hidden></div>
+      <button type="button" class="spl-next" data-next hidden>Continue ❯</button>
+    </div>
+    <div class="spl-end" data-end hidden tabindex="-1">
+      <p class="spl-badge" data-badge></p>
+      <p data-endtext></p>
+      <ul class="spl-found" data-found aria-label="Endings found"></ul>
+      <button type="button" class="spl-next" data-again>↺ Play again</button>
+    </div>
+  </div>
+  <ol class="spl-static">
+    {play.scenes.map((s) => (
+      <li><b>{s.from}:</b> {s.lines.join(' ')} <i>{s.ask}</i> <span>Safe choice: {s.choices.find((c) => c.kind === 'safe')!.t}. {s.choices.find((c) => c.kind === 'safe')!.say}</span></li>
+    ))}
+  </ol>
+  <script type="application/json" set:html={JSON.stringify(play).replace(/</g, '\\u003c')} />
+</section>
+
+<script>
+  import type { Play, PlayChoice } from '../../data/security/types';
+  import { finishAct } from '../../lib/ai/acts';
+  const KIND: Record<string, [string, string]> = {
+    chat: ['💬', 'Chat'], sms: ['✉️', 'Text message'], call: ['📞', 'Call'], mail: ['📧', 'Email'], browser: ['🌐', 'Web page'],
+    settings: ['⚙️', 'Screen'], desk: ['🖥️', 'Computer'], place: ['📍', 'Around you'],
+  };
+  const RISK = ['You are safe', 'Be careful', 'Danger', 'Very close now'];
+  const mix = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+
+  document.querySelectorAll<HTMLElement>('[data-spl]').forEach((root) => {
+    const play = JSON.parse(root.querySelector('script[type="application/json"]')!.textContent!) as Play;
+    const day = play.mode === 'day';
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const dots = [...root.querySelectorAll<HTMLElement>('.spl-path li')];
+    const ENDS = day ? ['🏆 All right', '👍 Nearly', '📚 Learned a lot'] : ['🏆 Stopped early', '🧯 Recovered', '💥 Attack worked'];
+    const found = new Set<number>();
+    let at = 0, right = 0, tries = 0;
+    let lost: string[] = [];
+    root.querySelector<HTMLElement>('.spl-static')!.hidden = true;
+    $('.spl-app').hidden = false;
+
+    const paintLost = () => {
+      $('.spl-lost').hidden = !lost.length;
+      $('[data-lost]').replaceChildren(...lost.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+    };
+
+    function show(focus = true) {
+      const s = play.scenes[at];
+      tries = 0;
+      const dev = $('[data-dev]');
+      dev.dataset.app = s.app;
+      $('.spl-ic').textContent = KIND[s.app][0];
+      $('[data-from]').textContent = s.from;
+      $('[data-kind]').textContent = KIND[s.app][1];
+      $('[data-screen]').replaceChildren(...s.lines.map((t, i) => {
+        const p = document.createElement('p');
+        p.textContent = t;
+        p.style.setProperty('--d', `${0.15 + i * 0.35}s`);
+        return p;
+      }));
+      $('[data-att]').textContent = s.attacker;
+      const m = $('[data-meter]');
+      m.dataset.risk = String(s.risk);
+      m.setAttribute('aria-label', `Risk: ${RISK[s.risk]}`);
+      $('[data-ask]').textContent = s.ask;
+      dots.forEach((d, i) => { d.dataset.now = String(i === at); });
+      $('[data-say]').hidden = true;
+      $('[data-next]').hidden = true;
+      $('[data-opts]').replaceChildren(...mix(s.choices).map((c) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'spl-opt';
+        b.textContent = c.t;
+        b.addEventListener('click', () => choose(c, b));
+        return b;
+      }));
+      $('.spl-turn').hidden = false;
+      $('.spl-stage').hidden = false;
+      $('[data-end]').hidden = true;
+      paintLost();
+      if (focus) $('[data-ask]').focus({ preventScroll: true });
+    }
+
+    function choose(c: PlayChoice, b: HTMLButtonElement) {
+      b.dataset.kind = c.kind;
+      b.disabled = true;
+      const say = $('[data-say]');
+      say.hidden = false;
+      say.dataset.kind = c.kind;
+      const head = document.createElement('b');
+      head.textContent = c.kind === 'safe' ? '✓ Good move. ' : c.kind === 'slow' ? '⏳ No change yet. ' : '✕ That helped the attacker. ';
+      // A harmless event answered too carefully is not a win for an attacker.
+      if (c.kind === 'bad' && !c.lost) head.textContent = play.scenes[at].risk === 0 ? '🙂 Too careful. ' : '✕ One step deeper. ';
+      say.replaceChildren(head, c.say);
+      if (c.kind === 'slow') { tries++; return; }
+      root.querySelectorAll<HTMLButtonElement>('.spl-opt').forEach((x) => { x.disabled = true; });
+      if (c.lost && !lost.includes(c.lost)) lost = [...lost, c.lost];
+      if (c.kind === 'safe') right++;
+      dots[at].dataset.r = c.kind;
+      paintLost();
+      const last = at === play.scenes.length - 1;
+      const done = day ? last : last || c.kind === 'safe';
+      const n = $<HTMLButtonElement>('[data-next]');
+      n.hidden = false;
+      n.textContent = done ? 'See the result ❯' : day ? 'Next event ❯' : 'What happens next? ❯';
+      n.onclick = () => { if (done) end(c.kind === 'safe', last); else { at++; show(); } };
+      n.focus({ preventScroll: true });
+    }
+
+    function end(ok: boolean, last: boolean) {
+      const total = play.scenes.length;
+      const e = day ? (right === total ? 0 : right >= total - 2 ? 1 : 2) : ok ? (last ? 1 : 0) : 2;
+      found.add(e);
+      $('.spl-turn').hidden = true;
+      $('.spl-stage').hidden = true;
+      const box = $('[data-end]');
+      box.hidden = false;
+      box.dataset.e = String(e);
+      $('[data-badge]').textContent = ENDS[e];
+      const got = lost.length ? ` The attacker got: ${lost.join(', ').toLowerCase()}.` : ' The attacker got nothing.';
+      $('[data-endtext]').textContent = day
+        ? `${right} of ${total} good decisions.${got}${right < total ? ' Play again and try the others.' : ''}`
+        : e === 0 ? `You stopped it at step ${at + 1} of ${total}.${got} Want to see what you avoided? Play again and make the wrong choices.`
+        : e === 1 ? `The attack went through, but you limited the damage.${got} Next time, try to stop it earlier.`
+        : `This time the attacker won.${got} Good that it was only a simulation. Play again and stop him.`;
+      $('[data-found]').replaceChildren(...ENDS.map((t, i) => {
+        const li = document.createElement('li');
+        li.textContent = found.has(i) ? t : '❔ Not found yet';
+        li.dataset.on = String(found.has(i));
+        return li;
+      }));
+      if (root.dataset.lesson) finishAct(root.dataset.lesson, 'simulation', 20);
+      box.focus({ preventScroll: true });
+    }
+
+    $('[data-again]').addEventListener('click', () => { at = 0; right = 0; lost = []; dots.forEach((d) => { delete d.dataset.r; }); show(); });
+    show(false);
+  });
+</script>
+
+<style is:global>
+  .spl { margin-top: .8rem; }
+  .spl [hidden] { display: none !important; }
+  .spl-intro { font-weight: 600; }
+  .spl-app { margin-top: .8rem; padding: 1rem; border-radius: 20px; border: 1px solid var(--card-line); background: var(--card); }
+  .spl-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .spl-path { display: flex; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+  .spl-path li { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 999px; border: 2px solid var(--card-line); font-size: .8rem; font-weight: 800; }
+  .spl-path li[data-now='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .spl-path li[data-r='safe'] { background: #107c10; border-color: #107c10; color: #fff; }
+  .spl-path li[data-r='bad'] { background: #b3261e; border-color: #b3261e; color: #fff; }
+  .spl-safe { font-size: .78rem; color: var(--text-muted); }
+  .spl-stage { display: grid; gap: 1rem; margin-top: 1rem; }
+  @media (min-width: 720px) { .spl-stage { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+  .spl-dev { overflow: hidden; border: .55rem solid #0b1b2e; border-radius: 1.6rem; background: #f3f6fa; color: #10243b; }
+  .spl-dev[data-app='desk'], .spl-dev[data-app='browser'], .spl-dev[data-app='mail'] { border-width: .4rem; border-radius: .9rem; }
+  .spl-dev[data-app='place'] { border-color: #8a6d3b; border-radius: .9rem; }
+  .spl-bar { display: flex; align-items: center; gap: .55rem; padding: .6rem .85rem; background: #10243b; color: #fff; }
+  .spl-bar b { min-width: 0; flex: 1; overflow-wrap: anywhere; line-height: 1.3; }
+  .spl-bar small { opacity: .8; white-space: nowrap; }
+  [data-app='chat'] .spl-bar { background: #0b6b4f; } [data-app='call'] .spl-bar { background: #3b2f63; } [data-app='place'] .spl-bar { background: #6b4f1d; } [data-app='mail'] .spl-bar { background: #0f5a9c; }
+  .spl-screen { display: flex; flex-direction: column; gap: .6rem; min-height: 11rem; padding: 1rem .9rem 1.2rem; }
+  .spl-screen p { margin: 0 !important; padding: .6rem .8rem; border-radius: .8rem; background: #fff; border: 1px solid #d8e2ec; line-height: 1.45; overflow-wrap: anywhere; animation: spl-in .35s var(--d) both; }
+  [data-app='chat'] .spl-screen { background: #e7f3ec; } [data-app='chat'] .spl-screen p, [data-app='sms'] .spl-screen p { width: fit-content; max-width: 92%; border-bottom-left-radius: .2rem; }
+  [data-app='call'] .spl-screen { background: #241b42; justify-content: center; text-align: center; } [data-app='call'] .spl-screen p { background: transparent; border-color: transparent; color: #fff; font-size: 1.1rem; }
+  [data-app='browser'] .spl-screen { align-items: center; text-align: center; background: #fff; } [data-app='browser'] .spl-screen p:first-child, [data-app='place'] .spl-screen p:first-child { font-weight: 800; font-size: 1.08rem; }
+  [data-app='place'] .spl-screen { background: #fbf3e2; }
+  @keyframes spl-in { from { opacity: 0; transform: translateY(8px); } }
+  .spl-side { display: flex; flex-direction: column; gap: .8rem; }
+  .spl-att { padding: .9rem 1rem; border-radius: 14px; background: #1d1014; color: #ffe3e3; border-left: 5px solid #d13438; }
+  .spl-att p { margin: 0 !important; }
+  .spl-lbl { margin-bottom: .3rem !important; font-size: .74rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; opacity: .85; }
+  .spl-meter { display: flex; gap: .3rem; margin-top: .8rem; }
+  .spl-meter i { flex: 1; height: .5rem; border-radius: 99px; background: rgb(255 255 255 / .18); transition: background .4s; }
+  .spl-meter[data-risk='0'] i:first-child { background: #3fbf52; }
+  .spl-meter[data-risk='1'] i:first-child { background: #f0b400; }
+  .spl-meter[data-risk='2'] i:nth-child(-n+2) { background: #f0801a; }
+  .spl-meter[data-risk='3'] i { background: #ff4d52; }
+  .spl-lost { padding: .8rem 1rem; border-radius: 14px; border: 2px dashed #b3261e; }
+  .spl-lost ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+  .spl-lost li { padding: .15rem .6rem; border-radius: 99px; background: #b3261e; color: #fff; font-size: .82rem; font-weight: 700; }
+  .spl-turn { margin-top: 1rem; }
+  .spl-ask { margin: 0 !important; font-size: 1.12rem; font-weight: 800; outline: none; }
+  .spl-opts { display: grid; gap: .5rem; margin-top: .6rem; }
+  .spl-opt { min-height: 2.9rem; padding: .6rem .95rem; border-radius: 12px; border: 2px solid var(--card-line); background: var(--bg); color: inherit; text-align: left; font-weight: 600; line-height: 1.35; cursor: pointer; }
+  .spl-opt:not(:disabled):hover { border-color: var(--accent); }
+  .spl-opt:disabled { cursor: default; opacity: .6; }
+  .spl-opt[data-kind] { opacity: 1; } .spl-opt[data-kind='safe'] { border-color: #107c10; } .spl-opt[data-kind='bad'] { border-color: #b3261e; } .spl-opt[data-kind='slow'] { border-color: #c19c00; }
+  .spl-say { margin-top: .7rem; padding: .75rem 1rem; border-radius: 12px; background: var(--bg-subtle, var(--pastel-grey)); border-left: 5px solid #c19c00; line-height: 1.55; }
+  .spl-say[data-kind='safe'] { border-color: #107c10; } .spl-say[data-kind='bad'] { border-color: #b3261e; }
+  .spl-next { min-height: 2.75rem; margin-top: .8rem; padding: .5rem 1.3rem; border-radius: 999px; background: #0067b8; color: #fff; font-weight: 700; cursor: pointer; }
+  .spl button:focus-visible { outline: 3px solid #0078d4; outline-offset: 2px; }
+  .spl-end { margin-top: 1rem; padding: 1.3rem; border-radius: 16px; border: 2px solid #107c10; background: var(--pastel-green); outline: none; }
+  .spl-end[data-e='1'] { border-color: #c19c00; background: var(--pastel-yellow); }
+  .spl-end[data-e='2'] { border-color: #b3261e; background: var(--card); }
+  .spl-badge { margin: 0 0 .3rem !important; font-size: 1.5rem; font-weight: 900; }
+  .spl-found { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+  .spl-found li { padding: .25rem .75rem; border-radius: 99px; border: 1px dashed var(--text-muted); font-size: .85rem; font-weight: 700; }
+  .spl-found li[data-on='true'] { border-style: solid; background: var(--card); }
+  .spl-static { display: grid; gap: .6rem; padding-left: 1.3rem; list-style: decimal; }
+  @media (prefers-reduced-motion: reduce) { .spl-screen p { animation: none; } .spl-meter i { transition: none; } }
+</style>

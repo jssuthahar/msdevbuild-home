@@ -27,8 +27,12 @@ interface Props {
   tabs: { id: string; icon: string; label: string }[];
   /** Schema "about" topic and share text, e.g. "Mobile system design". */
   topic: string;
+  /** Extra sections a page adds in the after-* slots, for "On this page": placed after the section with slug `after`. */
+  sections?: { slug: string; text: string; after: string }[];
+  /** Shown in the header and in schema. Default: Intermediate. */
+  level?: string;
 }
-const { ref, tabs, topic } = Astro.props;
+const { ref, tabs, topic, sections = [], level = 'Intermediate' } = Astro.props;
 const { domain: d, module, lesson: l, index } = ref;
 const all = domainLessons(d);
 const prev = all[index - 1];
@@ -54,12 +58,12 @@ const schema = [
   {
     '@type': ['TechArticle', 'LearningResource'], '@id': `${abs(ref.href)}#lesson`, headline: l.seoTitle, name: l.title, description: l.description,
     abstract: plain(l.answer), url: abs(ref.href), author: { '@id': ENTITY.personId }, publisher: { '@id': abs('/#organization') },
-    ...(d.page?.updated && { dateModified: d.page.updated }), learningResourceType: 'Lesson', educationalLevel: 'Intermediate',
+    ...(d.page?.updated && { dateModified: d.page.updated }), learningResourceType: 'Lesson', educationalLevel: level,
     timeRequired: `PT${l.minutes}M`, isAccessibleForFree: true, teaches: l.learn, inLanguage: 'en',
-    about: [{ '@type': 'Thing', name: topic }, { '@type': 'Thing', name: `${d.title} system design` }],
+    about: [{ '@type': 'Thing', name: topic }, { '@type': 'Thing', name: hub.href.startsWith('/security/') ? 'Computer security' : `${d.title} system design` }],
     isPartOf: { '@id': `${abs(x)}#course` }, speakable: { '@type': 'SpeakableSpecification', cssSelector: ['[data-speakable]'] },
   },
-  quizSchema(`${l.title}: knowledge check`, l.title, l.quiz, 'Intermediate'),
+  quizSchema(`${l.title}: knowledge check`, l.title, l.quiz, level),
   faqSchema(l.faq),
 ];
 const toc = [
@@ -73,7 +77,7 @@ const toc = [
   { slug: 'questions-people-ask', text: 'Questions people ask' },
   { slug: 'interview-questions', text: 'Interview questions' },
   { slug: 'quick-revision', text: 'Quick revision' },
-];
+].flatMap((t) => [t, ...sections.filter((s) => s.after === t.slug).map(({ slug, text }) => ({ slug, text }))]);
 const tutor = {
   title: l.title, answer: plain(l.answer), story: plain(l.story), eli10: plain(l.eli10), realWorld: plain(l.realWorld), tip: plain(l.tip),
   learn: l.learn, explain: l.explain.map(plain), quiz: l.quiz.map((q) => ({ q: q.q, options: q.options, answer: q.answer, why: q.why })),
@@ -99,6 +103,7 @@ const tutor = {
           <p class="lh-chips">
             <span>⏱ {l.minutes} min</span>
             <span>🎮 Hands-on</span>
+            {Astro.props.level && <span>📶 {level}</span>}
             {hub.href.startsWith('/system-design/') && <span>☁ Azure</span>}
             <span><time datetime={d.page?.updated}>Updated {updated}</time></span>
             <span class="lh-done" data-done-chip hidden>✓ Completed</span>
@@ -146,7 +151,7 @@ const tutor = {
         <section class="lesson-section lp-step" data-section="eli10" data-icon="🧒">
           <h2 id="explain-it-like-im-10">Explain it like I'm 10</h2>
           <div class="pyl-eli"><span aria-hidden="true">🧒</span><p set:html={rich(l.eli10)} /></div>
-          {sceneSpec && <StickScene spec={sceneSpec} />}
+          <slot name="scene">{sceneSpec && <StickScene spec={sceneSpec} />}</slot>
         </section>
         <slot name="after-eli10" />
 
@@ -198,12 +203,13 @@ const tutor = {
 
       <section class="full-only lesson-section" data-section="interview" aria-labelledby="interview-questions" data-slide-title="Interview questions">
         <h2 id="interview-questions">Interview questions</h2>
-        <p class="text-muted">How this topic comes up in system design interviews. Answer out loud first, then open the model answer.</p>
+        <p class="text-muted">{hub.href.startsWith('/security/') ? 'How this topic comes up in IT, support and security interviews.' : 'How this topic comes up in system design interviews.'} Answer out loud first, then open the model answer.</p>
         <div class="faq mt-3">
           {l.interview.map((q) => (<details class="faq-item"><summary><h3 class="faq-q"><span class={`pyl-lv lv-${q.level}`}>{q.level}</span> {q.q}</h3></summary><p class="faq-a" set:html={rich(q.a)} /></details>))}
         </div>
       </section>
 
+      <slot name="revision">
       <section class="full-only lesson-section pyl-rev" data-section="revision" aria-labelledby="quick-revision" data-slide-title="Quick revision">
         <h2 id="quick-revision">Quick revision</h2>
         <div class="pyl-rev-grid">
@@ -211,9 +217,10 @@ const tutor = {
           <div class="pyl-rule"><p class="pyl-rev-h">One line to remember</p><p class="pyl-rule-t">“{l.rule}”</p></div>
         </div>
       </section>
+      </slot>
 
       <h2 id="official-documentation" data-slide-group="docs" data-slide-title="Official documentation">Official documentation</h2>
-      <ul class="pyl-list" data-slide-group="docs">{l.docs.map((doc) => <li><a href={doc.href} rel="noopener" target="_blank">{doc.label}</a> <span class="text-muted">(Microsoft Learn)</span></li>)}</ul>
+      <ul class="pyl-list" data-slide-group="docs">{l.docs.map((doc) => <li><a href={doc.href} rel="noopener" target="_blank">{doc.label}</a> <span class="text-muted">({doc.by ?? 'Microsoft Learn'})</span></li>)}</ul>
 
       <div data-slide-skip><AdSlot unit="multiplex" /></div>
     </article>
@@ -229,13 +236,14 @@ const tutor = {
 
 <script>
   import { load, update } from '../../lib/python/progress';
+  const cheer = location.pathname.startsWith('/security/') ? 'One more attack that will not work on you.' : 'One step closer to designing it yourself.';
   const key = document.querySelector<HTMLElement>('[data-lesson-key]')!.dataset.lessonKey!;
   update((p) => { p.last = { href: location.pathname, title: document.querySelector('h1')!.textContent! }; });
   function paint() {
     const me = load().lessons[key];
     document.querySelector<HTMLElement>('[data-done-chip]')!.hidden = !me?.done;
     document.querySelector<HTMLElement>('[data-done-box]')!.dataset.done = String(!!me?.done);
-    document.querySelector('[data-done-text]')!.textContent = me?.done ? '✓ Lesson complete. One step closer to designing it yourself.' : 'Pass the quiz to complete this lesson.';
+    document.querySelector('[data-done-text]')!.textContent = me?.done ? `✓ Lesson complete. ${cheer}` : 'Pass the quiz to complete this lesson.';
   }
   paint();
   window.addEventListener('pyprogress', paint);

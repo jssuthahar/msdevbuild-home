@@ -8,6 +8,7 @@ const { compact = false } = Astro.props as { compact?: boolean };
 /** The compact (lesson) footer names the section the page is in. */
 const path = Astro.url.pathname;
 const section = path.startsWith('/ai/') ? { name: 'AI', href: '/ai/' }
+  : path.startsWith('/security/') ? { name: 'Security', href: '/security/' }
   : path.startsWith('/system-design/') ? { name: 'System Design', href: '/system-design/' }
   : path.startsWith('/python/') ? { name: 'Python', href: '/python/' }
   : { name: 'Home', href: '/' };
@@ -40,6 +41,7 @@ const section = path.startsWith('/ai/') ? { name: 'AI', href: '/ai/' }
         <li><a class="hover:underline" href="/python/">Python</a></li>
         <li><a class="hover:underline" href="/system-design/">System Design</a></li>
         <li><a class="hover:underline" href="/ai/">AI</a></li>
+        <li><a class="hover:underline" href="/security/">Security</a></li>
         <li><a class="hover:underline" href={BRAND.azure}>Azure</a></li>
         <li><a class="hover:underline" href={BRAND.blog}>Blog</a></li>
       </ul>

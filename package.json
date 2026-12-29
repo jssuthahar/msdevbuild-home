@@ -24,10 +24,12 @@
     "pdfjs-dist": "6.5.438",
     "qrcode-generator": "^2.0.4",
     "sharp": "^0.34.5",
-    "tailwindcss": "^4.1.16"
+    "tailwindcss": "^4.1.16",
+    "three": "0.185.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
+    "@types/three": "^0.185.4",
     "typescript": "^5.9.3"
   }
 }

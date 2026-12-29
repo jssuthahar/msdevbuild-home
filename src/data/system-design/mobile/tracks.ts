@@ -11,4 +11,5 @@ export const SD_TRACKS: readonly { slug: string; code: string; name: string; les
   { slug: 'support-agent', code: 'AIS-104', name: 'Customer support agent system design', lessons: 10, base: '/system-design/ai/support-agent/', track: 'AI System Design' },
   { slug: 'cost-optimization', code: 'AIC-101', name: 'AI cost optimization', lessons: 20, base: '/ai/cost-optimization/', track: 'AI' },
   { slug: 'doc-pipeline', code: 'AIS-105', name: 'Document intelligence pipeline system design', lessons: 10, base: '/system-design/ai/doc-pipeline/', track: 'AI System Design' },
+  { slug: 'cyber-attacks', code: 'SEC-101', name: 'Spot and stop cyber attacks', lessons: 15, base: '/security/spot-and-stop-cyber-attacks/', track: 'Security' },
 ];

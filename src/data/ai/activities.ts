@@ -35,7 +35,14 @@ export interface WhatIfAct extends Base {
   cases: { label: string; value: number; note: string }[];
 }
 
-export type AicAct = PredictAct | CheckAct | WhatIfAct;
+/** Put the steps in order: tap them one by one. `items` is written in the correct order; the card shuffles it. */
+export interface OrderAct extends Base {
+  kind: 'order';
+  items: string[];
+  why: string;
+}
+
+export type AicAct = PredictAct | CheckAct | WhatIfAct | OrderAct;
 
 /** Problem → Solution card under the lesson's animated picture. */
 export interface AicProblem {
@@ -54,6 +61,7 @@ export const ACT_KIND: Record<AicAct['kind'], { icon: string; label: string; xp:
   predict: { icon: '🔮', label: 'Predict before you learn', xp: 15 },
   check: { icon: '✅', label: 'Quick check', xp: 10 },
   whatif: { icon: '📈', label: 'What happens if?', xp: 20 },
+  order: { icon: '🔢', label: 'Put it in order', xp: 20 },
 };
 
 export const actXp = (a: AicAct) => a.xp ?? ACT_KIND[a.kind].xp;

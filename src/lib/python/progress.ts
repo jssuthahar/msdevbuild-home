@@ -91,14 +91,22 @@ const AI_LEVELS = [
   { xp: 360, icon: '📊', name: 'AI FinOps Builder' },
   { xp: 600, icon: '🏆', name: 'AI Cost Architect' },
 ];
-export type Track = 'python' | 'design' | 'ai';
-/** The track of the current page, from its path: /system-design/ → design, /ai/ → ai, everything else Python. */
+/** Security section levels: same XP thresholds. */
+const SECURITY_LEVELS = [
+  { xp: 0, icon: '👀', name: 'Watcher' },
+  { xp: 60, icon: '🔎', name: 'Scam Spotter' },
+  { xp: 180, icon: '🧯', name: 'Attack Stopper' },
+  { xp: 360, icon: '🛡️', name: 'Defender' },
+  { xp: 600, icon: '🏆', name: 'Security Guardian' },
+];
+export type Track = 'python' | 'design' | 'ai' | 'security';
+/** The track of the current page, from its path: /system-design/ → design, /ai/ → ai, /security/ → security, everything else Python. */
 const trackFromPath = (): Track => {
   const p = typeof location !== 'undefined' ? location.pathname : '';
-  return p.startsWith('/system-design/') ? 'design' : p.startsWith('/ai/') ? 'ai' : 'python';
+  return p.startsWith('/system-design/') ? 'design' : p.startsWith('/ai/') ? 'ai' : p.startsWith('/security/') ? 'security' : 'python';
 };
 export function levelFor(xp: number, track: Track = trackFromPath()) {
-  const list = track === 'design' ? DESIGN_LEVELS : track === 'ai' ? AI_LEVELS : LEVELS;
+  const list = track === 'design' ? DESIGN_LEVELS : track === 'ai' ? AI_LEVELS : track === 'security' ? SECURITY_LEVELS : LEVELS;
   const i = list.reduce((n, l, j) => (xp >= l.xp ? j : n), 0);
   return { level: i + 1, icon: list[i].icon, name: list[i].name };
 }

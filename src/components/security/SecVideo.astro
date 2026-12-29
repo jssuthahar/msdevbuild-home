@@ -1,0 +1,24 @@
+---
+/** The lesson's captioned video (rendered in the blog repo, files in src/assets/security/), next to its one rule. */
+import { ATTACK_SIMULATIONS } from '../../data/security/attack-simulations';
+import { LESSON_FILMS } from '../../data/security/lesson-films';
+import durations from '../../assets/security/durations.json';
+interface Props { id: string }
+const { id } = Astro.props;
+const a = [...ATTACK_SIMULATIONS, ...LESSON_FILMS].find((x) => x.id === id);
+if (!a) throw new Error(`SecVideo: no attack "${id}"`);
+const clips = import.meta.glob<string>('../../assets/security/*.mp4', { eager: true, import: 'default', query: '?url' });
+const posters = import.meta.glob<{ default: ImageMetadata }>('../../assets/security/*.jpg', { eager: true });
+const src = clips[`../../assets/security/${id}.mp4`];
+const poster = posters[`../../assets/security/${id}.jpg`].default.src;
+const seconds = (durations as Record<string, number>)[id];
+---
+<figure class="svd">
+  <video controls muted playsinline preload="none" width="1280" height="720" poster={poster} src={src} aria-label={`${a.name}: a ${seconds}-second silent video with captions on screen`}></video>
+  <figcaption><span>🎬 Watch the attack and the solution in {seconds} seconds. No sound, all words are on screen.</span></figcaption>
+</figure>
+<style>
+  .svd { margin: 0; padding: .7rem; border-radius: 18px; background: linear-gradient(135deg, #0e1420, #182238); color: #e8edf5; }
+  .svd video { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .svd figcaption { padding: .6rem .3rem .1rem; font-size: .92rem; font-weight: 600; }
+</style>

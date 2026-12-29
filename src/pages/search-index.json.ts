@@ -12,6 +12,7 @@ import { loadCatalog, KIND_LABEL } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain } from '../data/python';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 import { AIC_COURSE } from '../data/ai/cost-optimization';
+import { SEC_COURSE } from '../data/security';
 
 export interface Entry { t: string; u: string; k: string; x: string }
 
@@ -71,6 +72,18 @@ export const GET: APIRoute = async () => {
       out.push({ t: `${d.code} certificate`, u: `${x}certificate/`, k: 'AI', x: `${words} certificate free verifiable pdf linkedin` });
     }
     for (const r of domainLessons(d)) out.push({ t: `${d.code}: ${r.lesson.title}`, u: r.href, k: `AI lesson · ${d.code}`, x: `${r.lesson.title} ${r.lesson.seoTitle} ${plain(r.lesson.answer)} ${r.lesson.learn.join(' ')} ai cost`.toLowerCase() });
+  }
+  // Security section
+  out.push({ t: 'Security courses', u: '/security/', k: 'Security', x: 'cyber security courses attacks phishing scams family company employees awareness training' });
+  {
+    const d = SEC_COURSE, x = d.base!;
+    const words = `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} cyber security scam fraud`.toLowerCase();
+    out.push({ t: `${d.code} ${d.title}`, u: x, k: 'Security course', x: `${words} ${d.page!.objectives.join(' ')}`.toLowerCase() });
+    out.push({ t: `${d.code} learning dashboard`, u: `${x}learn/`, k: 'Security', x: `${words} dashboard progress lessons` });
+    out.push({ t: 'All 12 attacks, step by step', u: `${x}playground/`, k: 'Security', x: `${words} simulator playground videos attack solution` });
+    out.push({ t: `${d.code} exam`, u: `${x}exam/`, k: 'Security exam', x: `${words} exam test practice certification` });
+    out.push({ t: `${d.code} certificate`, u: `${x}certificate/`, k: 'Security', x: `${words} certificate free verifiable pdf linkedin` });
+    for (const r of domainLessons(d)) out.push({ t: `${d.code}: ${r.lesson.title}`, u: r.href, k: `Security lesson · ${d.code}`, x: `${r.lesson.title} ${r.lesson.seoTitle} ${plain(r.lesson.answer)} ${r.lesson.learn.join(' ')} cyber security`.toLowerCase() });
   }
   const { items } = await loadCatalog();
   for (const it of items) {

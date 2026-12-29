@@ -1,0 +1,21 @@
+/** Per lesson: level, and what to do at home and in a company. Keyed by lesson slug. */
+export type Level = 'Beginner' | 'Intermediate' | 'Expert';
+export interface Guide { level: Level; home: string; company: string }
+
+export const GUIDE: Record<string, Guide> = {
+  'how-cyber-attacks-work': { level: 'Beginner', home: 'Agree one family rule: nobody sends money or codes because of a message, only after a call to the old number.', company: 'Start the next team meeting with one example and ask, “What does it want from us?” Five minutes a month is enough.' },
+  'whatsapp-linked-device-scam': { level: 'Beginner', home: 'Check Linked devices together with your parents. Show them where the list is.', company: 'Do not run customer or team business in private chats. If you use a business chat number, name one person who checks its linked devices every month.' },
+  'call-forwarding-code-scam': { level: 'Beginner', home: 'Tell older relatives: a driver never needs a code. Practise the sentence “No codes, please use the app.”', company: 'Reception and sales phones are targets too. Check forwarding on shared phones, and do not use voice calls for login codes.' },
+  'fake-phone-tower-sms': { level: 'Beginner', home: 'Put the bank’s app on the first screen of the phone, so opening it is easier than tapping a link.', company: 'Never send customers links by text. Say it publicly, so your customers know that a link in your name is false.' },
+  'sim-swap-attack': { level: 'Intermediate', home: 'Add a PIN at your phone company, and move your email from text codes to a passkey or an app.', company: 'Remove text codes for admins and finance first. Put a lock on company numbers, and agree who may change them.' },
+  'tap-your-card-scam': { level: 'Beginner', home: 'Save the number from the back of your card as “Bank, real number” on every family phone.', company: 'Give company cards low limits and instant alerts. Allow only apps from the official store on work phones.' },
+  'merge-call-scam': { level: 'Beginner', home: 'Practise the sentence: “I don’t merge calls. I will call back myself.”', company: 'Teach assistants and reception the same sentence. Use an authenticator app or passkeys, not codes by phone.' },
+  'qr-code-scam': { level: 'Beginner', home: 'Install the official parking app before you need it. Then no sticker can hurry you.', company: 'Check your own printed codes weekly, put them behind glass, and write the web address next to each code.' },
+  'fake-captcha-attack': { level: 'Intermediate', home: 'Teach children and parents one line: a website never needs you to paste a command.', company: 'Block script tools for people who do not need them, and make “I pasted something” a report that nobody is punished for.' },
+  'fake-ai-extension': { level: 'Intermediate', home: 'Clean up extensions on the family computer once a month. Fewer is better.', company: 'Offer an approved AI tool, so nobody needs a secret one. Block extensions by default and allow a short list.' },
+  'device-code-phishing': { level: 'Expert', home: 'Enter a code only for a TV or device that you are looking at and that you started yourself.', company: 'Check who uses device code flow, test a block in report-only mode, then enforce it.' },
+  'invoice-bank-details-fraud': { level: 'Intermediate', home: 'It happens with rent, builders and house deposits too. Call a known number before a large transfer.', company: 'Write it down as a rule: every bank change needs a call to an old number and two approvals.' },
+  'fake-it-helpdesk': { level: 'Intermediate', home: 'Nobody calls you because your computer “sends errors”. Hang up, and ask a person you know.', company: 'Limit outside chat to known domains, allow only approved remote tools, and print the IT number where people see it.' },
+  'account-hacked-what-to-do': { level: 'Beginner', home: 'Write the 30-minute plan on paper and keep it where the family can find it.', company: 'Decide who to call on a Sunday night, and practise the first 30 minutes once a quarter.' },
+  'security-controls-for-it-teams': { level: 'Expert', home: 'You can use layers as well: a passkey for email, card alerts, and a backup that is not always connected.', company: 'Choose one control a week. Report-only first, then enforce, then thank the people who reported problems.' },
+};

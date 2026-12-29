@@ -1,0 +1,89 @@
+---
+/**
+ * SEC-101 Spot and stop cyber attacks examination: certification (strict) and practice modes, on the shared exam screen and
+ * engine (@msdevbuild/config ExamRunner), same as the other courses. Bank: data/security/exam.ts.
+ * Ad-free: config.ts adFreePaths has a rule for /security/<course>/exam/.
+ */
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../../components/python/Breadcrumbs.astro';
+import ExamRunner from '@msdevbuild/config/components/exam/ExamRunner.astro';
+import { domainHref, domainLessons, hubOf, type SdDomain } from '../../../../data/system-design/mobile';
+import { SEC_COURSE } from '../../../../data/security';
+import { SEC_EXAM } from '../../../../data/security/exam';
+import { breadcrumbSchema } from '../../../../lib/python/schema';
+import { sdLearnChrome } from '../../../../lib/sysdesign/learn-course';
+
+const d: SdDomain = SEC_COURSE;
+const spec = SEC_EXAM;
+const cert = spec.modes.cert;
+const x = domainHref(d);
+const need = domainLessons(d).map((r) => ({ key: `${d.slug}/${r.lesson.slug}`, title: r.lesson.title, href: r.href }));
+const crumbs = [{ name: 'Home', href: '/' }, { name: hubOf(d).crumb, href: hubOf(d).href }, { name: d.code, href: x }, { name: 'Examination', href: `${x}exam/` }];
+---
+<BaseLayout
+  title={`${d.code} Cyber Security Exam`}
+  description={`${d.code} cyber security exam: ${cert.questions} real situations, ordering and matching questions, a ${cert.minutes}-minute timer and ${cert.pass}% to pass. Earn a free certificate.`}
+  schema={[breadcrumbSchema(crumbs)]}
+  learn={sdLearnChrome(d)}
+>
+  <ExamRunner
+    course={d.slug}
+    code={d.code}
+    name={d.title}
+    title={spec.title}
+    bankSize={spec.bank.length}
+    modes={spec.modes}
+    paperUrl={`${x}exam/paper.json`}
+    revisionHref={`${x}{lesson}/`}
+    certHref={`${x}certificate/`}
+    courseHref={x}
+    note="Practice certification from MSDEVBUILD, not a Microsoft certification. Questions are original and written for MSDEVBUILD Security."
+  >
+    <Breadcrumbs items={crumbs} />
+    <aside class="sx-gate" data-gate data-lessons={JSON.stringify(need)} aria-live="polite">
+      <p><b data-gate-head>Finish the {need.length} lessons to open the certification exam.</b> <span>The practice exam is open to everyone, at any time.</span></p>
+      <a class="btn btn-accent" href={need[0].href} data-gate-go>Go to the lessons</a>
+    </aside>
+  </ExamRunner>
+</BaseLayout>
+
+<script>
+  import { startExam } from '../../../../lib/python/exam-client';
+  import { load } from '../../../../lib/python/progress';
+
+  /* The certificate says "has completed the course", so the certification exam opens when every lesson is done.
+     The practice exam is always open, and an attempt that is already running can go on. */
+  const gate = document.querySelector<HTMLElement>('[data-gate]')!;
+  const need = JSON.parse(gate.dataset.lessons!) as { key: string; title: string; href: string }[];
+  const radio = (v: string) => document.querySelector<HTMLInputElement>(`input[name="mode"][value="${v}"]`)!;
+  const cert = radio('cert'), practice = radio('practice');
+  let was: boolean | null = null;
+  function paint() {
+    const p = load();
+    const open = need.filter((l) => !p.lessons[l.key]?.done);
+    const ready = !open.length;
+    gate.hidden = ready;
+    if (!ready) {
+      gate.querySelector('[data-gate-head]')!.textContent = `${need.length - open.length} of ${need.length} lessons done. The certification exam opens when all are done.`;
+      const go = gate.querySelector<HTMLAnchorElement>('[data-gate-go]')!;
+      go.href = open[0].href;
+      go.textContent = `Next: ${open[0].title}`;
+    }
+    if (ready === was) return;
+    was = ready;
+    cert.disabled = !ready;
+    cert.closest<HTMLElement>('.ex-mode')!.dataset.locked = String(!ready);
+    const pick = ready ? cert : practice;
+    pick.checked = true;
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  startExam();
+  paint();
+  window.addEventListener('pyprogress', paint);
+</script>
+
+<style>
+  .sx-gate { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.2rem; margin-top: 1.2rem; padding: 1rem 1.2rem; border-radius: 16px; border: 1px solid var(--card-line); border-left: 5px solid #c19c00; background: var(--pastel-yellow); }
+  .sx-gate[hidden] { display: none; } .sx-gate p { flex: 1 1 18rem; line-height: 1.5; }
+  :global(.ex-mode[data-locked='true']) { opacity: .6; cursor: not-allowed; }
+</style>

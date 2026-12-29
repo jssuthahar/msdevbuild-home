@@ -217,7 +217,8 @@ export interface SdLesson {
   /** Includes what people ask search engines and AI assistants about the topic. */
   faq: { q: string; a: string }[];
   interview: { level: 'beginner' | 'intermediate' | 'advanced'; q: string; a: string }[];
-  docs: { label: string; href: string }[];
+  /** `by` = who publishes it; default Microsoft Learn. */
+  docs: { label: string; href: string; by?: string }[];
   /** 1200×630 share card (site path under public/, ending in /og.png) and its alt text. Default: og-default.png. */
   og?: ShareCard;
 }

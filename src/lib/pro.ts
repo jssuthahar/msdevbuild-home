@@ -27,16 +27,16 @@ export const SITE_URL = 'https://www.msdevbuild.com';
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 export const httpsOnly = (u: unknown) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
 /** Achievement links may only point at an MSDEVBUILD course site. */
-const academyOnly = (u: unknown) => (typeof u === 'string' && [`${AZURE}/`, `${SITE_URL}/python/`, `${SITE_URL}/system-design/`, `${SITE_URL}/ai/`].some((b) => u.startsWith(b)) && /^[^\s"'<>]+$/.test(u) ? u : '');
+const academyOnly = (u: unknown) => (typeof u === 'string' && [`${AZURE}/`, `${SITE_URL}/python/`, `${SITE_URL}/system-design/`, `${SITE_URL}/ai/`, `${SITE_URL}/security/`].some((b) => u.startsWith(b)) && /^[^\s"'<>]+$/.test(u) ? u : '');
 /** Which part of MSDEVBUILD an achievement comes from, read from its course slug. */
-export type CourseArea = 'azure' | 'python' | 'system-design' | 'ai';
-const AREA_NAME: Record<CourseArea, string> = { azure: 'Azure', python: 'Python', 'system-design': 'System Design', ai: 'AI' };
+export type CourseArea = 'azure' | 'python' | 'system-design' | 'ai' | 'security';
+const AREA_NAME: Record<CourseArea, string> = { azure: 'Azure', python: 'Python', 'system-design': 'System Design', ai: 'AI', security: 'Security' };
 const homeTrack = (exam: string) => SD_TRACKS.find((t) => t.slug === exam);
 export const isPython = (a: { exam: string }) => a.exam.startsWith('py-');
 export function areaOf(a: { exam: string }): CourseArea {
   if (isPython(a)) return 'python';
   const t = homeTrack(a.exam);
-  return !t ? 'azure' : t.base.startsWith('/ai/') ? 'ai' : 'system-design';
+  return !t ? 'azure' : t.base.startsWith('/ai/') ? 'ai' : t.base.startsWith('/security/') ? 'security' : 'system-design';
 }
 export const academyName = (a: { exam: string }) => AREA_NAME[areaOf(a)];
 /**

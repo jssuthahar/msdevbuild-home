@@ -1,0 +1,74 @@
+---
+/** Security section hub (/security/), next to Python, System Design and AI. */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/python/Breadcrumbs.astro';
+import { SECURITY_SECTION as S, SEC_COURSE as C, SEC_PATHS, GUIDE } from '../../data/security';
+import { domainLessons } from '../../data/system-design/mobile';
+import { breadcrumbSchema, faqSchema, abs } from '../../lib/python/schema';
+
+const lessons = domainLessons(C);
+const crumbs = [{ name: 'Home', href: '/' }, { name: S.label, href: S.href }];
+const title = 'Free Cyber Security Courses, Hands-on';
+const description = 'Free cyber security learning for families, employees and IT teams: live through real attack tricks on pretend screens and learn how to stop each one.';
+const faq = [
+  { q: 'What does the Security section teach?', a: 'How attacks on people really work and how to stop them: on your phone, with your money, on your computer and at work. You learn it by playing the attack on pretend screens.' },
+  { q: 'Where do I start?', a: `Start with ${C.code} ${C.title}. It needs no technical knowledge and goes from beginner to expert in ${lessons.length} lessons.` },
+  { q: 'I think I was hacked. What now?', a: 'Freeze your cards first, then take back your email from a clean device and sign out everywhere. The lesson “Hacked? The first 30 minutes” shows every step.' },
+];
+const schema = [breadcrumbSchema(crumbs), { '@type': 'CollectionPage', name: 'Security courses', description, url: abs(S.href), hasPart: [{ '@type': 'Course', '@id': `${abs(C.base!)}#course`, name: `${C.code} ${C.title}`, description: C.line, url: abs(C.base!) }] }, faqSchema(faq)];
+const ICON: Record<string, string> = { start: '🧭', phone: '📱', money: '💳', computer: '💻', work: '🏢', response: '🆘' };
+---
+<BaseLayout title={title} description={description} schema={schema} image={C.page!.og!.image} imageAlt={C.page!.og!.alt}>
+  <section class="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:px-6">
+    <Breadcrumbs items={crumbs} />
+    <p class="eyebrow mt-4 text-accent">Cyber security</p>
+    <h1 class="display mt-2 text-4xl tracking-tight sm:text-5xl">Security</h1>
+    <p class="mt-3 max-w-2xl text-lg text-muted">Attackers do not break your lock. They ask you to open the door. Live through their tricks here, on pretend screens, so the real one feels familiar.</p>
+    <a href={C.base} class="sh-course">
+      <span class="sh-ic" aria-hidden="true">{C.icon}</span>
+      <span class="min-w-0 flex-1"><small>{C.code} · {lessons.length} lessons · exam and certificate</small><b>{C.title}</b><span>{C.line}</span></span>
+      <span class="btn btn-accent">Open the course</span>
+    </a>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-labelledby="ways-h">
+    <h2 id="ways-h" class="text-2xl font-bold">The different ways attacks reach you</h2>
+    <ul class="sh-grid">
+      {C.modules.map((m) => (
+        <li>
+          <h3><span aria-hidden="true">{ICON[m.id]}</span> {m.title}</h3>
+          <ul>{lessons.filter((r) => r.module.id === m.id).map((r) => <li><a href={r.href}>{r.lesson.title}</a><small>{GUIDE[r.lesson.slug].level}</small></li>)}</ul>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-labelledby="who-h">
+    <h2 id="who-h" class="text-2xl font-bold">For you, and for your company</h2>
+    <div class="sh-two">
+      {SEC_PATHS.map((p) => <a href={`${C.base}#paths`}><b><span aria-hidden="true">{p.icon}</span> {p.title}</b><span>{p.line}</span><small>{p.slugs.length} lessons</small></a>)}
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-labelledby="faq-h">
+    <h2 id="faq-h" class="text-2xl font-bold">Questions</h2>
+    <div class="faq mt-4">{faq.map((f) => <details class="faq-item"><summary><h3 class="faq-q">{f.q}</h3></summary><p class="faq-a">{f.a}</p></details>)}</div>
+  </section>
+</BaseLayout>
+
+<style>
+  .sh-course { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem; margin-top: 1.6rem; padding: 1.4rem; border-radius: 22px; color: #fff; background: radial-gradient(30rem 14rem at 100% 0%, rgb(0 183 195 / .4), transparent 70%), linear-gradient(135deg, #0b2a4a, #0b1526); }
+  .sh-course > span:nth-child(2) { flex-basis: 16rem; }
+  .sh-course small, .sh-course b, .sh-course b + span { display: block; } .sh-course small { font-weight: 700; color: #8fe3f0; } .sh-course b { font-size: 1.5rem; line-height: 1.25; } .sh-course b + span { margin-top: .25rem; color: #dbe7f5; }
+  .sh-ic { font-size: 3rem; line-height: 1; }
+  .sh-grid { display: grid; gap: 1rem; margin-top: 1rem; }
+  @media (min-width: 640px) { .sh-grid { grid-template-columns: 1fr 1fr; } } @media (min-width: 1000px) { .sh-grid { grid-template-columns: repeat(3, 1fr); } }
+  .sh-grid > li { padding: 1.1rem 1.2rem; border-radius: 18px; border: 1px solid var(--card-line); background: var(--card); }
+  .sh-grid h3 { font-size: 1.1rem; font-weight: 800; }
+  .sh-grid ul { display: grid; gap: .5rem; margin-top: .7rem; }
+  .sh-grid ul li { display: flex; justify-content: space-between; gap: .8rem; line-height: 1.4; }
+  .sh-grid a { font-weight: 600; } .sh-grid a:hover { text-decoration: underline; }
+  .sh-grid small { flex: none; color: var(--text-muted); }
+  .sh-two { display: grid; gap: 1rem; margin-top: 1rem; } @media (min-width: 640px) { .sh-two { grid-template-columns: 1fr 1fr; } }
+  .sh-two a { display: grid; gap: .3rem; padding: 1.2rem; border-radius: 18px; border: 1px solid var(--card-line); background: var(--glass); } .sh-two a:hover { border-color: var(--accent); } .sh-two b { font-size: 1.15rem; } .sh-two small { color: var(--text-muted); }
+</style>

@@ -1,0 +1,29 @@
+---
+/** "Do and don't", then what to change at home and in a company. */
+import type { SecLesson } from '../../data/security';
+import type { Guide } from '../../data/security/guide';
+interface Props { l: SecLesson; guide: Guide }
+const { l, guide } = Astro.props;
+---
+<section class="lesson-section" data-section="do-dont" aria-labelledby="do-and-dont">
+  <h2 id="do-and-dont">Do and don’t</h2>
+  <div class="sdd">
+    <div class="sdd-do"><h3>✓ Do</h3><ul>{l.doDont.dos.map((t) => <li>{t}</li>)}</ul></div>
+    <div class="sdd-dont"><h3>✕ Don’t</h3><ul>{l.doDont.donts.map((t) => <li>{t}</li>)}</ul></div>
+  </div>
+  <div class="sdd">
+    <div class="sdd-w"><h3>🏠 At home</h3><p>{guide.home}</p></div>
+    <div class="sdd-w"><h3>🏢 In your company</h3><p>{guide.company}</p></div>
+  </div>
+</section>
+<style>
+  .sdd { display: grid; gap: .9rem; margin-top: .9rem; }
+  @media (min-width: 720px) { .sdd { grid-template-columns: 1fr 1fr; } }
+  .sdd > div { padding: 1rem 1.15rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); line-height: 1.55; }
+  .sdd h3 { margin: 0 0 .5rem !important; font-size: 1.1rem; font-weight: 800; }
+  .sdd ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+  .sdd li { display: grid; grid-template-columns: 1.3rem 1fr; }
+  .sdd-do { border: 2px solid #107c10 !important; } .sdd-dont { border: 2px solid #b3261e !important; }
+  .sdd-do li::before { content: '✓'; color: var(--ok, #107c10); font-weight: 900; } .sdd-dont li::before { content: '✕'; color: #c4314b; font-weight: 900; }
+  .sdd-w p { margin: 0 !important; }
+</style>

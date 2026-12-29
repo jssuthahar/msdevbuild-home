@@ -1,7 +1,7 @@
 ---
 /**
  * One learn-by-doing card between lesson sections (same shell as the AZ-900 activities): kind label,
- * XP chip, ✓ Done tick, title, then the interaction. Kinds: predict, check (true/false), whatif (bars).
+ * XP chip, ✓ Done tick, title, then the interaction. Kinds: predict, check (true/false), whatif (bars), order (tap the steps in order).
  */
 import { ACT_KIND, actXp, type AicAct } from '../../../data/ai/activities';
 import { rich } from '../../../data/python';
@@ -11,6 +11,8 @@ const k = ACT_KIND[a.kind];
 const xp = actXp(a);
 const L = 'ABCDEFGH';
 const money = (v: number) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`);
+/** Fixed shuffle that never leaves the steps in the right order. */
+const mixed = a.kind === 'order' ? a.items.map((t, i) => ({ t, i })).sort((x, y) => ((x.i * 2 + 1) % a.items.length) - ((y.i * 2 + 1) % a.items.length) || y.i - x.i) : [];
 const max = a.kind === 'whatif' ? Math.max(a.base.value, ...a.cases.map((c) => c.value)) : 1;
 ---
 <section id={`act-${a.id}`} class="aia" data-act={a.id} data-kind={a.kind} data-lesson={lessonKey} data-xp={xp} aria-labelledby={`act-${a.id}-t`}>
@@ -67,6 +69,18 @@ const max = a.kind === 'whatif' ? Math.max(a.base.value, ...a.cases.map((c) => c
       </div>
       <p class="aia-winote" aria-live="polite">Pick a change above to see the new {a.unit}.</p>
       <script type="application/json" set:html={JSON.stringify({ base: a.base.value, max })} />
+    </div>
+  )}
+
+  {a.kind === 'order' && (
+    <div>
+      <div class="aia-opts" role="group" aria-label="Tap the steps in order">
+        {mixed.map((m) => (
+          <button type="button" class="aia-opt" data-ord={m.i}><span class="aia-letter" aria-hidden="true">?</span><span class="aia-ot">{m.t}</span></button>
+        ))}
+      </div>
+      <p class="aia-winote" aria-live="polite" data-ordnote>Tap the step you would do first.</p>
+      <p class="aia-tfwhy" data-ordwhy hidden>{a.why}</p>
     </div>
   )}
   <p class="aia-reward" aria-live="polite"></p>
@@ -148,6 +162,29 @@ const max = a.kind === 'whatif' ? Math.max(a.base.value, ...a.cases.map((c) => c
         b.dataset.seen = '';
         if (seen.size === btns.length) finish(1, 1, 'you tried every change');
         else reward.textContent = `Tried ${seen.size} of ${btns.length}. Try them all for the XP.`;
+      }));
+    }
+
+    if (root.dataset.kind === 'order') {
+      const btns = [...root.querySelectorAll<HTMLButtonElement>('[data-ord]')];
+      const note = root.querySelector<HTMLElement>('[data-ordnote]')!;
+      let next = 0, misses = 0;
+      btns.forEach((b) => b.addEventListener('click', () => {
+        if (Number(b.dataset.ord) !== next) {
+          misses++;
+          b.dataset.state = 'wrong';
+          setTimeout(() => { if (b.dataset.state === 'wrong') delete b.dataset.state; }, 700);
+          note.textContent = `Not yet. Something else comes ${next === 0 ? 'first' : 'before that'}.`;
+          return;
+        }
+        next++;
+        b.dataset.state = 'correct';
+        b.disabled = true;
+        b.querySelector('.aia-letter')!.textContent = String(next);
+        note.textContent = next === btns.length ? 'All steps in order.' : `Right. Now step ${next + 1}.`;
+        if (next < btns.length) return;
+        root.querySelector<HTMLElement>('[data-ordwhy]')!.hidden = false;
+        finish(Math.max(1, btns.length - misses), btns.length, misses ? `done with ${misses} wrong ${misses === 1 ? 'tap' : 'taps'}` : 'perfect order');
       }));
     }
   });

@@ -1,0 +1,33 @@
+---
+/** Quick revision, same blocks as the Azure lessons: key points, terminology, common mistakes, exam tips, five quick questions. */
+import { rich } from '../../data/python/index';
+import { REVISION } from '../../data/security/revision';
+import type { SecLesson } from '../../data/security';
+interface Props { l: SecLesson }
+const { l } = Astro.props;
+const r = REVISION[l.slug];
+if (!r || r.quick.length !== 5) throw new Error(`revision.ts: ${l.slug} needs terms and five quick questions`);
+---
+<section class="full-only lesson-section srv" data-section="revision" aria-labelledby="quick-revision" data-slide-title="Quick revision">
+  <h2 id="quick-revision">Quick revision</h2>
+  <div class="srv-grid">
+    <div class="srv-wide"><h3>Key points</h3><ul>{l.explain.map((t) => <li set:html={rich(t)} />)}</ul></div>
+    <div class="srv-wide"><h3>Important terminology</h3><dl>{r.terms.map(([t, d]) => <div><dt>{t}</dt><dd>{d}</dd></div>)}</dl></div>
+    <div><h3 class="srv-bad">Common mistakes</h3><ul>{l.doDont.donts.map((t) => <li set:html={rich(t)} />)}</ul></div>
+    <div><h3 class="srv-tip">Exam tips</h3><ul><li set:html={rich(`**${l.rule}**`)} /><li>In the exam, choose the answer that ends the contact and checks through a channel you already trust.</li></ul></div>
+  </div>
+  <h3 id="five-quick-questions">Five quick revision questions</h3>
+  <ol class="srv-q">{r.quick.map(([q, a], i) => <li><details><summary><b>{i + 1}.</b><span>{q}</span><small>Show</small></summary><p set:html={rich(a)} /></details></li>)}</ol>
+</section>
+<style>
+  .srv-grid { display: grid; gap: 1rem; } @media (min-width: 720px) { .srv-grid { grid-template-columns: 1fr 1fr; } .srv-wide { grid-column: span 2; } dl { grid-template-columns: 1fr 1fr; } }
+  .srv-grid > div { padding: 1.1rem 1.25rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); }
+  .srv h3 { margin-top: 0; } .srv #five-quick-questions { margin-top: 1.5rem; }
+  .srv-bad { color: #b3261e; } :global([data-theme='dark']) .srv-bad { color: #ff9a92; } .srv-tip { color: var(--accent); }
+  .srv ul { display: grid; gap: .45rem; padding-left: 1.2rem; list-style: disc; line-height: 1.6; }
+  dl { display: grid; gap: .8rem 1.5rem; } dt { font-weight: 700; } dd { margin: 0; color: var(--text-muted); line-height: 1.5; }
+  .srv-q { display: grid; gap: .5rem; padding: 0; list-style: none; }
+  .srv-q details { border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); }
+  .srv-q summary { display: flex; gap: .75rem; padding: .75rem 1rem; cursor: pointer; } .srv-q summary span { flex: 1; font-weight: 600; } .srv-q summary b { color: var(--accent); } .srv-q small { color: var(--text-muted); } .srv-q [open] small { visibility: hidden; }
+  .srv-q p { margin: 0; padding: .75rem 1rem; border-top: 1px solid var(--card-line); }
+</style>

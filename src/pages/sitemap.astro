@@ -11,13 +11,14 @@ import { SYSTEM_DESIGN } from '../data/system-design';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 import { AI_SHOPPING_AGENT as ASA } from '../data/system-design/ai-shopping-agent';
 import { aiTrackCourses } from '../data/system-design/ai';
+import { SEC_COURSE } from '../data/security';
 import { AI_SECTION_COURSES } from '../data/ai';
 import { EXAMS } from '../data/python/exam';
 
 const live = PY_COURSES.filter((c) => c.status === 'live');
 const toc: [string, string][] = [
   ['main', 'Main pages'], ['python', 'Python'], ...live.map((c): [string, string] => [c.slug, `${c.code} ${c.name}`]),
-  ['careers', 'Python career paths'], ['system-design', 'System Design'], ['ai', 'AI'], ['sites', 'Other MSDEVBUILD sites'], ['machine', 'For search engines and AI assistants'],
+  ['careers', 'Python career paths'], ['system-design', 'System Design'], ['ai', 'AI'], ['security', 'Security'], ['sites', 'Other MSDEVBUILD sites'], ['machine', 'For search engines and AI assistants'],
 ];
 ---
 <LegalPage
@@ -95,6 +96,14 @@ const toc: [string, string][] = [
   <h2 id="ai">AI</h2>
   <p><a href="/ai/">AI courses hub</a></p>
   <ul>{AI_SECTION_COURSES.map((c) => <li><a href={c.href}>{c.code} {c.title}</a>: {c.line}</li>)}</ul>
+
+  <h2 id="security">Security</h2>
+  <p><a href="/security/">Security courses hub</a></p>
+  <ul>
+    <li><a href={SEC_COURSE.base}>{SEC_COURSE.code} {SEC_COURSE.title}</a>: {SEC_COURSE.line}</li>
+    {domainLessons(SEC_COURSE).map((r) => <li><a href={r.href}>{r.lesson.title}</a></li>)}
+    <li><a href={`${SEC_COURSE.base}exam/`}>{SEC_COURSE.code} exam</a> and <a href={`${SEC_COURSE.base}certificate/`}>certificate</a></li>
+  </ul>
 
   <h2 id="sites">Other MSDEVBUILD sites</h2>
   <ul>

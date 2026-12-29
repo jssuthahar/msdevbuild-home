@@ -1,0 +1,89 @@
+---
+/**
+ * A lesson of SEC-101 Spot and stop cyber attacks (/security/spot-and-stop-cyber-attacks/<lesson>/).
+ *
+ * FIXED PATTERN = the Azure lessons (Azure repo, references/lesson-pattern.md):
+ *   30-second answer + ▶ Simulate it → Learn by doing strip →
+ *   Simulations [ 🎮 Simulation | 🧊 3D View | 🧪 Practice Lab ]  (Azure: Portal | 3D View | Practice Lab) →
+ *   📘 Explanation: Problem → Solution → Start with a question → Explain it like I'm 10 → the attack in motion (video) →
+ *   The technical explanation (+ Real or trick?) → Real-world scenario → Real problem: how to solve it →
+ *   Do and don't (Azure: When to use it and when not to) → tip → Quiz → FAQ → Interview →
+ *   Quick revision (key points, terms, mistakes, exam tips, five questions) → sources.
+ * Everything comes from the lesson data (src/data/security/). Do not change the tabs or the order here.
+ */
+import SdLessonPage from '../../../components/sysdesign/SdLessonPage.astro';
+import SimTabs from '@msdevbuild/config/components/learn/SimTabs.astro';
+import AicActStrip from '../../../components/ai/learn/AicActStrip.astro';
+import AicAct from '../../../components/ai/learn/AicAct.astro';
+import AicProblem from '../../../components/ai/learn/AicProblem.astro';
+import SecPlay from '../../../components/security/SecPlay.astro';
+import SecLab from '../../../components/security/SecLab.astro';
+import Sec3D from '../../../components/security/Sec3D.astro';
+import SecRevision from '../../../components/security/SecRevision.astro';
+import SecScene from '../../../components/security/SecScene.astro';
+import SecSpot from '../../../components/security/SecSpot.astro';
+import SecVideo from '../../../components/security/SecVideo.astro';
+import SecDoDont from '../../../components/security/SecDoDont.astro';
+import SecSolve from '../../../components/security/SecSolve.astro';
+import type { ActSpot } from '../../../data/ai/activities';
+import { domainLessons, type SdLessonRef } from '../../../data/system-design/mobile';
+import { SCENE_CAPTION } from '../../../data/security/scene-captions';
+import { SEC_COURSE, GUIDE, type SecLesson } from '../../../data/security';
+
+export function getStaticPaths() {
+  return domainLessons(SEC_COURSE).map((ref) => ({ params: { lesson: ref.lesson.slug }, props: { ref } }));
+}
+const { ref } = Astro.props as { ref: SdLessonRef };
+const l = ref.lesson as SecLesson;
+const guide = GUIDE[l.slug];
+if (!guide) throw new Error(`guide.ts has no entry for ${l.slug}`);
+const caption = SCENE_CAPTION[l.slug];
+if (!caption) throw new Error(`scene-captions.ts has no entry for ${l.slug}`);
+const lessonKey = `${SEC_COURSE.slug}/${l.slug}`;
+const tabs = [
+  { id: 'play', icon: '🎮', label: 'Simulation' },
+  { id: '3d', icon: '🧊', label: '3D View' },
+  { id: 'lab', icon: '🧪', label: 'Practice Lab' },
+];
+const sections = [
+  ...(l.attack ? [{ slug: 'the-attack-in-motion', text: 'The attack in motion', after: 'explain-it-like-im-10' }] : []),
+  { slug: 'real-or-trick', text: 'Real or trick?', after: 'the-technical-explanation' },
+  { slug: 'how-to-solve-it', text: 'How to solve it', after: 'real-world-scenario' },
+  { slug: 'do-and-dont', text: 'Do and don’t', after: 'real-world-scenario' },
+];
+const at = (spot: ActSpot) => l.acts.acts.filter((a) => a.after === spot);
+---
+<SdLessonPage ref={ref} tabs={tabs} topic="Cyber security" sections={sections} level={guide.level}>
+  <Fragment slot="tryit">
+    <AicActStrip set={l.acts} lessonKey={lessonKey} />
+    <SimTabs tabs={tabs} title="Simulations" intro="No account needed, and nothing is sent. Live the attack, see it work in 3D, then stop it yourself in the lab.">
+      <Fragment slot="tab-play"><SecPlay play={l.play} name={l.title} lessonKey={lessonKey} /></Fragment>
+      <Fragment slot="tab-3d"><Sec3D l={l} lessonKey={lessonKey} /></Fragment>
+      <Fragment slot="tab-lab"><SecLab lab={l.lab} lessonKey={lessonKey} /></Fragment>
+    </SimTabs>
+  </Fragment>
+  <Fragment slot="hero">{l.acts.problem && <AicProblem p={l.acts.problem} />}</Fragment>
+  <Fragment slot="after-hero">{at('hero').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}</Fragment>
+  <Fragment slot="scene"><SecScene slug={l.slug} caption={caption} /></Fragment>
+  <Fragment slot="after-eli10">
+    {l.attack && (
+      <section class="lesson-section" data-section="video" data-slide-title="The attack in motion">
+        <h2 id="the-attack-in-motion">The attack in motion</h2>
+        <SecVideo id={l.attack} />
+      </section>
+    )}
+  </Fragment>
+  <Fragment slot="after-technical">
+    {at('technical').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}
+    <section class="lesson-section" data-section="spot" data-slide-title="Real or trick?">
+      <h2 id="real-or-trick">Real or trick?</h2>
+      <SecSpot items={l.spot} lessonKey={lessonKey} />
+    </section>
+  </Fragment>
+  <Fragment slot="after-scenario">
+    <SecSolve l={l} />
+    {at('scenario').map((a) => <AicAct a={a} lessonKey={lessonKey} />)}
+    <SecDoDont l={l} guide={guide} />
+  </Fragment>
+  <Fragment slot="revision"><SecRevision l={l} /></Fragment>
+</SdLessonPage>

@@ -25,6 +25,7 @@ export const NAV = [
   { label: 'Python', href: '/python/' },
   { label: 'System Design', href: '/system-design/' },
   { label: 'AI', href: '/ai/' },
+  { label: 'Security', href: '/security/' },
   { label: 'Community', href: '/u/' },
   { label: 'Azure', href: BRAND.azure, external: true },
   { label: 'Blog', href: BRAND.blog, external: true },
@@ -81,6 +82,7 @@ export const ADS = {
     '/system-design/mobile/*/exam/', '/system-design/mobile/*/certificate/', '/system-design/mobile/*/playground/',
     '/system-design/ai-shopping-agent/exam/', '/system-design/ai-shopping-agent/certificate/', '/system-design/ai/*/exam/', '/system-design/ai/*/certificate/',
     '/ai/*/exam/', '/ai/*/certificate/', '/ai/*/playground/',
+    '/security/*/exam/', '/security/*/certificate/', '/security/*/playground/',
   ],
   /**
    * No ads on exactly these pages (not their children). The System Design hubs still list mostly

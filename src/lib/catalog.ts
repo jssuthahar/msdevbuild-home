@@ -14,6 +14,7 @@ import azureSnapshot from '../data/snapshots/azure-catalog.json';
 import seriesSnapshot from '../data/snapshots/blog-series.json';
 import { BRAND } from '@msdevbuild/config';
 import { SYSTEM_DESIGN } from '../data/system-design';
+import { SEC_COURSE } from '../data/security';
 import { PY_COURSES, allLessonRefs, questionPool } from '../data/python';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
 
@@ -141,6 +142,15 @@ export async function loadCatalog() {
       text: d.page?.subtitle ?? d.line, url: domainHref(d), icon: d.icon, level: 'Intermediate', live: true,
       facts: [`${lessons.length} lessons`, `${questions} questions`, 'Simulate on Azure'],
       keywords: `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} mobile system design azure architecture course`.toLowerCase(),
+    });
+  }
+  // Security (this site): SEC-101.
+  {
+    const d = SEC_COURSE, lessons = domainLessons(d);
+    items.push({
+      id: `sec-${d.slug}`, kind: 'course', topic: 'security', title: d.title, badge: d.code, provider: 'Security', text: d.line, url: domainHref(d), icon: d.icon, level: 'Mixed', live: true,
+      facts: [`${lessons.length} lessons`, `${lessons.reduce((n, r) => n + r.lesson.quiz.length, 0)} questions`, 'Attack simulations', 'Certificate'],
+      keywords: `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} cyber security phishing scam whatsapp sim swap qr code invoice fraud employees company family beginner expert course`.toLowerCase(),
     });
   }
   for (const s of azure.simulations) {

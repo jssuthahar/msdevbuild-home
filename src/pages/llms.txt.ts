@@ -10,6 +10,7 @@ import { FAQ } from '../data/faq';
 import { loadCatalog } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain, DISCLAIMER } from '../data/python';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { SEC_COURSE } from '../data/security';
 import { AIC_COURSE } from '../data/ai/cost-optimization';
 import { AI_PLANNED } from '../data/ai';
 
@@ -79,6 +80,13 @@ export const GET: APIRoute = async () => {
     '',
     `### ${AIC_COURSE.code} ${AIC_COURSE.title} lessons (30-second answers)`,
     ...domainLessons(AIC_COURSE).map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
+    '',
+    '## Security',
+    `- [${SEC_COURSE.code} ${SEC_COURSE.title}](${SITE.url}${SEC_COURSE.base}): ${SEC_COURSE.line}`,
+    `- [${SEC_COURSE.code} certificate](${SITE.url}${SEC_COURSE.base}certificate/): pass the final exam (70%+) for a free certificate with a verifiable ID`,
+    '',
+    `### ${SEC_COURSE.code} lessons (30-second answers)`,
+    ...domainLessons(SEC_COURSE).map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
     '',
     '## Blog series',
     ...series.map((s) => `- [${s.title}](${s.url}): ${s.description} (${s.parts} parts)`),

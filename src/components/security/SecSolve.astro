@@ -1,0 +1,18 @@
+---
+/** "Real problem: how to solve it": it already happened, so what now, in order. */
+import type { SecLesson } from '../../data/security';
+interface Props { l: SecLesson }
+const { l } = Astro.props;
+---
+<section class="lesson-section" data-section="solve" aria-labelledby="how-to-solve-it">
+  <h2 id="how-to-solve-it">Real problem: how to solve it</h2>
+  <p class="ssv-p"><span aria-hidden="true">🆘</span> <b>{l.solve.problem}</b></p>
+  <ol class="ssv">{l.solve.steps.map((s) => <li><b class="ssv-w">{s.when}</b><span>{s.what}</span></li>)}</ol>
+</section>
+<style>
+  .ssv-p { padding: .9rem 1.1rem; border-radius: 14px; border-left: 5px solid #b3261e; background: var(--pastel-grey); }
+  .ssv { position: relative; display: grid; gap: .7rem; margin: 1rem 0 0; padding: 0; list-style: none; counter-reset: s; }
+  .ssv li { display: grid; grid-template-columns: 2.3rem 1fr; gap: .1rem .8rem; padding: .85rem 1rem; border-radius: 14px; border: 1px solid var(--card-line); background: var(--card); line-height: 1.55; counter-increment: s; }
+  .ssv li::before { content: counter(s); grid-row: span 2; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 99px; background: #107c10; color: #fff; font-weight: 800; }
+  .ssv-w { font-size: .82rem; letter-spacing: .02em; color: var(--accent-deep); }
+</style>

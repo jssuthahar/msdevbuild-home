@@ -15,7 +15,7 @@ export function sdLearnCourse(d: SdDomain): LearnCourse {
     title: `${d.code} ${d.title}`,
     href: x,
     progressHref: `${x}learn/`,
-    learner: hubOf(d).href.startsWith('/ai/') ? { icon: '🌱', name: 'AI Starter' } : { icon: '🧭', name: 'System designer' },
+    learner: hubOf(d).href.startsWith('/security/') ? { icon: '🛡️', name: 'Defender' } : hubOf(d).href.startsWith('/ai/') ? { icon: '🌱', name: 'AI Starter' } : { icon: '🧭', name: 'System designer' },
     toolsTitle: hubOf(d).href.startsWith('/system-design/') ? 'Practice & playground' : 'Tools',
     toolsMeta: hubOf(d).href.startsWith('/system-design/') ? 'Playground, exam, certificate' : 'Dashboard and live tools',
     final: d.exam ? { href: `${x}exam/`, label: 'Exam' } : { href: `${x}learn/`, label: 'Dashboard' },

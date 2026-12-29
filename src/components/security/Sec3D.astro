@@ -1,0 +1,166 @@
+---
+/**
+ * 🧊 3D View (Security lessons): the same tab as in the Azure lessons, with numbered steps, actions,
+ * Auto play, Restart, Full screen and "Read this tour as text". The steps come from the lesson's own
+ * lab data (four attack steps, one defence each), the objects from data/security/scene3d.ts.
+ * The 3D engine loads only when the tab is on screen; on phones on the first tap.
+ */
+import { SCENE3D } from '../../data/security/scene3d';
+import type { SecLesson } from '../../data/security';
+import type { Station } from '../../lib/attack3d/scene';
+interface Props { l: SecLesson; lessonKey: string }
+const { l, lessonKey } = Astro.props;
+const S = SCENE3D[l.slug];
+if (!S) throw new Error(`scene3d.ts has no entry for ${l.slug}`);
+const stations: Station[] = l.lab.stages.map((s, i) => {
+  const d = l.lab.defences.find((x) => x.at === i + 1);
+  if (!d) throw new Error(`${l.slug}: attack step ${i + 1} has no defence`);
+  return { icon: s.icon, name: s.name, bad: s.text, shield: d.name, good: d.why, prop: S.props[i] };
+});
+const steps = [
+  { title: 'The whole attack', text: `The red ball is the attack. It starts at the attacker and passes ${stations.length} steps before it reaches you. Send it and watch.`, acts: [['go', '🚀 Send the attack', 'danger']] },
+  ...stations.map((s) => ({ title: s.name, text: `${s.bad} What stops it here: ${s.shield}.`, acts: [['none', 'What happens if… I do nothing?', 'danger'], ['shield', '🛡️ Raise the shield', 'ok']] })),
+  { title: 'All shields up', text: 'With several defences, one mistake is not the end. Send the attack, then let some shields fail.', acts: [['all', '🚀 Send the attack', 'ok'], ['first-fails', 'What happens if… the first shield fails?', ''], ['last-only', 'What happens if… only the last shield is up?', '']] },
+];
+---
+<figure class="d3" data-d3 data-lesson={lessonKey}>
+  <script type="application/json" set:html={JSON.stringify({ steps, stations, you: S.you }).replace(/</g, '\\u003c')} />
+  <div class="d3-head">
+    <span class="d3-badge" aria-hidden="true">3D</span>
+    <span class="min-w-0 flex-1"><b>{l.title}</b><small>{S.intro}</small></span>
+  </div>
+  <div class="d3-bar" role="group" aria-label="3D quick actions">
+    <button type="button" data-auto aria-pressed="false">▶ Auto play</button>
+    <button type="button" data-restart>↺ Restart</button>
+    <button type="button" data-full class="d3-full">⛶ Full screen</button>
+  </div>
+  <div class="d3-view" role="region" aria-label={`Interactive 3D scene: ${l.title}`}>
+    <div class="d3-labels" aria-hidden="true"></div>
+    <div class="d3-hud" role="status" hidden></div>
+    <p class="d3-hint">Drag to rotate</p>
+    <div class="d3-loading"><span class="d3-spin" aria-hidden="true"></span> Loading the 3D scene…</div>
+    <button type="button" class="d3-start">▶ Start the 3D simulation</button>
+  </div>
+  <div class="d3-panel">
+    <div class="d3-dots" role="group" aria-label="Steps">{steps.map((s, i) => <button type="button" class="d3-dot" aria-label={`Step ${i + 1}: ${s.title}`} title={s.title}>{i + 1}</button>)}</div>
+    <div aria-live="polite">
+      <p class="d3-title"><span class="d3-count">Step 1/{steps.length}</span> <span data-title>{steps[0].title}</span></p>
+      <p class="d3-text" data-text>{steps[0].text}</p>
+    </div>
+    <div class="d3-actions"></div>
+    <div class="d3-nav"><button type="button" class="d3-prev">❮ Back</button><button type="button" class="d3-next">Next ❯</button></div>
+  </div>
+  <details class="d3-script"><summary>Read this tour as text</summary><ol>{steps.map((s) => <li><b>{s.title}.</b> {s.text}</li>)}</ol></details>
+</figure>
+
+<script>
+  import { finishAct } from '../../lib/ai/acts';
+  import type { Station } from '../../lib/attack3d/scene';
+  type Step = { title: string; text: string; acts: [string, string, string][] };
+  type Ctl = { go(i: number): void; act(id: string, done?: (stopped: number) => void): void };
+  document.querySelectorAll<HTMLElement>('[data-d3]').forEach((fig) => {
+    const { steps, stations, you } = JSON.parse(fig.querySelector('script[type="application/json"]')!.textContent!) as { steps: Step[]; stations: Station[]; you: string };
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => fig.querySelector<T>(s)!;
+    const hud = $('.d3-hud'), dots = [...fig.querySelectorAll<HTMLButtonElement>('.d3-dot')], auto = $<HTMLButtonElement>('[data-auto]');
+    const last = steps.length - 1;
+    let cur = 0, ctl: Ctl | null = null, timer = 0;
+    const setHud = (t: string, tone = 'info') => { hud.hidden = !t; hud.textContent = t; hud.dataset.tone = tone; };
+    const act = (id: string) => {
+      if (!ctl) return;
+      ctl.act(id, () => { if (cur === last) finishAct(fig.dataset.lesson!, '3d-view', 15); });
+    };
+    const stop = () => { clearTimeout(timer); timer = 0; auto.textContent = '▶ Auto play'; auto.setAttribute('aria-pressed', 'false'); };
+    const go = (i: number) => {
+      cur = i;
+      const s = steps[i];
+      $('.d3-count').textContent = `Step ${i + 1}/${steps.length}`;
+      $('[data-title]').textContent = s.title;
+      $('[data-text]').textContent = s.text;
+      dots.forEach((d, k) => { d.setAttribute('aria-current', String(k === i)); if (k === i) d.classList.add('seen'); });
+      $<HTMLButtonElement>('.d3-prev').disabled = i === 0;
+      $('.d3-next').textContent = i === last ? '↺ Start again' : 'Next ❯';
+      $('.d3-actions').replaceChildren(...s.acts.map(([id, label, kind]) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: 'd3-act', textContent: label });
+        b.dataset.kind = kind; b.dataset.act = id;
+        b.addEventListener('click', () => { stop(); act(id); });
+        return b;
+      }));
+      $('.d3-hint').hidden = i > 0;
+      ctl?.go(i);
+    };
+    /** Auto play: show the step, run its main action, move on. */
+    const tick = () => {
+      act(cur > 0 && cur < last ? 'shield' : steps[cur].acts[0][0]);
+      timer = window.setTimeout(() => { if (cur === last) stop(); else { go(cur + 1); timer = window.setTimeout(tick, 2600); } }, cur === 0 ? 10500 : 5500);
+    };
+    const user = (i: number) => { stop(); go(i); };
+    $('.d3-prev').addEventListener('click', () => user(Math.max(0, cur - 1)));
+    $('.d3-next').addEventListener('click', () => user(cur === last ? 0 : cur + 1));
+    dots.forEach((d, i) => d.addEventListener('click', () => user(i)));
+    $('[data-restart]').addEventListener('click', () => user(0));
+    $('[data-full]').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen?.(); });
+    if (!document.fullscreenEnabled) $('[data-full]').hidden = true;
+
+    let started: Promise<void> | null = null;
+    const noGl = () => { fig.classList.add('d3-nogl'); $<HTMLDetailsElement>('.d3-script').open = true; };
+    const start = () => (started ??= (async () => {
+      fig.classList.remove('d3-tap');
+      try {
+        const lib = await import('../../lib/attack3d/scene');
+        if (!lib.webglOk()) return noGl();
+        ctl = lib.mount($('.d3-view'), $('.d3-labels'), stations, { label: you }, { hud: setHud });
+        fig.classList.add('d3-ready');
+        ctl.go(cur);
+      } catch { noGl(); }
+    })());
+    auto.addEventListener('click', async () => {
+      if (timer) return stop();
+      await start();
+      if (!ctl) return;
+      auto.textContent = '⏸ Pause'; auto.setAttribute('aria-pressed', 'true');
+      if (cur === last) go(0);
+      tick();
+    });
+    go(0);
+    const net = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (net?.saveData || matchMedia('(max-width: 640px)').matches) {
+      fig.classList.add('d3-tap');
+      $('.d3-start').addEventListener('click', start);
+    } else {
+      const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); start(); } });
+      io.observe(fig);
+    }
+  });
+</script>
+
+<style is:global>
+  .d3 { margin: 1rem 0 0; border: 1px solid var(--card-line); border-radius: 18px; overflow: hidden; background: var(--card); }
+  .d3:fullscreen { display: flex; flex-direction: column; overflow: auto; border-radius: 0; } .d3:fullscreen .d3-view { flex: 1 0 340px; height: auto; }
+  .d3-head { display: flex; gap: .75rem; align-items: center; padding: .8rem 1rem; border-bottom: 1px solid var(--card-line); }
+  .d3-head b, .d3-head small { display: block; line-height: 1.35; } .d3-head small { font-size: .9rem; color: var(--text-muted); }
+  .d3-badge { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 12px; background: #005a9e; color: #fff; font-weight: 800; font-size: .85rem; }
+  .d3-bar { display: flex; flex-wrap: wrap; gap: .5rem; padding: .6rem 1rem; }
+  .d3-bar button, .d3-act { border-radius: 999px; padding: .45rem .95rem; font-size: .9rem; font-weight: 600; border: 1.5px solid var(--card-line); background: var(--bg); }
+  .d3-bar button:hover, .d3-act:hover { border-color: var(--accent); } .d3-full { margin-left: auto; }
+  .d3-view { position: relative; height: clamp(320px, 50vw, 450px); background: radial-gradient(120% 90% at 50% 0%, #eaf4fd, #d4e6f6 60%, #c3dbf0); touch-action: pan-y; overflow: hidden; }
+  [data-theme='dark'] .d3-view { background: radial-gradient(120% 90% at 50% 0%, #17304d, #0f2238 60%, #0a1829); }
+  .d3-view canvas { display: block; width: 100% !important; height: 100% !important; cursor: grab; }
+  .d3-labels { position: absolute; inset: 0; pointer-events: none; }
+  .d3-label { position: absolute; left: 0; top: 0; max-width: 13rem; text-align: center; font: 600 12px/1.25 var(--font-sans); padding: 4px 9px; border-radius: 12px; background: rgb(255 255 255 / .95); color: #0b1020; box-shadow: 0 2px 8px rgb(0 40 80 / .2); }
+  .d3-label-strong { background: #005a9e; color: #fff; } .d3-label-ok { background: #0b6a0b; color: #fff; }
+  .d3-hud { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; max-width: 560px; padding: .6rem .85rem; border-radius: 12px; border-left: 5px solid #0078d4; font-size: .92rem; line-height: 1.4; background: #fff; color: #0b1020; box-shadow: 0 6px 20px rgb(0 40 80 / .2); }
+  .d3-hud[hidden] { display: none; } .d3-hud[data-tone='ok'] { border-color: #107c10; } .d3-hud[data-tone='bad'] { border-color: #c50f1f; }
+  .d3-hint { position: absolute; right: 10px; top: 8px; margin: 0; font-size: .78rem; color: #26364a; background: rgb(255 255 255 / .8); padding: 2px 8px; border-radius: 999px; }
+  .d3-hint[hidden] { display: none; }
+  .d3-loading { position: absolute; inset: 0; display: flex; gap: .6rem; align-items: center; justify-content: center; color: var(--text-muted); } .d3-ready .d3-loading, .d3-tap .d3-loading { display: none; }
+  .d3-spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #0078d4; border-right-color: transparent; animation: d3spin 1s linear infinite; } @keyframes d3spin { to { transform: rotate(360deg); } }
+  .d3-start { display: none; position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; padding: .8rem 1.4rem; border-radius: 999px; background: #107c10; color: #fff; font-weight: 700; } .d3-tap .d3-start { display: block; } .d3-tap .d3-hint { display: none; }
+  .d3-panel { display: grid; gap: .8rem; padding: .9rem 1rem 1rem; }
+  .d3-dots, .d3-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .d3-dot { width: 2rem; height: 2rem; border-radius: 999px; border: 2px solid var(--card-line); font-size: .85rem; font-weight: 700; color: var(--text-muted); background: var(--bg); } .d3-dot.seen { border-color: var(--accent); color: var(--accent); } .d3-dot[aria-current='true'] { background: #0067b8; border-color: #0067b8; color: #fff; }
+  .d3-title { margin: 0; font-size: 1.12rem; font-weight: 700; } .d3-count { font-size: .8rem; color: var(--accent); } .d3-text { margin: .3rem 0 0; line-height: 1.6; }
+  .d3-act[data-kind='ok'] { background: #107c10; border-color: #107c10; color: #fff; } .d3-act[data-kind='danger'] { background: #b3261e; border-color: #b3261e; color: #fff; }
+  .d3-nav { display: flex; justify-content: space-between; } .d3-nav button { border-radius: 999px; padding: .5rem 1.1rem; font-weight: 700; font-size: .92rem; border: 1.5px solid var(--card-line); } .d3-nav .d3-next { background: #0067b8; border-color: #0067b8; color: #fff; } .d3-nav button:disabled { opacity: .45; }
+  .d3-script { border-top: 1px solid var(--card-line); padding: .7rem 1rem; font-size: .95rem; } .d3-script summary { cursor: pointer; font-weight: 600; color: var(--accent); } .d3-script ol { margin: .5rem 0 0 1.2rem; list-style: decimal; display: grid; gap: .35rem; }
+  .d3-nogl .d3-view, .d3-nogl .d3-bar, .d3-nogl .d3-actions { display: none; }
+</style>

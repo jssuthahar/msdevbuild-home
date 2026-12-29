@@ -81,6 +81,8 @@ self.addEventListener('fetch', (e) => {
   if (KILL) return;
   const req = e.request;
   if (req.method !== 'GET') return;
+  // Video players ask for byte ranges; a cached full copy (200) fails in Safari, so the browser handles these.
+  if (req.headers.has('range')) return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/__/') || url.pathname === '/sw.js') return;
