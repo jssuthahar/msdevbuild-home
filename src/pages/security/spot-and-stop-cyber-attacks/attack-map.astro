@@ -1,0 +1,105 @@
+---
+/** SEC-101: every attack on one page, filter by where it arrives, search by word. Data: data/security/attack-map.ts. Prints as a poster. */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../components/python/Breadcrumbs.astro';
+import { SEC_COURSE as d } from '../../../data/security';
+import { ATTACK_MAP, WHERE } from '../../../data/security/attack-map';
+import { domainLessons } from '../../../data/system-design/mobile';
+import { sdLearnChrome } from '../../../lib/sysdesign/learn-course';
+import { breadcrumbSchema, abs } from '../../../lib/python/schema';
+const x = d.base!;
+const url = `${x}attack-map/`;
+const titles = Object.fromEntries(domainLessons(d).map((r) => [r.lesson.slug, r.lesson.title]));
+for (const a of ATTACK_MAP) if (a.lesson && !titles[a.lesson]) throw new Error(`attack-map.ts: no lesson "${a.lesson}"`);
+const crumbs = [{ name: 'Home', href: '/' }, { name: 'Security', href: '/security/' }, { name: d.code, href: x }, { name: 'Attack map', href: url }];
+const title = `Types of Cyber Attacks: ${ATTACK_MAP.length} on One Page`;
+const description = `${ATTACK_MAP.length} types of cyber attacks and scams on one page: how each one starts, the sign that gives it away, and how to avoid it. In plain words, free.`;
+const schema = [breadcrumbSchema(crumbs), {
+  '@type': 'WebPage', name: title, description, url: abs(url), isPartOf: { '@id': `${abs(x)}#course` },
+  mainEntity: { '@type': 'ItemList', numberOfItems: ATTACK_MAP.length, itemListElement: ATTACK_MAP.map((a, i) => ({ '@type': 'ListItem', position: i + 1, name: a.name, description: `${a.starts}. ${a.avoid}.` })) },
+}];
+---
+<BaseLayout title={title} description={description} schema={schema} learn={sdLearnChrome(d)}>
+  <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6" data-amp>
+    <Breadcrumbs items={crumbs} />
+    <h1 class="mt-3 text-[2rem] leading-tight font-bold tracking-tight sm:text-[2.4rem]">All attacks on one page</h1>
+    <p class="mt-2 max-w-3xl text-lg text-muted">{ATTACK_MAP.length} common attacks. For each one: how it starts, the sign that gives it away, and how to avoid it. New tricks appear all the time, but they still want the same things: a code, a tap, a payment or control.</p>
+    <div class="amp-tools" data-tools hidden>
+      <div class="amp-tabs" role="group" aria-label="Where does it arrive?">
+        <button type="button" data-w="" aria-pressed="true">All</button>
+        {WHERE.map((w) => <button type="button" data-w={w.id} aria-pressed="false"><span aria-hidden="true">{w.icon}</span> {w.name}</button>)}
+      </div>
+      <label class="amp-find"><span>Search</span><input type="search" placeholder="police, QR, job, photo…" data-q /></label>
+      <p class="amp-n" role="status" data-n></p>
+    </div>
+    {WHERE.map((w) => (
+      <section class="amp-sec" data-sec={w.id} aria-labelledby={`map-${w.id}`}>
+        <h2 id={`map-${w.id}`}><span aria-hidden="true">{w.icon}</span> {w.name}</h2>
+        <ul class="amp-grid">
+          {ATTACK_MAP.filter((a) => a.where === w.id).map((a) => (
+            <li data-card>
+              <h3><span aria-hidden="true">{a.icon}</span> {a.name}</h3>
+              <dl>
+                <dt>How it starts</dt><dd>{a.starts}.</dd>
+                <dt class="amp-s">The sign</dt><dd>{a.sign}.</dd>
+                <dt class="amp-g">How to avoid it</dt><dd>{a.avoid}.</dd>
+              </dl>
+              {a.lesson && <a href={`${x}${a.lesson}/`}>Lesson: {titles[a.lesson]}</a>}
+              {a.source && <a href={a.source.href} target="_blank" rel="noopener">{a.source.label}</a>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+    <p class="amp-end"><b>Remember one habit for all of them:</b> stop, end the contact, and check through an app or number you already trust.</p>
+    <p class="amp-btns"><a class="btn btn-accent" href={`${x}learn/`}>Go to the lessons ❯</a> <button type="button" class="btn btn-outline" data-print>🖨️ Print this page</button></p>
+  </div>
+</BaseLayout>
+<script>
+  const root = document.querySelector<HTMLElement>('[data-amp]')!;
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-w]')];
+  const q = root.querySelector<HTMLInputElement>('[data-q]')!;
+  const n = root.querySelector<HTMLElement>('[data-n]')!;
+  const secs = [...root.querySelectorAll<HTMLElement>('[data-sec]')];
+  let where = '';
+  const paint = () => {
+    const word = q.value.trim().toLowerCase();
+    let count = 0;
+    secs.forEach((s) => {
+      let here = 0;
+      s.querySelectorAll<HTMLElement>('[data-card]').forEach((c) => {
+        const ok = (!where || s.dataset.sec === where) && (!word || c.textContent!.toLowerCase().includes(word));
+        c.hidden = !ok;
+        if (ok) here++;
+      });
+      s.hidden = !here;
+      count += here;
+    });
+    n.textContent = count ? `${count} attack${count === 1 ? '' : 's'}` : 'Nothing found. Try another word, or choose All.';
+  };
+  root.querySelector<HTMLElement>('[data-tools]')!.hidden = false;
+  tabs.forEach((t) => t.addEventListener('click', () => { where = t.dataset.w!; tabs.forEach((o) => o.setAttribute('aria-pressed', String(o === t))); paint(); }));
+  q.addEventListener('input', paint);
+  root.querySelector('[data-print]')!.addEventListener('click', () => window.print());
+  paint();
+</script>
+<style>
+  [hidden] { display: none !important; }
+  .amp-tools { display: grid; gap: .8rem; margin-top: 1.4rem; }
+  .amp-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .amp-tabs button { min-height: 2.75rem; padding: .4rem 1rem; border-radius: 999px; border: 2px solid var(--card-line); background: var(--card); color: inherit; font-weight: 700; cursor: pointer; }
+  .amp-tabs button[aria-pressed='true'] { background: #0063b1; border-color: #0063b1; color: #fff; }
+  .amp-tabs button:focus-visible, .amp-find input:focus-visible { outline: 3px solid #0078d4; outline-offset: 2px; }
+  .amp-find { display: flex; align-items: center; gap: .7rem; font-weight: 700; }
+  .amp-find input { flex: 1; min-width: 0; max-width: 24rem; min-height: 2.75rem; padding: .4rem 1rem; border-radius: 12px; border: 2px solid var(--card-line); background: var(--card); color: inherit; font: inherit; font-weight: 400; }
+  .amp-n { margin: 0; font-weight: 600; min-height: 1.5rem; }
+  .amp-sec { margin-top: 1.6rem; } .amp-sec h2 { font-size: 1.4rem; font-weight: 700; }
+  .amp-grid { display: grid; gap: .9rem; margin: .8rem 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+  .amp-grid li { display: flex; flex-direction: column; gap: .5rem; padding: 1.1rem; border-radius: 16px; border: 1px solid var(--card-line); background: var(--card); break-inside: avoid; }
+  .amp-grid h3 { font-size: 1.08rem; font-weight: 700; line-height: 1.35; }
+  .amp-grid dl { margin: 0; line-height: 1.5; } .amp-grid dt { margin-top: .5rem; font-size: .82rem; font-weight: 700; color: var(--accent-deep); } .amp-grid dd { margin: 0; }
+  .amp-grid a { margin-top: auto; padding-top: .5rem; color: var(--accent-deep); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .amp-end { margin-top: 2rem; padding: 1rem 1.2rem; border-radius: 14px; border-left: 5px solid #107c10; background: var(--pastel-green); line-height: 1.55; }
+  .amp-btns { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.2rem; }
+  @media print { .amp-tools, .amp-btns { display: none !important; } .amp-grid { grid-template-columns: repeat(3, 1fr); gap: .4rem; } .amp-grid li { padding: .5rem; font-size: .72rem; } }
+</style>

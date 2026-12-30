@@ -1,0 +1,22 @@
+---
+/**
+ * Only inside the installed app: a small row under the header to move between the MSDEVBUILD
+ * sites (an app has no address bar). <html data-app> is set before first paint in BaseLayout.
+ */
+import { APP_SITES } from '../data/app-sites';
+const path = Astro.url.pathname;
+const items = [...APP_SITES.filter((s) => s.strip), { label: 'All', icon: '▦', href: '/app/' }];
+---
+<nav class="app-switch" aria-label="MSDEVBUILD sites">
+  {items.map((s) => (
+    <a href={s.href} aria-current={path === s.href ? 'page' : undefined}><span aria-hidden="true">{s.icon}</span> {s.label}</a>
+  ))}
+</nav>
+<style>
+  .app-switch { display: none; }
+  :global(html[data-app]) .app-switch { display: flex; gap: .4rem; justify-content: center; padding: .5rem .75rem; border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
+  .app-switch a { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.75rem; padding: 0 .8rem; border-radius: 999px; font-size: .88rem; font-weight: 650; color: var(--text); text-decoration: none; white-space: nowrap; }
+  .app-switch a:hover { background: var(--accent-soft); }
+  .app-switch a[aria-current='page'] { background: var(--accent); color: #fff; }
+  @media (max-width: 420px) { .app-switch a { flex: 1; padding: 0 .3rem; } }
+</style>

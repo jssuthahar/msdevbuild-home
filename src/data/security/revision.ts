@@ -37,6 +37,10 @@ export const REVISION: Record<string, Revision> = {
     terms: [['QR code', 'A web address that a camera can read and people cannot.'], ['Quishing', 'Phishing with a QR code.'], ['Web address (domain)', 'The name before the first slash. It shows who owns the page.']],
     quick: [['What do you do before you scan?', 'Look and touch: is there a sticker on top?'], ['What do you do after you scan?', 'Read the address before you open it.'], ['Which part of the address counts?', 'The name before the first slash.'], ['What is safer for parking?', 'The official app, or the machine.'], ['Why do attackers send QR codes by email?', 'You leave the work computer and use your phone, where fewer checks run.']],
   },
+  'digital-arrest-scam': {
+    terms: [['Digital arrest', 'A scam: false police keep you on a video call until you pay.'], ['Impersonation', 'Pretending to be a person or office you trust.'], ['Isolation', 'Keeping you away from people who could warn you.'], ['Recall', 'Asking the bank to stop or return a transfer.']],
+    quick: [['Do real police arrest people by video call?', 'No.'], ['Which sentence is the strongest sign?', '“Tell nobody.”'], ['What do you say?', '“I will hang up now and call the station myself.”'], ['Does a badge on camera prove anything?', 'No. Costumes, papers and even faces can be faked.'], ['You paid. Who do you call first?', 'Your bank, then your country’s fraud line.']],
+  },
   'fake-captcha-attack': {
     terms: [['CAPTCHA', 'A small test that checks you are a person.'], ['Clipboard', 'The place where copied text waits until you paste it.'], ['Infostealer', 'A program that takes saved passwords and open logins.'], ['Session cookie', 'The proof that you are already signed in.']],
     quick: [['What does a real CAPTCHA never ask?', 'To paste something into Run or Terminal.'], ['How does the command get into your clipboard?', 'The page copies it when you click.'], ['Why are open logins so valuable?', 'They can let him in without a password or a code.'], ['You pressed Enter. What first?', 'Disconnect from the internet.'], ['Which device do you change passwords on?', 'A different, clean one.']],
@@ -44,6 +48,26 @@ export const REVISION: Record<string, Revision> = {
   'fake-ai-extension': {
     terms: [['Extension', 'A small program that lives in your browser.'], ['Permission', 'What the extension is allowed to see and change.'], ['Publisher', 'The company or person who made it.']],
     quick: [['Which permission is the biggest warning?', '“Read and change all your data on all websites”.'], ['Where do you start when you want an AI tool?', 'On the maker’s own website.'], ['Is everything in the official store safe?', 'No. Copies and sold extensions still get in.'], ['What do you never paste into an AI chat?', 'Passwords, customer names or bank data.'], ['How often do you review your extensions?', 'Every month.']],
+  },
+  'job-task-scam': {
+    terms: [['Task scam', 'A false job: small payments first, then you must deposit money.'], ['Deposit', 'Your own money that you pay in. This is the attack.'], ['Money mule', 'A person whose account passes on stolen money.']],
+    quick: [['Why is the first payment real?', 'It is bait. It buys your trust.'], ['When do you leave, at the latest?', 'When they ask for a deposit.'], ['Is the balance on the page real?', 'No. They typed the number.'], ['How do you check an offer?', 'On the company’s own website.'], ['“Pay tax to withdraw.” What do you do?', 'Stop paying, call the bank, report it.']],
+  },
+  'investment-love-scam': {
+    terms: [['Romance scam', 'False love that ends with a request for money.'], ['Relationship investment scam', 'A false friend leads you to a false trading app.'], ['Regulator', 'The office that decides who may offer investments.']],
+    quick: [['Why does it take weeks?', 'Trust brings more money than speed.'], ['What does a small withdrawal prove?', 'Nothing. It is bait.'], ['Where do you check a platform?', 'At your country’s financial regulator.'], ['Which rule covers it all?', 'Never met? Never send money.'], ['What do you say to a victim?', '“I am glad you told me.”']],
+  },
+  'ai-voice-video-scam': {
+    terms: [['Voice cloning', 'AI copies a voice from a recording.'], ['Deepfake', 'A picture, voice or video that AI made to look real.'], ['Family word', 'A secret word that proves it is really you.']],
+    quick: [['Can you hear the difference?', 'Often not. Do not try.'], ['What is the best check?', 'Hang up and call the saved number.'], ['What makes a good family word?', 'Two odd words that are not online.'], ['Does a video call prove it?', 'No. Faces can be copied too.'], ['“Guess who this is!” What do you say?', 'No name. “Tell me your name, and I will call you back.”']],
+  },
+  'loan-app-photo-blackmail': {
+    terms: [['Blackmail', 'A demand for money with a threat.'], ['Sextortion', 'Blackmail with private pictures, real or false.'], ['Hash', 'A digital fingerprint of a picture. It cannot be turned back into the picture.']],
+    quick: [['Do you pay?', 'No. It invites the next demand.'], ['What do you do before you block?', 'Take screenshots.'], ['Free help for pictures from under 18?', 'takeitdown.ncmec.org'], ['Free help for adults?', 'stopncii.org'], ['May a loan app read your photos?', 'Google Play does not allow it. Treat it as a warning.']],
+  },
+  'browser-hijack': {
+    terms: [['Browser hijack', 'Your start page, search or notifications were changed without a clear question.'], ['Notification permission', 'A website may write to your screen, even when it is closed.'], ['Unwanted program', 'An extra that arrives with a free download.']],
+    quick: [['Can a website scan for viruses?', 'No. It is an advert.'], ['What is the cleaning order?', 'Notifications, extensions, programs, reset.'], ['Why is the reset last?', 'Otherwise the program changes it again.'], ['Which install choice shows the extras?', '“Custom”.'], ['How do you leave a full-screen warning?', 'Press Esc or close the browser.']],
   },
   'device-code-phishing': {
     terms: [['Device code flow', 'A sign-in for devices without a good keyboard: you enter their code on another device.'], ['Session', 'The time you stay signed in, without a new password.'], ['Conditional Access', 'Rules in Microsoft Entra ID that decide who may sign in, and how.']],

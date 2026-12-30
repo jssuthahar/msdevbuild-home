@@ -1,0 +1,122 @@
+---
+/**
+ * /app/: the one MSDEVBUILD app.
+ *   In a browser            the install page. Every Install button on azure.msdevbuild.com and
+ *                           blog.msdevbuild.com leads here (?from=azure|blog), because a browser
+ *                           can only install the site it is showing.
+ *   In the installed app    the launcher: a tile for every MSDEVBUILD site and section.
+ * The Install button is handled by src/components/InstallApp.astro ([data-install]).
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { APP_SITES } from '../data/app-sites';
+
+const steps = [
+  { id: 'android', icon: '🤖', name: 'Android phone or tablet', list: ['Open this page in <b>Chrome</b>', 'Tap the menu <b>⋮</b> at the top right', 'Tap <b>Install app</b> or <b>Add to Home screen</b>'] },
+  { id: 'ios', icon: '📱', name: 'iPhone or iPad', list: ['Open this page in <b>Safari</b>', 'Tap <b>Share</b> (no Share button? tap <b>•••</b> first)', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>'] },
+  { id: 'desktop', icon: '💻', name: 'Windows, Mac or Chromebook', list: ['Open this page in <b>Chrome</b> or <b>Edge</b>', 'Click the install icon in the address bar', 'Click <b>Install</b>'] },
+];
+const faqs = [
+  { q: 'Do I need a separate app for Azure and the blog?', a: 'No. This one app opens the main site, the Azure courses and the blog. On a phone, Azure and the blog may open on top of the app with a small bar; close it to come back.' },
+  { q: 'Is it free?', a: 'Yes. It is the same free website with its own icon. There is no app store, no account and no payment.' },
+  { q: 'I already installed the Azure or blog app. What now?', a: 'It keeps working. You can keep it, or remove it and use this one app for everything.' },
+  { q: 'Does it work offline?', a: 'Pages you opened on the main site stay readable. To save a whole Azure course, open Azure and use “Save for offline” there.' },
+  { q: 'How do I remove it?', a: 'Like any other app: press and hold the icon and choose remove or uninstall. On a computer, use the menu in the app window.' },
+];
+const schema = [{ '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }];
+---
+<BaseLayout
+  title="Install the App: One App for Every Course"
+  description="Install MSDEVBUILD once on Android, iPhone, iPad, Windows or Mac and open every site from one icon: Azure courses, the blog, Python, AI and security. Free."
+  schema={schema}
+>
+  <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+    <section class="in-browser hero">
+      <img src="/icon-192.png" alt="" width="88" height="88" class="hero-ic" />
+      <h1 class="display text-3xl sm:text-4xl">One app for all of MSDEVBUILD</h1>
+      <p class="hero-s text-muted"><span data-from hidden></span> Install once. Azure courses, the blog, Python, AI and security all open from one icon.</p>
+      <button type="button" class="btn btn-primary hero-btn" data-install>📲 Install the app</button>
+      <p class="hero-note text-muted" data-app-note role="status">Free. No app store and no account.</p>
+    </section>
+
+    <section aria-labelledby="inside">
+      <h2 id="inside" class="display text-2xl"><span class="in-browser">What you get inside</span><span class="in-app">Where do you want to go?</span></h2>
+      <div class="app-tiles">
+        {APP_SITES.map((s) => (
+          <a class="app-tile" href={s.href}>
+            <span class="tile-ic" aria-hidden="true">{s.icon}</span>
+            <span><b>{s.label}</b><span class="tile-d">{s.desc}</span></span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section id="how" class="in-browser sec" aria-labelledby="how-h">
+      <h2 id="how-h" class="display text-2xl">Install it yourself in three steps</h2>
+      <p class="mt-2 text-muted">Opened this from WhatsApp, LinkedIn or Facebook? Open it in Chrome or Safari first; those apps cannot install.</p>
+      <div class="hows">
+        {steps.map((d) => (
+          <div class="how" data-how={d.id}>
+            <h3><span aria-hidden="true">{d.icon}</span> {d.name}</h3>
+            <ol>{d.list.map((s) => <li set:html={s} />)}</ol>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="in-browser sec" aria-labelledby="faq-h">
+      <h2 id="faq-h" class="display text-2xl">Questions</h2>
+      <div class="faqs">{faqs.map((f) => <details><summary>{f.q}</summary><p class="text-muted">{f.a}</p></details>)}</div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  const root = document.documentElement;
+  const note = document.querySelector<HTMLElement>('[data-app-note]')!;
+  const btn = document.querySelector<HTMLButtonElement>('.hero-btn')!;
+  const from = new URLSearchParams(location.search).get('from');
+  const el = document.querySelector<HTMLElement>('[data-from]')!;
+  if (from === 'azure' || from === 'blog') { el.textContent = from === 'azure' ? 'The Azure courses are part of this app.' : 'The blog is part of this app.'; el.hidden = false; }
+
+  // This device's steps come first and stand out.
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const mine = document.querySelector<HTMLElement>(`[data-how="${ios ? 'ios' : /android/i.test(navigator.userAgent) ? 'android' : 'desktop'}"]`)!;
+  mine.classList.add('mine');
+  mine.parentElement!.prepend(mine);
+
+  const showSteps = () => document.getElementById('how')!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  // Sent by InstallApp when Install was tapped but this browser has no install window (yet).
+  addEventListener('msdb-install-manual', () => {
+    note.textContent = 'Your browser did not offer a one-tap install. Already installed? Open MSDEVBUILD from your home screen. If not, follow the steps below.';
+    showSteps();
+  });
+  addEventListener('appinstalled', () => { btn.hidden = true; note.textContent = '✅ Installed. Open MSDEVBUILD from your home screen, Start menu or Dock.'; });
+  if (location.hash === '#how' && !('app' in root.dataset)) showSteps();
+</script>
+
+<style>
+  .in-app { display: none; }
+  :global(html[data-app]) .in-app { display: inline; }
+  :global(html[data-app]) .in-browser { display: none; }
+  .hero { display: grid; justify-items: center; gap: .9rem; margin-bottom: 2.5rem; text-align: center; }
+  .hero-ic { border-radius: 22%; box-shadow: 0 18px 40px -16px rgb(0 60 130 / .6); }
+  .hero-s { max-width: 36rem; font-size: 1.08rem; line-height: 1.6; }
+  .hero-btn { min-height: 3.25rem; padding-inline: 2rem; font-size: 1.08rem; }
+  .hero-btn[hidden] { display: none; }
+  .hero-note { max-width: 34rem; font-size: .9rem; }
+  .app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .8rem; margin-top: 1rem; }
+  .app-tile { display: flex; align-items: center; gap: .9rem; padding: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--bg); color: var(--text); text-decoration: none; }
+  .app-tile:hover { border-color: var(--accent); }
+  .tile-ic { display: grid; flex: none; place-items: center; width: 3rem; height: 3rem; border-radius: .9rem; background: var(--accent-soft); font-size: 1.5rem; }
+  .tile-d { display: block; margin-top: .1rem; font-size: .84rem; line-height: 1.4; color: var(--text-muted); }
+  .sec { margin-top: 2.75rem; scroll-margin-top: 5rem; }
+  .hows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .8rem; margin-top: 1rem; }
+  .how { padding: 1.1rem; border: 1px solid var(--border); border-radius: 1rem; }
+  .how.mine { border: 2px solid var(--accent); background: var(--accent-soft); }
+  .how h3 { font-weight: 700; }
+  .how ol { display: grid; gap: .45rem; margin-top: .6rem; padding-left: 1.2rem; list-style: decimal; line-height: 1.5; }
+  .faqs { display: grid; gap: .6rem; margin-top: 1rem; }
+  .faqs details { padding: .9rem 1.1rem; border: 1px solid var(--border); border-radius: .9rem; }
+  .faqs summary { cursor: pointer; font-weight: 650; }
+  .faqs p { margin-top: .5rem; line-height: 1.6; }
+</style>

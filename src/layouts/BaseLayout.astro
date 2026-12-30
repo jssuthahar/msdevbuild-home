@@ -6,6 +6,7 @@ import { BRAND, SOCIAL, ENTITY, orgNode } from '@msdevbuild/config';
 import Header, { type LearnChrome } from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import InstallApp from '../components/InstallApp.astro';
+import AppSwitch from '../components/AppSwitch.astro';
 import AskNimbus from '../components/AskNimbus.astro';
 import AdsHead from '../components/AdsHead.astro';
 import { SITE } from '../config';
@@ -93,6 +94,8 @@ const graph = {
     <!-- Theme before first paint: no flash of the wrong theme. -->
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light'; } catch (e) {}
+      // Running as the installed app: shows the app's own parts (AppSwitch, /app/ launcher).
+      try { if (navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: minimal-ui)').matches) document.documentElement.dataset.app = ''; } catch (e) {}
       // Reading settings from the lesson toolbar (shared ReadingSettings): applied before paint.
       try { var r = JSON.parse(localStorage.getItem('msdb-reading-v1') || '{}'), d = document.documentElement.dataset; if (r.size) d.readSize = r.size; if (r.lh) d.readLh = r.lh; if (r.font) d.readFont = r.font; } catch (e) {}
     </script>
@@ -102,6 +105,7 @@ const graph = {
     <!-- Promotions, feature switches and the bell's announcements from admin.msdevbuild.com. -->
     <SiteEngage site={SITE.id} />
     <Header wide={wide || !!learn} learn={learn} />
+    {!learn && <AppSwitch />}
     <main id="main" class="flex-1">
       <slot />
     </main>

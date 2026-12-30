@@ -192,6 +192,93 @@
     },
   };
 
+  /* 8b. The false inspector, and one friend */
+  SC['sec-digital-arrest-scam'] = {
+    dur: 9, width: 400,
+    label: 'A false inspector on a phone screen orders you to tell nobody and to pay. A friend comes to you, you turn the phone off, and the costume is only a costume.',
+    draw(g, S) {
+      const T = on(S, this.dur), talk = hold(T, 0.4, 0.9, 3.6, 4.1), off = hold(T, 5.4, 5.9, 8.0, 8.7), k = T < 0 ? 0 : seg(T, 3.2, 4.6) * (1 - seg(T, 8.2, 8.9));
+      rr(g, -56, -150, 92, 118, 8); inkFill(g, '#111827', 1.4); rr(g, -50, -142, 80, 102, 4); inkFill(g, off > 0.5 ? '#334155' : '#e0e7ff', 0.8);
+      if (off > 0.5) text(g, 'call ended', -10, -88, 9.5, '#fff');
+      else { circle(g, -10, -100, 12); inkFill(g, '#fecaca', 1.3); rr(g, -26, -121, 32, 9, 3); inkFill(g, '#1e3a8a', 1.2); rr(g, -30, -84, 40, 32, 5); inkFill(g, '#1e3a8a', 1.3); circle(g, 0, -72, 3.4); inkFill(g, YEL, 1); text(g, '“Inspector”', -10, -44, 8.5, C.ink); }
+      line(g, [[-10, -32], [-10, 0]], C.umber, 3); line(g, [[-32, 0], [12, 0]], C.umber, 3);
+      who(g, S, -132, 1, null, [38, -92], hold(T, 4.9, 5.4, 6.2, 6.9));
+      faded(g, k, () => who(g, S, 168 - k * 64, -1, HELP, [32, -100], hold(T, 4.4, 4.8, 6.6, 7.2)));
+      bad(g, -8, -172, 'tell nobody, and pay!', talk); faded(g, hold(T, 4.2, 4.6, 6.0, 6.5), () => pill(g, 112, -156, 'police? on video? never', YEL, C.ink, 9)); good(g, -20, -172, 'I hang up and call them myself', off);
+    },
+  };
+
+  /* 8c. The coin changes direction */
+  SC['sec-job-task-scam'] = {
+    dur: 9, width: 400,
+    label: 'A friendly recruiter gives you one small coin. Then he asks for a big bag of your money. You keep the bag and close it: a job pays you, you never pay a job.',
+    draw(g, S) {
+      const T = on(S, this.dur), give = T < 0 ? 0 : seg(T, 0.8, 2.0), ask = hold(T, 2.8, 3.3, 5.0, 5.5), no = hold(T, 5.2, 5.8, 8.0, 8.7);
+      table(g, 0, 90, 40); text(g, 'online job', 0, -16, 9.5, C.umber);
+      if (T >= 0.8 && T < 8.3) dot(g, [64 - give * 146, -66 - Math.sin(give * 3.1) * 40], '#fde047', 7);
+      const pull = ask * 26; rr(g, -92 + pull, -46, 36, 40, 9); inkFill(g, no > 0.5 ? GRN : '#e7d3b1', 1.5); text(g, 'mine', -74 + pull, -22, 9, C.ink);
+      who(g, S, -134, 1, null, [38, -70], no); who(g, S, 122, -1, BAD, [40, -80], T < 0 ? 0 : Math.max(hold(T, 0.3, 0.7, 1.6, 2.2), ask));
+      faded(g, hold(T, 0.5, 0.9, 2.3, 2.7), () => pill(g, 96, -156, '“Here, 12.00 for you!”', YEL, C.ink, 9));
+      bad(g, 92, -156, '“Now deposit 200”', ask); good(g, -84, -156, 'I never pay to work', no);
+    },
+  };
+
+  /* 8d. The mask */
+  SC['sec-investment-love-scam'] = {
+    dur: 9, width: 400,
+    label: 'Someone behind a smiling mask sends you hearts for weeks and then asks for your savings. You ask to meet, the mask falls, and you keep your money.',
+    draw(g, S) {
+      const T = on(S, this.dur), ask = hold(T, 3.0, 3.5, 4.6, 5.0), meet = hold(T, 4.8, 5.3, 6.3, 6.8), fall = T < 0 ? 0 : seg(T, 5.6, 6.5) * (1 - seg(T, 8.3, 8.9));
+      who(g, S, 112, -1, BAD, [38, -84], T < 0 ? 0 : Math.max(hold(T, 0.2, 0.6, 2.6, 3.0), ask)); who(g, S, -118, 1, null, [36, -92], meet);
+      const my = -106 + fall * 88, mx = 100 - fall * 22; circle(g, mx, my, 17); inkFill(g, '#fce7f3', 1.5); circle(g, mx - 6, my - 4, 1.8); inkFill(g, C.ink, 0.5); circle(g, mx + 5, my - 4, 1.8); inkFill(g, C.ink, 0.5); g.beginPath(); g.arc(mx, my + 1, 7, 0.2, Math.PI - 0.2); g.lineWidth = 1.6; g.strokeStyle = C.ink; g.stroke();
+      if (T >= 0) [0.3, 1.1, 1.9].forEach((t) => { const k = seg(T, t, t + 1.1); if (k > 0 && k < 1) text(g, '♥', 74 - k * 164, -96 - Math.sin(k * 3.1) * 36, 18, '#db2777'); });
+      bad(g, 92, -168, '“Invest with my uncle”', ask); faded(g, meet, () => pill(g, -100, -156, 'Let us meet first', YEL, C.ink, 9)); good(g, -30, -168, 'never met, never pay', hold(T, 6.5, 7.0, 8.2, 8.8));
+    },
+  };
+
+  /* 8e. The voice machine */
+  SC['sec-ai-voice-video-scam'] = {
+    dur: 9, width: 400,
+    label: 'A machine speaks with the voice of your child and asks for money. You hang up and call the saved number. Your real child answers from the bus stop.',
+    draw(g, S) {
+      const T = on(S, this.dur), lie = hold(T, 0.6, 1.1, 3.4, 3.9), call = hold(T, 4.2, 4.7, 7.8, 8.4), ans = hold(T, 5.4, 5.9, 8.0, 8.7);
+      rr(g, -182, -78, 70, 78, 6); inkFill(g, '#cbd5e1', 1.5); circle(g, -147, -50, 15); inkFill(g, lie > 0.5 ? RED : '#f1f5f9', 1.4); circle(g, -147, -50, 5); inkFill(g, C.ink, 1); text(g, 'AI voice', -147, -16, 9, C.ink);
+      waves(g, -147, -74, 3, lie, '#dc2626');
+      who(g, S, -20, T >= 0 && T > 4 && T < 8.4 ? 1 : -1, null, [15, -98], Math.max(lie * 0.9, call));
+      const st = 176; line(g, [[st, 0], [st, -120]], '#64748b', 2.6); box(g, st, -128, 34, 20, 'BUS', BLU, 9);
+      who(g, S, 122, -1, HELP, [15, -98], ans); if (T >= 0) line(g, [[6, -108], [104, -108]], call > 0.5 ? '#16a34a' : 'rgba(0,0,0,0)', 1.8);
+      bad(g, -112, -160, '“Mum, I need money!”', lie); faded(g, call * (1 - ans), () => pill(g, -10, -160, 'I call the saved number', YEL, C.ink, 9)); good(g, 86, -160, '“Hi Mum, all fine”', ans);
+    },
+  };
+
+  /* 8f. The heavy secret */
+  SC['sec-loan-app-photo-blackmail'] = {
+    dur: 9, width: 400,
+    label: 'A heavy block with the word secret presses on you while a blackmailer demands money. A friend comes and carries it with you. The block becomes small, and the blackmailer goes away.',
+    draw(g, S) {
+      const T = on(S, this.dur), press = hold(T, 0.4, 0.9, 3.4, 4.0), k = T < 0 ? 0 : seg(T, 3.4, 4.8) * (1 - seg(T, 8.4, 9)), small = T < 0 ? 0 : seg(T, 4.8, 6.0) * (1 - seg(T, 8.4, 9));
+      const w = 92 - small * 48, h = 46 - small * 22, y = -150 + press * 5; box(g, -20, y - (46 - h) / 2 + small * 8, w, h, small > 0.6 ? '' : 'my secret', small > 0.6 ? GRN : '#d6d3d1', 10);
+      who(g, S, -40, 1, null, [22, -122], 1); faded(g, k, () => who(g, S, -160 + k * 148 + 26, -1, HELP, [22, -122], small));
+      const away = small; faded(g, 1 - away, () => who(g, S, 140 + away * 40, -1, BAD, [40, -86], press));
+      bad(g, 126, -160, '“Pay, or all see it!”', press); good(g, 112, -150, 'told a friend. Not paying.', hold(T, 5.8, 6.3, 8.1, 8.7));
+    },
+  };
+
+  /* 8g. Pull the plug */
+  SC['sec-browser-hijack'] = {
+    dur: 9, width: 400,
+    label: 'A computer screen fills with false virus warnings. You close one and two more appear. Then you pull the plug with the name Allow, and the screen is clean.',
+    draw(g, S) {
+      const T = on(S, this.dur), pull = T < 0 ? 0 : seg(T, 5.0, 6.0) * (1 - seg(T, 8.4, 9)), n = T < 0 ? 2 : pull > 0.6 ? 0 : Math.min(7, 1 + Math.floor(Math.max(0, T - 0.3) * 1.7));
+      rr(g, -40, -166, 160, 112, 7); inkFill(g, '#111827', 1.5); rr(g, -33, -159, 146, 98, 3); inkFill(g, pull > 0.6 ? '#ecfdf5' : '#f8fafc', 0.8); line(g, [[40, -54], [40, -30]], '#475569', 6); table(g, 40, 150, 30);
+      if (pull > 0.6) { tickBadge(g, 40, -116, 1, 16); text(g, 'my start page', 40, -80, 9.5, C.greenInk); }
+      for (let i = 0; i < n; i++) box(g, -2 + ((i * 47) % 88), -144 + ((i * 29) % 70), 52, 18, i % 2 ? 'virus!' : 'clean now', i % 2 ? RED : YEL, 8);
+      const px = -58 - pull * 30; line(g, [[-40, -84], [px + 12, -84]], pull > 0.5 ? 'rgba(0,0,0,0)' : '#475569', 3); box(g, px, -84, 38, 18, 'Allow', pull > 0.5 ? '#e5e7eb' : YEL, 9);
+      who(g, S, -130, 1, null, [40 - pull * 8, -84], T < 0 ? 0 : Math.max(hold(T, 1.4, 1.8, 2.4, 2.8), hold(T, 4.3, 4.9, 8.0, 8.6)));
+      bad(g, -122, -152, 'close one, two more come', hold(T, 1.6, 2.1, 4.2, 4.7)); good(g, -122, -152, 'I removed the cause', hold(T, 6.0, 6.5, 8.1, 8.7));
+    },
+  };
+
   /* 9. A real check stays in the page */
   SC['sec-fake-captcha-attack'] = {
     dur: 8.4, width: 400,

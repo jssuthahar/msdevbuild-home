@@ -22,7 +22,7 @@ const SHELL = 'msdb-shell-' + VERSION;
 const PAGES = 'msdb-pages-' + VERSION;
 const ASSETS = 'msdb-assets-v1';
 const STATIC = 'msdb-static-' + VERSION;
-const PRECACHE = ['/', '/offline/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.svg'];
+const PRECACHE = ['/', '/app/', '/offline/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.svg'];
 const MAX_PAGES = 40;
 
 self.addEventListener('install', (e) => {

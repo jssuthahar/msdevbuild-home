@@ -16,7 +16,7 @@ const faq = [
   { q: 'I think I was hacked. What now?', a: 'Freeze your cards first, then take back your email from a clean device and sign out everywhere. The lesson “Hacked? The first 30 minutes” shows every step.' },
 ];
 const schema = [breadcrumbSchema(crumbs), { '@type': 'CollectionPage', name: 'Security courses', description, url: abs(S.href), hasPart: [{ '@type': 'Course', '@id': `${abs(C.base!)}#course`, name: `${C.code} ${C.title}`, description: C.line, url: abs(C.base!) }] }, faqSchema(faq)];
-const ICON: Record<string, string> = { start: '🧭', phone: '📱', money: '💳', computer: '💻', work: '🏢', response: '🆘' };
+const ICON: Record<string, string> = { people: '👥', start: '🧭', phone: '📱', money: '💳', computer: '💻', work: '🏢', response: '🆘' };
 ---
 <BaseLayout title={title} description={description} schema={schema} image={C.page!.og!.image} imageAlt={C.page!.og!.alt}>
   <section class="mx-auto max-w-6xl px-4 pt-10 pb-4 sm:px-6">
@@ -33,6 +33,7 @@ const ICON: Record<string, string> = { start: '🧭', phone: '📱', money: '�
 
   <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6" aria-labelledby="ways-h">
     <h2 id="ways-h" class="text-2xl font-bold">The different ways attacks reach you</h2>
+    <p class="mt-2"><a class="sh-map" href={`${C.base}attack-map/`}>🗺️ See all attacks on one page</a></p>
     <ul class="sh-grid">
       {C.modules.map((m) => (
         <li>
@@ -57,6 +58,7 @@ const ICON: Record<string, string> = { start: '🧭', phone: '📱', money: '�
 </BaseLayout>
 
 <style>
+  .sh-map { color: var(--accent-deep); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
   .sh-course { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem; margin-top: 1.6rem; padding: 1.4rem; border-radius: 22px; color: #fff; background: radial-gradient(30rem 14rem at 100% 0%, rgb(0 183 195 / .4), transparent 70%), linear-gradient(135deg, #0b2a4a, #0b1526); }
   .sh-course > span:nth-child(2) { flex-basis: 16rem; }
   .sh-course small, .sh-course b, .sh-course b + span { display: block; } .sh-course small { font-weight: 700; color: #8fe3f0; } .sh-course b { font-size: 1.5rem; line-height: 1.25; } .sh-course b + span { margin-top: .25rem; color: #dbe7f5; }

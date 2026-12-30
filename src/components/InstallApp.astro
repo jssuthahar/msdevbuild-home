@@ -6,7 +6,10 @@
  *                             small card once someone is engaged (2nd page or 25 s), never in
  *                             the installed app, hidden for 30 days after "Not now"
  *   iPhone / iPad (Safari)    no prompt exists there: a sheet with the two Add to Home Screen steps
- *   Any [data-install] link   opens whichever applies (footer "Install the app")
+ *   Any [data-install] link   opens whichever applies (footer "Install the app", /app/)
+ *   No prompt in this browser the steps on /app/#how
+ *   In the installed app      links to Azure and the blog carry ?source=msdb-app, so those
+ *                             sites stop offering an install to someone already in the app
  *   New version deployed      "Update ready · Refresh" inside the installed app
  *
  * The worker is registered on the live site only, never on localhost dev.
@@ -16,7 +19,7 @@
   <img src="/icon-192.png" alt="" width="48" height="48" class="ia-icon" />
   <div class="ia-text">
     <p id="ia-t" class="ia-t">Install the MSDEVBUILD app</p>
-    <p id="ia-s" class="ia-s">One tap from your home screen. Opens full screen, keeps pages you read for offline.</p>
+    <p id="ia-s" class="ia-s">One icon for everything: Azure courses, the blog, Python, AI and security.</p>
   </div>
   <div class="ia-actions">
     <button type="button" class="btn btn-primary btn-sm" data-ia-go>Install</button>
@@ -33,7 +36,7 @@
       <li><span class="ia-n">1</span><span>Tap <b>Share</b> <svg viewBox="0 0 24 24" width="18" height="18" aria-label="Share icon"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> in the Safari toolbar.</span></li>
       <li><span class="ia-n">2</span><span>Scroll and tap <b>Add to Home Screen</b> <svg viewBox="0 0 24 24" width="18" height="18" aria-label="Add icon"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>, then <b>Add</b>.</span></li>
     </ol>
-    <p class="ia-s">Using Chrome on iPhone? Open this page in Safari first.</p>
+    <p class="ia-s">No Share button? Tap ••• first. In Chrome, Share is in the address bar.</p>
   </div>
 </div>
 
@@ -47,7 +50,8 @@
   const read = (): State => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
   const write = (s: State) => { try { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...s })); } catch { /* blocked */ } };
 
-  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  const standalone = 'app' in document.documentElement.dataset; // set before first paint in BaseLayout
+  const onAppPage = location.pathname === '/app/'; // it has its own big Install button
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const card = document.querySelector<HTMLElement>('[data-ia]')!;
   const sheet = document.querySelector<HTMLElement>('[data-ia-ios]')!;
@@ -59,7 +63,7 @@
   const engaged = () => (read().views ?? 0) >= 2;
 
   function offer() {
-    if (standalone || snoozed || read().done || !card.hidden) return;
+    if (standalone || onAppPage || snoozed || read().done || !card.hidden) return;
     if (!prompt && !ios) return;
     card.hidden = false;
     requestAnimationFrame(() => card.classList.add('ia-on'));
@@ -73,7 +77,12 @@
       hideCard();
       if (outcome === 'accepted') write({ done: true }); else write({ later: Date.now() });
     } else if (ios) { hideCard(); sheet.hidden = false; }
-    else alert('Use your browser menu and choose "Install app" or "Add to Home screen".');
+    else if (onAppPage) {
+      // Chrome sometimes offers the install only after a first tap: give it a moment, then show the steps.
+      await new Promise((r) => setTimeout(r, 1200));
+      if (prompt) return install();
+      dispatchEvent(new Event('msdb-install-manual'));
+    } else location.href = '/app/#how';
   }
 
   addEventListener('beforeinstallprompt', (e) => {
@@ -96,9 +105,23 @@
     const a = (e.target as Element).closest('[data-install]');
     if (!a) return;
     e.preventDefault();
-    if (standalone) { alert('You are already using the MSDEVBUILD app.'); return; }
+    if (standalone) { location.href = '/app/'; return; }
     void install();
   });
+
+  if (standalone) {
+    // Before the browser follows the link (also a middle click or a long press).
+    document.addEventListener('pointerdown', tag, true);
+    document.addEventListener('click', tag, true);
+  }
+  function tag(e: Event) {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="https://azure.msdevbuild.com"], a[href^="https://blog.msdevbuild.com"]');
+    if (!a) return;
+    const u = new URL(a.href);
+    if (u.searchParams.has('source')) return;
+    u.searchParams.set('source', 'msdb-app');
+    a.href = u.href;
+  }
 
   // Service worker: live site only.
   if ('serviceWorker' in navigator && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) {

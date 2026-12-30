@@ -33,6 +33,7 @@ const toc: [string, string][] = [
   <ul>
     <li><a href="/">Home</a>: free learning for students and industry professionals</li>
     <li><a href="/courses/">All courses and series</a></li>
+    <li><a href="/app/">Install the app</a>: one app for every MSDEVBUILD site</li>
     <li><a href="/profile/">My profile</a> and <a href="/u/">member profiles</a></li>
     <li><a href="/privacy/">Privacy Policy</a> and <a href="/data-protection/">Data Protection</a></li>
   </ul>
@@ -102,6 +103,7 @@ const toc: [string, string][] = [
   <ul>
     <li><a href={SEC_COURSE.base}>{SEC_COURSE.code} {SEC_COURSE.title}</a>: {SEC_COURSE.line}</li>
     {domainLessons(SEC_COURSE).map((r) => <li><a href={r.href}>{r.lesson.title}</a></li>)}
+    <li><a href={`${SEC_COURSE.base}attack-map/`}>All attacks on one page</a></li>
     <li><a href={`${SEC_COURSE.base}exam/`}>{SEC_COURSE.code} exam</a> and <a href={`${SEC_COURSE.base}certificate/`}>certificate</a></li>
   </ul>
 
