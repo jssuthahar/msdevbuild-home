@@ -140,7 +140,7 @@ export function profileHtml(p: PublicProfile, o: RenderOpts): string {
       <img src="${og}" alt="Share image: ${esc(p.name)} on MSDEVBUILD" width="1200" height="630" loading="lazy" data-og>
       <div><b>${esc(preview.title)}</b><p class="pf-prev-d">${esc(preview.description)}</p><small>www.msdevbuild.com</small></div>
     </div>
-    ${o.owner ? '<p class="pf-share-note">The image is rebuilt daily, so recent changes can take a day to show.</p>' : ''}
+    ${o.owner ? '<p class="pf-share-note">The image is rebuilt every 6 hours, so recent changes can take a few hours to show.</p>' : ''}
     <div class="pf-share-row">
       <button type="button" class="pf-chip pf-chip-strong" data-share-native data-url="${esc(url)}" data-title="${esc(preview.title)}" data-text="${esc(shareMsg)}" hidden>Share…</button>
       <a class="pf-chip" href="${og}" download="${esc(p.username)}-msdevbuild.png" data-og-dl>Download card</a>

@@ -5,10 +5,10 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  # Daily rebuild: new public profiles get their static page and share image,
-  # and the course catalog / blog feed / series refresh. 00:30 UTC = 08:30 MYT.
+  # Rebuild every 6 hours: new public profiles get their static page and share image,
+  # and the course catalog / blog feed / series refresh. 02:30, 08:30, 14:30 and 20:30 MYT.
   schedule:
-    - cron: '30 0 * * *'
+    - cron: '30 */6 * * *'
   workflow_dispatch:
 
 permissions:
