@@ -14,9 +14,9 @@ import azureSnapshot from '../data/snapshots/azure-catalog.json';
 import seriesSnapshot from '../data/snapshots/blog-series.json';
 import { BRAND } from '@msdevbuild/config';
 import { SYSTEM_DESIGN } from '../data/system-design';
-import { SEC_COURSE } from '../data/security';
 import { PY_COURSES, allLessonRefs, questionPool } from '../data/python';
-import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { domainHref, domainLessons } from '../data/system-design/mobile';
+import { SITE_COURSES, type SiteCourse } from '../data/site-courses';
 
 export interface AzureCourse {
   code: string; slug: string; name: string; level: string; difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
@@ -79,6 +79,9 @@ export interface Item {
   icon: string;
   level: 'Beginner' | 'Intermediate' | 'Advanced' | 'Mixed';
   live: boolean;
+  /** Live courses only: what the site-wide totals add up. */
+  lessons?: number;
+  questions?: number;
   /** Facts shown on the card, e.g. "79 lessons". */
   facts: string[];
   /** Searchable words. */
@@ -86,10 +89,10 @@ export interface Item {
 }
 
 export const KIND_LABEL: Record<Kind, string> = {
-  course: 'Certification course', simulation: 'Simulation', project: 'Guided project', series: 'Blog series', track: 'System Design',
+  course: 'Course', simulation: 'Simulation', project: 'Guided project', series: 'Blog series', track: 'System Design',
 };
 export const KIND_PLURAL: Record<Kind, string> = {
-  course: 'Certification courses', simulation: 'Simulations', project: 'Guided projects', series: 'Blog series', track: 'System Design tracks',
+  course: 'Courses', simulation: 'Simulations', project: 'Guided projects', series: 'Blog series', track: 'System Design tracks',
 };
 export const TOPIC_LABEL: Record<Topic, string> = {
   python: 'Python',
@@ -107,6 +110,14 @@ const topicOfSeries = (s: BlogSeries): Topic => {
 const n = (v: number | undefined, label: string) => (v ? [`${v} ${label}`] : []);
 const hours = (min: number) => (min >= 60 ? `${Math.round(min / 60)} h read` : `${min} min read`);
 
+/** How the cards of each section on this site look. */
+const SECTION: Record<SiteCourse['section'], { topic: Topic; provider: string; level: Item['level']; fact: string; words: string }> = {
+  mobile: { topic: 'architecture', provider: 'Mobile System Design', level: 'Intermediate', fact: 'Simulate on Azure', words: 'mobile system design azure architecture' },
+  'ai-design': { topic: 'ai', provider: 'AI System Design', level: 'Intermediate', fact: 'Simulate on Azure', words: 'ai system design azure architecture agents llm' },
+  ai: { topic: 'ai', provider: 'AI', level: 'Intermediate', fact: 'Live simulations', words: 'ai llm tokens cost agents' },
+  security: { topic: 'security', provider: 'Security', level: 'Mixed', fact: 'Attack simulations', words: 'cyber security phishing scam whatsapp sim swap qr code invoice fraud employees company family beginner expert' },
+};
+
 export async function loadCatalog() {
   const { azure, series } = await loadSources();
   const items: Item[] = [];
@@ -117,7 +128,7 @@ export async function loadCatalog() {
       id: `course-${c.slug}`, kind: 'course', topic: topicOfCode(c.code), title: c.name, badge: c.code,
       provider: 'Azure', text: c.blurb, url: live ? c.url : undefined, image: live ? c.image : undefined,
       icon: c.code.startsWith('GH') ? '⌥' : c.code.startsWith('SC') ? '⛨' : /^(AI|AB)/.test(c.code) ? '✦' : '☁',
-      level: c.difficulty, live,
+      level: c.difficulty, live, ...(live && { lessons: c.lessons, questions: c.questions }),
       facts: live ? [...n(c.lessons, 'lessons'), ...n(c.questions, 'questions'), ...n(c.labs, 'labs'), ...n(c.sims3d, '3D scenes')] : [c.next ? 'Up next' : 'Coming soon', c.level],
       keywords: `${c.code} ${c.name} ${c.blurb} ${c.level} microsoft certification exam`.toLowerCase(),
     });
@@ -126,31 +137,24 @@ export async function loadCatalog() {
   for (const c of PY_COURSES) {
     const live = c.status === 'live';
     const lessons = live ? allLessonRefs().filter((r) => r.course.code === c.code).length : 0;
+    const questions = live ? questionPool(c).length : 0;
     items.push({
       id: `py-${c.slug}`, kind: 'course', topic: 'python', title: c.name, badge: c.code, provider: 'Python', text: c.blurb,
-      url: live ? `/python/${c.slug}/` : undefined, icon: c.icon, level: c.difficulty, live,
-      facts: live ? [`${lessons} lessons`, `${questionPool(c).length} questions`, 'Live Python editor'] : ['Coming soon', c.tier],
+      url: live ? `/python/${c.slug}/` : undefined, icon: c.icon, level: c.difficulty, live, ...(live && { lessons, questions }),
+      facts: live ? [`${lessons} lessons`, `${questions} questions`, 'Live Python editor'] : ['Coming soon', c.tier],
       keywords: `${c.code} ${c.name} ${c.blurb} python course`.toLowerCase(),
     });
   }
-  // Mobile System Design (this site): one course per live domain, e.g. MSD-101 Taxi booking.
-  for (const d of MOBILE_DOMAINS.filter(isLive)) {
+  // System Design, AI and Security (this site): every live course in src/data/site-courses.ts.
+  for (const { course: d, section } of SITE_COURSES) {
+    const look = SECTION[section];
     const lessons = domainLessons(d);
     const questions = lessons.reduce((n, r) => n + r.lesson.quiz.length, 0);
     items.push({
-      id: `msd-${d.slug}`, kind: 'course', topic: 'architecture', title: `${d.title} app system design`, badge: d.code, provider: 'Mobile System Design',
-      text: d.page?.subtitle ?? d.line, url: domainHref(d), icon: d.icon, level: 'Intermediate', live: true,
-      facts: [`${lessons.length} lessons`, `${questions} questions`, 'Simulate on Azure'],
-      keywords: `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} mobile system design azure architecture course`.toLowerCase(),
-    });
-  }
-  // Security (this site): SEC-101.
-  {
-    const d = SEC_COURSE, lessons = domainLessons(d);
-    items.push({
-      id: `sec-${d.slug}`, kind: 'course', topic: 'security', title: d.title, badge: d.code, provider: 'Security', text: d.line, url: domainHref(d), icon: d.icon, level: 'Mixed', live: true,
-      facts: [`${lessons.length} lessons`, `${lessons.reduce((n, r) => n + r.lesson.quiz.length, 0)} questions`, 'Attack simulations', 'Certificate'],
-      keywords: `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} cyber security phishing scam whatsapp sim swap qr code invoice fraud employees company family beginner expert course`.toLowerCase(),
+      id: `${section}-${d.slug}`, kind: 'course', topic: look.topic, title: section === 'mobile' ? `${d.title} app system design` : section === 'ai-design' ? `${d.title} system design` : d.title, badge: d.code, provider: look.provider,
+      text: section === 'mobile' ? d.page?.subtitle ?? d.line : d.line, url: domainHref(d), icon: d.icon, level: look.level, live: true, lessons: lessons.length, questions,
+      facts: [`${lessons.length} lessons`, `${questions} questions`, look.fact, ...(d.exam ? ['Certificate'] : [])],
+      keywords: `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} ${look.words} course`.toLowerCase(),
     });
   }
   for (const s of azure.simulations) {
@@ -184,11 +188,15 @@ export async function loadCatalog() {
   }
 
   const liveCourses = azure.courses.filter((c) => c.status === 'live');
+  // Courses, lessons and questions count every course card, so a headline can never
+  // disagree with the list under it. Labs and 3D scenes exist only on the Azure site.
+  const courses = items.filter((i) => i.kind === 'course');
+  const live = courses.filter((i) => i.live);
   const totals = {
-    courses: liveCourses.length,
-    planned: azure.courses.length - liveCourses.length,
-    lessons: liveCourses.reduce((s, c) => s + (c.lessons ?? 0), 0),
-    questions: liveCourses.reduce((s, c) => s + (c.questions ?? 0), 0),
+    courses: live.length,
+    planned: courses.length - live.length,
+    lessons: live.reduce((s, c) => s + (c.lessons ?? 0), 0),
+    questions: live.reduce((s, c) => s + (c.questions ?? 0), 0),
     labs: liveCourses.reduce((s, c) => s + (c.labs ?? 0), 0),
     sims3d: liveCourses.reduce((s, c) => s + (c.sims3d ?? 0), 0),
     simulations: azure.simulations.length,

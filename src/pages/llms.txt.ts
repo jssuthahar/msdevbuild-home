@@ -10,12 +10,14 @@ import { FAQ } from '../data/faq';
 import { loadCatalog } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain, DISCLAIMER } from '../data/python';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { SITE_COURSES } from '../data/site-courses';
 import { SEC_COURSE } from '../data/security';
 import { AIC_COURSE } from '../data/ai/cost-optimization';
 import { AI_PLANNED } from '../data/ai';
 
 export const GET: APIRoute = async () => {
-  const { azure, series } = await loadCatalog();
+  const { azure, series, totals } = await loadCatalog();
+  const aiDesign = SITE_COURSES.filter((c) => c.section === 'ai-design').map((c) => c.course);
   const lines = [
     `# ${BRAND.org} (${BRAND.orgFull})`,
     '',
@@ -23,11 +25,13 @@ export const GET: APIRoute = async () => {
     '',
     `MSDEVBUILD is built and written by ${BRAND.author}, ${BRAND.authorTitle} (${BRAND.authorLocation}). Everything is free; an account is optional and works across all MSDEVBUILD sites.`,
     '',
+    `In numbers: ${totals.courses} free courses with ${totals.lessons} lessons and ${totals.questions} practice questions, ${totals.labs} guided Azure labs and ${totals.simulations} simulations. Subjects: Azure, AI, GitHub, Python, System Design and Security.`,
+    '',
     '## Sites',
-    `- [Home](${SITE.url}/): System Design hub, member profiles, one account for every site`,
+    `- [Home](${SITE.url}/): all courses, System Design, AI, Security, member profiles, one account for every site`,
     `- [Python](${SITE.url}/python/): free interactive Python, from zero to job-ready, with live code in every lesson`,
     `- [Azure](${BRAND.azure}/): Azure certification lessons and practice exams, starting with AZ-900`,
-    `- [Full content](${SITE.url}/llms-full.txt): every Python lesson's answer, explanation, example and real output in one file`,
+    `- [Full content](${SITE.url}/llms-full.txt): the answer and explanation of every Python, System Design, AI and Security lesson in one file`,
     `- [Site map](${SITE.url}/sitemap/), [Privacy Policy](${SITE.url}/privacy/), [Data Protection](${SITE.url}/data-protection/)`,
     `- [Blog](${BRAND.blog}/): engineering articles on .NET, MAUI, Flutter, Azure and AI (full text: ${BRAND.blog}/llms-full.txt)`,
     '',
@@ -48,7 +52,16 @@ export const GET: APIRoute = async () => {
       ...domainLessons(d).map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
     ]),
     '',
-    `## Courses (free, ${SITE.url}/courses/)`,
+    '## AI System Design (free, hands-on)',
+    `Whole AI products designed end to end on Azure. Hub: ${SITE.url}/system-design/ai/`,
+    ...aiDesign.map((d) => `- [${d.code} ${d.page?.heading ?? d.title}](${SITE.url}${domainHref(d)}): ${d.line} ${domainLessons(d).length} lessons${d.exam ? `, a ${d.exam.questions}-question exam and a practice certificate` : ''}.`),
+    ...aiDesign.flatMap((d) => [
+      '',
+      `### ${d.code} ${d.title} lessons (30-second answers)`,
+      ...domainLessons(d).map((r) => `- [${r.lesson.title}](${SITE.url}${r.href}): ${plain(r.lesson.answer)}`),
+    ]),
+    '',
+    `## Azure courses (free, ${SITE.url}/courses/)`,
     ...azure.courses.filter((c) => c.status === 'live').map((c) => `- [${c.code}: ${c.name}](${c.url}): ${c.blurb} ${c.lessons} lessons, ${c.questions} practice questions, ${c.labs} labs.`),
     `- Planned: ${azure.courses.filter((c) => c.status !== 'live').map((c) => c.code).join(', ')}`,
     '',

@@ -73,7 +73,7 @@ export const FAQ: Faq[] = [
   {
     id: 'courses',
     q: 'Which courses does MSDEVBUILD offer?',
-    a: 'Free certification courses for Microsoft Azure, AI and GitHub exams such as AZ-900, AZ-104, AI-103 and GH-300, with more on the roadmap, plus Azure simulations, guided projects, multi-part blog series and System Design. Browse them all on the Courses page.',
+    a: 'Free courses for Microsoft Azure, AI and GitHub exams such as AZ-900, AZ-104, AI-103 and GH-300, plus Python, System Design, AI and Security courses with their own certificates. There are also Azure simulations, guided projects and multi-part blog series. Browse them all on the Courses page.',
     keys: ['course', 'courses', 'catalog', 'what can i learn', 'learn', 'certifications', 'list'],
     link: { label: 'Browse all courses', href: '/courses/' },
   },
@@ -101,7 +101,7 @@ export const FAQ: Faq[] = [
   {
     id: 'who',
     q: 'Who is behind MSDEVBUILD?',
-    a: 'Suthahar Jegatheesan, a Cloud, AI and Mobile Solutions Architect based in India, builds and writes MSDEVBUILD.',
+    a: 'Suthahar Jegatheesan, a Cloud, AI and Mobile Solutions Architect based in Malaysia, builds and writes MSDEVBUILD.',
     keys: ['suthahar', 'author', 'founder', 'who made', 'who runs', 'creator'],
     link: { label: 'About Suthahar', href: 'https://suthahar.msdevbuild.com' },
   },

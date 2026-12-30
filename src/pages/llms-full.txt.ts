@@ -10,7 +10,8 @@ import { SITE } from '../config';
 import { FAQ } from '../data/faq';
 import { SYSTEM_DESIGN } from '../data/system-design';
 import { PY_COURSES, courseLessons, plain, DISCLAIMER } from '../data/python';
-import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { domainHref, domainLessons } from '../data/system-design/mobile';
+import { SITE_COURSES } from '../data/site-courses';
 
 export const GET: APIRoute = () => {
   const live = PY_COURSES.filter((c) => c.status === 'live');
@@ -50,7 +51,12 @@ export const GET: APIRoute = () => {
   for (const g of SYSTEM_DESIGN) out.push(`### ${g.title}`, '', g.summary, '', ...g.topics.map((t) => `- ${t.title} (${t.level})`), '');
 
   out.push('## Mobile System Design', '', `URL: ${SITE.url}/system-design/mobile/`, '', 'Mobile system design taught through real app domains, each designed end to end on Azure. The apps in the lessons are invented; no real company is described.', '');
-  for (const d of MOBILE_DOMAINS.filter(isLive)) {
+  const HEAD = { mobile: '', 'ai-design': 'AI System Design', ai: 'AI', security: 'Security' };
+  let section = 'mobile';
+  for (const c of SITE_COURSES) {
+    const d = c.course;
+    if (c.section !== section) out.push(`## ${HEAD[c.section]}`, '');
+    section = c.section;
     out.push(`### ${d.code} ${d.page?.heading ?? d.title}`, '', `URL: ${SITE.url}${domainHref(d)}`, '', d.page?.subtitle ?? d.line, '');
     for (const { lesson: l, href } of domainLessons(d)) {
       out.push(

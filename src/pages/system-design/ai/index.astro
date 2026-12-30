@@ -9,7 +9,7 @@ import { breadcrumbSchema, faqSchema, abs } from '../../../lib/python/schema';
 const crumbs = [{ name: 'Home', href: '/' }, { name: 'System Design', href: '/system-design/' }, { name: AI_HUB.label, href: AI_HUB.href }];
 const live = AI_COURSES.filter(isLive);
 const planned = AI_COURSES.filter((d) => !isLive(d));
-const description = 'Learn AI system design with real AI products on Azure. Start with the free AI shopping agent course: animated agent runs, Azure simulations and an exam.';
+const description = `${live.length} free AI system design courses, each one real AI product on Azure: shopping agent, LLM gateway, RAG assistant, support agent and document pipeline.`;
 // Answer-first FAQ: the first answer is the 40–60-word definition answer engines lift for "what is AI system design".
 const faq = [
   { q: 'What is AI system design?', a: 'AI system design is planning the system around a language model: the tools it can call, where its facts come from, what it remembers, which actions need a human, and how you trace, test and pay for it. The model is one box; the design is everything around it.' },

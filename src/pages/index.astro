@@ -43,12 +43,12 @@ const COMPARE = [
   ['Watch videos', 'Do it: simulations, labs, a practice Cloud Shell'],
   ['Needs a cloud account and a card', 'Runs in your browser, no account needed'],
   ['Generic examples', 'Real production stories and trade-offs'],
-  ['Paid certificate', 'Free, with a practice certificate on Azure'],
+  ['Paid certificate', 'Free, with certificates for Azure, Python, System Design and AI'],
 ];
 const fmt = (d: Date | null) => (d && !isNaN(+d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 const STATS = [
-  { n: `${totals.courses}`, label: 'Certification courses' },
+  { n: `${totals.courses}`, label: 'Courses' },
   { n: totals.lessons.toLocaleString(), label: 'Lessons' },
   { n: totals.questions.toLocaleString(), label: 'Practice questions' },
   { n: `${totals.labs + totals.simulations}`, label: 'Labs and simulations' },
@@ -117,15 +117,15 @@ const faqSchema = [{
   <!-- What to do here: profile, certificate, share -->
   <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6"><ProfilePromo variant="path" pinned /></div>
 
-  <!-- Certification courses (Azure) -->
+  <!-- Every live course -->
   <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6" aria-labelledby="courses-h">
     <div class="section-head border-default">
       <div>
-        <p class="eyebrow text-accent">Azure</p>
-        <h2 id="courses-h" class="display mt-2 text-3xl">Certification courses</h2>
-        <p class="mt-1 text-sm text-muted">Lessons, quizzes, labs, 3D scenes and mock exams for Microsoft Azure, AI and GitHub exams.</p>
+        <p class="eyebrow text-accent">Courses</p>
+        <h2 id="courses-h" class="display mt-2 text-3xl">{totals.courses} free courses</h2>
+        <p class="mt-1 text-sm text-muted">Microsoft Azure, AI and GitHub exam preparation, plus Python, System Design and Security.</p>
       </div>
-      <a href="/courses/?kind=course" class="text-sm font-semibold text-accent hover:underline">View all {totals.courses + totals.planned} →</a>
+      <a href="/courses/?kind=course" class="text-sm font-semibold text-accent hover:underline">View all courses →</a>
     </div>
     <ul class="row-scroll mt-6">
       {liveCourses.map((it, i) => <li><CourseCard item={it} eager={i < 2} /></li>)}
@@ -134,7 +134,7 @@ const faqSchema = [{
 
   <!-- Coming next -->
   <section class="mx-auto max-w-6xl px-4 pt-10 sm:px-6" aria-labelledby="soon-h">
-    <h3 id="soon-h" class="text-lg font-bold">On the roadmap <span class="text-sm font-normal text-muted">{soonCourses.length} more certifications</span></h3>
+    <h3 id="soon-h" class="text-lg font-bold">On the roadmap <span class="text-sm font-normal text-muted">{totals.planned} more courses</span></h3>
     {/* What comes next first; the long rest opens on request. */}
     {[roadmap.slice(0, 8), roadmap.slice(8)].map((part, n) => {
       const list = <ul class="soon mt-3">{part.map((c) => <li><span class="soon-code">{c.badge}</span>{c.title}{c.facts[0] === 'Up next' && <span class="soon-next">Up next</span>}</li>)}</ul>;

@@ -11,6 +11,7 @@ import { FAQ } from '../data/faq';
 import { loadCatalog, KIND_LABEL } from '../lib/catalog';
 import { PY_COURSES, PY_ROADMAPS, CAREERS, allLessonRefs, plain } from '../data/python';
 import { MOBILE_DOMAINS, domainHref, domainLessons, isLive } from '../data/system-design/mobile';
+import { SITE_COURSES } from '../data/site-courses';
 import { AIC_COURSE } from '../data/ai/cost-optimization';
 import { SEC_COURSE } from '../data/security';
 
@@ -58,6 +59,19 @@ export const GET: APIRoute = async () => {
       out.push({ t: `${d.code} certificate`, u: `${x}certificate/`, k: 'Mobile System Design', x: `${words} certificate free verifiable pdf linkedin` });
     }
     for (const r of domainLessons(d)) out.push({ t: `${d.code}: ${r.lesson.title}`, u: r.href, k: `Mobile System Design lesson · ${d.code}`, x: `${r.lesson.title} ${r.lesson.seoTitle} ${plain(r.lesson.answer)} ${r.lesson.learn.join(' ')} mobile system design`.toLowerCase() });
+  }
+  // AI System Design
+  out.push({ t: 'AI System Design', u: '/system-design/ai/', k: 'System Design', x: 'ai system design architecture rag agents llm gateway document azure' });
+  for (const { course: d } of SITE_COURSES.filter((c) => c.section === 'ai-design')) {
+    const x = domainHref(d);
+    const words = `${d.code} ${d.title} ${d.line} ${d.teaches.join(' ')} ai system design`.toLowerCase();
+    out.push({ t: `${d.code} ${d.page?.heading ?? d.title}`, u: x, k: 'AI System Design course', x: `${words} ${(d.page?.objectives ?? []).join(' ')}`.toLowerCase() });
+    out.push({ t: `${d.code} learning dashboard`, u: `${x}learn/`, k: 'AI System Design', x: `${words} dashboard progress lessons` });
+    if (d.exam) {
+      out.push({ t: `${d.code} exam`, u: `${x}exam/`, k: 'AI System Design exam', x: `${words} exam test practice certification` });
+      out.push({ t: `${d.code} certificate`, u: `${x}certificate/`, k: 'AI System Design', x: `${words} certificate free verifiable pdf linkedin` });
+    }
+    for (const r of domainLessons(d)) out.push({ t: `${d.code}: ${r.lesson.title}`, u: r.href, k: `AI System Design lesson · ${d.code}`, x: `${r.lesson.title} ${r.lesson.seoTitle} ${plain(r.lesson.answer)} ${r.lesson.learn.join(' ')} ai system design`.toLowerCase() });
   }
   // AI section
   out.push({ t: 'AI courses', u: '/ai/', k: 'AI', x: 'ai courses llm prompt rag agents evaluation security cost optimization hands-on' });
