@@ -323,7 +323,8 @@ export function personSchema(p: PublicProfile, url: string, countryName: (c: str
       description: summarySentence(p, countryName),
       ...((cur?.role || p.headline) && { jobTitle: cur?.role || p.headline }),
       ...(cur?.org && { worksFor: { '@type': 'Organization', name: cur.org } }),
-      ...(p.photo && { image: p.photo }),
+      // The saved Google photo is 96px wide: too small for a search result.
+      ...(p.photo && { image: p.photo.replace(/=s\d+(-c)?$/, '=s480-c') }),
       ...((p.city || p.country) && { address, homeLocation: { '@type': 'Place', name: place(p, countryName), address } }),
       ...(cur && { hasOccupation: { '@type': 'Occupation', name: cur.role, ...(parseSkills(p.skills).length && { skills: parseSkills(p.skills).join(', ') }), ...(p.country && { occupationLocation: { '@type': 'Country', name: countryName(p.country) } }) } }),
       ...(allBadges(p).some((b) => b.earned) && { award: allBadges(p).filter((b) => b.earned).map((b) => `MSDEVBUILD ${b.label} badge: ${b.why}`) }),

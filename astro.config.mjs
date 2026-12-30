@@ -23,9 +23,9 @@ export default defineConfig({
   build: { format: 'directory' },
   // The profile page is personal: keep it out of the sitemap.
   // Personal pages stay out; member profiles have their own sitemap (src/pages/sitemap-profiles.xml.ts)
-  // that lists only the ones whose owner allows search engines.
+  // that lists only the ones whose owner allows search engines, and the country pages that are indexed.
   integrations: [sitemap({
-    filter: (page) => !page.includes('/profile') && !page.includes('/offline/') && !/\/u\/[^/]+\/(badge\/[^/]+\/)?$/.test(page),
+    filter: (page) => !page.includes('/profile') && !page.includes('/offline/') && !page.includes('/u/in/') && !/\/u\/[^/]+\/(badge\/[^/]+\/)?$/.test(page),
     serialize: (item) => {
       if (item.url.includes('/python/')) return { ...item, lastmod: pyLastmod(item.url) };
       if (item.url.includes('/system-design/mobile/') && SD_LATEST) return { ...item, lastmod: sdLastmod(item.url) };

@@ -15,14 +15,16 @@ import { listPublicProfiles, type PublicProfile } from '../../lib/public-profile
 import { personSchema, shareCard, pageTitle, profileQa } from '../../lib/pro';
 import { profileHtml } from '../../lib/profile-page';
 import { withoutNimbusOnly } from '../../lib/nimbus-extra';
+import { countryCounts, isIndexableCountry } from '../../lib/community-seo';
 import { SITE } from '../../config';
 
 export async function getStaticPaths() {
   const all = await listPublicProfiles();
-  return all.map((p) => ({ params: { username: p.username }, props: { p } }));
+  const places = new Set(countryCounts(all).filter(([, n]) => isIndexableCountry(n)).map(([cc]) => cc));
+  return all.map((p) => ({ params: { username: p.username }, props: { p, hasPlace: places.has(p.country) } }));
 }
-interface Props { p: PublicProfile }
-const { p } = Astro.props;
+interface Props { p: PublicProfile; /** Its country page is open to search engines. */ hasPlace: boolean }
+const { p, hasPlace } = Astro.props;
 // "Only Nimbus" answers stay out of the built page; Nimbus gets them from the live profile.
 const forPage = { ...p, nimbus: withoutNimbusOnly(p.nimbus) };
 const url = `${SITE.url}/u/${p.username}/`;
@@ -35,7 +37,7 @@ const faq = qa.length > 1 ? [{ '@type': 'FAQPage', '@id': `${url}#faq`, about: {
 const crumbs = [
   { name: 'Home', item: `${SITE.url}/` },
   { name: 'Community', item: `${SITE.url}/u/` },
-  ...(p.country ? [{ name: nameOf(p.country), item: `${SITE.url}/u/in/${p.country.toLowerCase()}/` }] : []),
+  ...(hasPlace ? [{ name: nameOf(p.country), item: `${SITE.url}/u/in/${p.country.toLowerCase()}/` }] : []),
   { name: p.name, item: url },
 ];
 const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, ...c })) };
@@ -54,7 +56,8 @@ const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, 
   <div class="pf-page">
     <div data-profile data-username={p.username} data-updated={p.updatedAt ?? ''} set:html={html} />
     <script type="application/json" id="nim-profile" set:html={JSON.stringify(forPage).replace(/</g, '\\u003c')} />
-    <div class="px-5 pt-10 text-center" data-share>
+    <div class="flex flex-wrap justify-center gap-x-6 gap-y-2 px-5 pt-10 text-center" data-share>
+      {hasPlace && <a href={`/u/in/${p.country.toLowerCase()}/`} class="text-sm text-accent hover:underline">Members in {nameOf(p.country)} →</a>}
       <a href="/u/" class="text-sm text-accent hover:underline">More MSDEVBUILD members →</a>
     </div>
   </div>

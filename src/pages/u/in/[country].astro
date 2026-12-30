@@ -10,6 +10,7 @@ import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles, type PublicProfile } from '../../../lib/public-profile';
 import { parseSkills } from '../../../lib/pro';
 import { earnedBadges } from '../../../lib/badges';
+import { isIndexableCountry } from '../../../lib/community-seo';
 import { SITE } from '../../../config';
 
 export async function getStaticPaths() {
@@ -40,7 +41,7 @@ const schema = [
   ] },
 ];
 ---
-<BaseLayout title={`Tech professionals in ${country}`} description={answer.length > 155 ? `${answer.slice(0, 154).trimEnd()}…` : answer} schema={schema} noindex={people.length < 3}>
+<BaseLayout title={`Tech professionals in ${country}`} description={answer.length > 155 ? `${answer.slice(0, 154).trimEnd()}…` : answer} schema={schema} noindex={!isIndexableCountry(people.length)}>
   <div class="mc-stage">
   <section class="mc-hero"><div class="mx-auto max-w-6xl px-4 sm:px-6">
     <p class="eyebrow"><a href="/u/" class="hover:underline">Community</a> · {flagOf(cc)} {country}</p>
@@ -50,6 +51,7 @@ const schema = [
     <div class="mt-6"><a href="/profile/" class="mc-gold">Add my profile</a></div>
   </div></section>
   <section class="mc-over mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-label={`Members in ${country}`}>
+    <h2 class="sr-only">Members in {country}</h2>
     <ul class="mc-grid">
       {sorted.map((p, i) => <MemberCard p={p} i={i} />)}
     </ul>

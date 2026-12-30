@@ -10,35 +10,45 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import MemberCard from '../../components/MemberCard.astro';
 import { flagOf, nameOf } from '@msdevbuild/config/country';
 import { listPublicProfiles } from '../../lib/public-profile';
-import { parseSkills } from '../../lib/pro';
+import { communityFaq, countryCounts, searchable, skillCounts } from '../../lib/community-seo';
 import { earnedBadges } from '../../lib/badges';
 import { VERIFIED_HOW, VERIFIED_MEANS } from '../../lib/verified';
 // Only members who allow search engines are listed here (the rest are reachable by link only).
 const all = await listPublicProfiles();
 // The browser asks for profiles changed after this, so new members show before the next build.
 const builtTo = all.map((p) => p.updatedAt ?? '').sort().at(-1) ?? '';
-const people = all.filter((p) => p.searchable !== 'no');
+const people = searchable(all);
 const sorted = [...people].sort((a, b) => earnedBadges(b).length - earnedBadges(a).length || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
-const countries = [...people.reduce((m, p) => (p.country ? m.set(p.country, (m.get(p.country) ?? 0) + 1) : m), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
-const skillCount = new Map<string, { label: string; n: number }>();
-people.forEach((p) => parseSkills(p.skills).forEach((s) => { const k = s.toLowerCase(); skillCount.set(k, { label: s, n: (skillCount.get(k)?.n ?? 0) + 1 }); }));
-const topSkills = [...skillCount.values()].sort((a, b) => b.n - a.n).slice(0, 14);
-const schema = [{
-  '@type': 'CollectionPage', name: 'MSDEVBUILD community', url: 'https://www.msdevbuild.com/u/',
-  mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: sorted.slice(0, 100).map((p, i) => ({
-    '@type': 'ListItem', position: i + 1, url: `https://www.msdevbuild.com/u/${p.username}/`, name: p.name,
-  })) },
-}];
+const countries = countryCounts(all);
+const topSkills = skillCounts(people).slice(0, 14);
+const description = `Find developers and cloud engineers${topSkills.length > 1 ? ` skilled in ${topSkills[0].label}, ${topSkills[1].label} and more` : ''} by skill, role or country, or publish your own free profile on MSDEVBUILD.`;
+const faq = communityFaq(all);
+const url = 'https://www.msdevbuild.com/u/';
+const schema = [
+  {
+    '@type': 'CollectionPage', '@id': `${url}#page`, name: 'MSDEVBUILD developer community', url, description,
+    isPartOf: { '@id': 'https://www.msdevbuild.com/#website' }, publisher: { '@id': 'https://www.msdevbuild.com/#organization' },
+    ...(builtTo && { dateModified: builtTo }),
+    mainEntity: { '@type': 'ItemList', numberOfItems: people.length, itemListElement: sorted.slice(0, 100).map((p, i) => ({
+      '@type': 'ListItem', position: i + 1, url: `${url}${p.username}/`, name: p.name,
+    })) },
+  },
+  { '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.msdevbuild.com/' },
+    { '@type': 'ListItem', position: 2, name: 'Community', item: url },
+  ] },
+  { '@type': 'FAQPage', '@id': `${url}#faq`, mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
+];
 ---
 <BaseLayout
-  title="Community"
+  title="Developer Community: Find Engineers by Skill"
   schema={schema}
-  description="Meet the MSDEVBUILD community: search engineers and learners by name, skill, role or country. Publish your own profile at msdevbuild.com/u/you."
+  description={description}
 >
   <div class="mc-stage">
     <section class="mc-hero"><div class="mx-auto max-w-6xl px-4 sm:px-6">
       <p class="eyebrow">Community</p>
-      <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">People learning and building with MSDEVBUILD</h1>
+      <h1 class="display mt-3 text-4xl tracking-tight sm:text-5xl">The MSDEVBUILD developer community</h1>
       <p class="mt-4 max-w-2xl text-lg" data-ms-intro>
         {people.length > 0 ? `${people.length} member${people.length > 1 ? 's' : ''}${countries.length ? ` in ${countries.length} countr${countries.length > 1 ? 'ies' : 'y'}` : ''}, with verified badges and certificates.` : 'Everyone here chose to share a public profile.'} Find people by skill, role or place.
       </p>
@@ -121,6 +131,14 @@ const schema = [{
       </ol>
       <p class="mt-3 max-w-3xl text-sm text-muted">{VERIFIED_MEANS}</p>
       <a class="btn btn-outline btn-sm mt-4" href="/courses/">Choose a free course</a>
+    </section>
+
+    {/* The same text as the FAQPage data above: always visible, so answer engines can quote it. */}
+    <section class="mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-labelledby="cfaq-h">
+      <h2 id="cfaq-h" class="text-2xl font-bold">Questions about the community</h2>
+      <div class="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-2">
+        {faq.map((f) => <div><h3 class="font-semibold">{f.q}</h3><p class="mt-1 text-muted">{f.a}</p></div>)}
+      </div>
     </section>
   </div>
 </BaseLayout>

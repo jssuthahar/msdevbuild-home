@@ -14,10 +14,14 @@ import { SITE_COURSES } from '../data/site-courses';
 import { SEC_COURSE } from '../data/security';
 import { AIC_COURSE } from '../data/ai/cost-optimization';
 import { AI_PLANNED } from '../data/ai';
+import { nameOf } from '@msdevbuild/config/country';
+import { listPublicProfiles } from '../lib/public-profile';
+import { communityFaq, countryCounts, isIndexableCountry } from '../lib/community-seo';
 
 export const GET: APIRoute = async () => {
   const { azure, series, totals } = await loadCatalog();
   const aiDesign = SITE_COURSES.filter((c) => c.section === 'ai-design').map((c) => c.course);
+  const members = await listPublicProfiles();
   const lines = [
     `# ${BRAND.org} (${BRAND.orgFull})`,
     '',
@@ -106,6 +110,10 @@ export const GET: APIRoute = async () => {
     '',
     '## Community',
     `- [Members](${SITE.url}/u/): public profiles members chose to publish, at ${SITE.url}/u/{username}/`,
+    ...countryCounts(members).filter(([, n]) => isIndexableCountry(n)).map(([cc]) => `- [Members in ${nameOf(cc)}](${SITE.url}/u/in/${cc.toLowerCase()}/)`),
+    `- [List of profiles](${SITE.url}/sitemap-profiles.xml): only members who allow search engines`,
+    '',
+    ...communityFaq(members).flatMap((f) => [`### ${f.q}`, f.a, '']),
     '',
     '## FAQ',
     ...FAQ.flatMap((f) => [`### ${f.q}`, f.a, '']),

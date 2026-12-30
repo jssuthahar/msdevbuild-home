@@ -38,14 +38,14 @@ export function memberCard(p: PublicProfile, i = 0): string {
     <div class="mc-photo" style="background:${esc(coverCss(p.cover))}"><span aria-hidden="true">${esc([...p.name.trim()][0]?.toUpperCase())}</span>${photo ? `<img src="${esc(photo)}" alt="" width="480" height="480" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}${verifiedBy(p).length ? `<b class="mc-ok" title="Verified by MSDEVBUILD results"><i>${TICK}</i>Verified</b>` : ''}</div>
     ${linkedin ? `<a class="mc-in" href="${esc(linkedin)}" target="_blank" rel="nofollow ugc noopener" aria-label="${esc(p.name)} on LinkedIn">${LI}</a>` : ''}
     <div class="mc-body">
-      <p class="mc-name"><span class="sr-only">${esc(p.name)}</span><span aria-hidden="true">${letters}</span></p>
+      <h3 class="mc-name"><span class="sr-only">${esc(p.name)}</span><span aria-hidden="true">${letters}</span></h3>
       <p class="mc-role">${esc(role)}</p>
       ${skills.length ? `<p class="mc-skills">${chips.map((s) => `<span>${esc(s)}</span>`).join('')}${skills.length > chips.length ? `<span class="mc-more">+${skills.length - chips.length}</span>` : ''}</p>` : ''}
       <div class="mc-foot">
         ${where ? `<p>${p.country ? `<span aria-hidden="true">${flagOf(p.country)}</span> ` : ''}<span class="mc-place">${esc(where)}</span></p>` : ''}
         <p>${results || `@${esc(p.username)}`}</p>
       </div>
-      <a class="mc-go" href="/u/${esc(p.username)}/" aria-label="View ${esc(p.name)}'s profile">View profile</a>
+      <a class="mc-go" href="/u/${esc(p.username)}/" >View profile<span class="sr-only">: ${esc(p.name)}</span></a>
     </div>
   </div>
 </li>`;
