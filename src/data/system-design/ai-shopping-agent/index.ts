@@ -34,7 +34,7 @@ export const AI_SHOPPING_AGENT: SdDomain = {
       'Map every box to an Azure service: Foundry, AI Search, Cosmos DB, API Management, Content Safety',
     ],
     hours: 3,
-    updated: '2026-12-08',
+    updated: '2026-12-09',
   },
   modules: [
     { id: 'full-design', title: 'The full agent design', lessons: AGENT_LESSONS },
