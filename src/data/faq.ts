@@ -85,6 +85,13 @@ export const FAQ: Faq[] = [
     link: { label: 'Open the practice portal', href: 'https://azure.msdevbuild.com/portal/' },
   },
   {
+    id: 'azure-free',
+    q: 'How can I practice Azure for free without a credit card?',
+    a: 'Use the MSDEVBUILD practice Azure portal. It is a simulator that runs in your browser, with a Cloud Shell and hands-on labs, and it needs no card and no account. Microsoft’s own free account gives $200 credit for 30 days but asks for a credit or debit card, and the Microsoft Learn sandboxes are no longer available.',
+    keys: ['credit card', 'free account', 'azure free', 'without card', 'learn sandbox', 'playground', 'practice azure'],
+    link: { label: 'Practice Azure free', href: 'https://azure.msdevbuild.com/portal/' },
+  },
+  {
     id: 'azure',
     q: 'Can I practise Azure certification exams here?',
     a: 'Yes. Azure at azure.msdevbuild.com has lessons and practice exams for Azure certifications, starting with AZ-900, and your progress syncs when you are signed in.',
