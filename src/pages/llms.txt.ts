@@ -35,6 +35,7 @@ export const GET: APIRoute = async () => {
     `- [Home](${SITE.url}/): all courses, System Design, AI, Security, member profiles, one account for every site`,
     `- [Python](${SITE.url}/python/): free interactive Python, from zero to job-ready, with live code in every lesson`,
     `- [Azure](${BRAND.azure}/): Azure certification lessons and practice exams, starting with AZ-900`,
+    `- [Practice Azure portal](${BRAND.azure}/portal/): a free portal and Cloud Shell in the browser to create, break and fix resources, with labs. No Azure account, and not affiliated with Microsoft`,
     `- [Full content](${SITE.url}/llms-full.txt): the answer and explanation of every Python, System Design, AI and Security lesson in one file`,
     `- [Site map](${SITE.url}/sitemap/), [Privacy Policy](${SITE.url}/privacy/), [Data Protection](${SITE.url}/data-protection/)`,
     `- [Blog](${BRAND.blog}/): engineering articles on .NET, MAUI, Flutter, Azure and AI (full text: ${BRAND.blog}/llms-full.txt)`,

@@ -80,9 +80,9 @@ export const FAQ: Faq[] = [
   {
     id: 'simulation',
     q: 'Can I practise Azure without an Azure account?',
-    a: 'Yes. The Azure Simulator, the simulated Azure portal and the practice Cloud Shell all run in your browser, so you can break things on purpose with no subscription and no bill.',
-    keys: ['simulation', 'simulator', 'without account', 'no account', 'sandbox', 'lab', 'labs', 'hands-on', '3d'],
-    link: { label: 'Try a simulation', href: '/courses/?kind=simulation' },
+    a: 'Yes. The free practice Azure portal has its own Cloud Shell and labs, and the Azure Simulator shows what happens when things fail. Both run in your browser, so you can break things on purpose with no subscription and no bill.',
+    keys: ['simulation', 'simulator', 'without account', 'no account', 'sandbox', 'lab', 'labs', 'hands-on', '3d', 'portal', 'cloud shell'],
+    link: { label: 'Open the practice portal', href: 'https://azure.msdevbuild.com/portal/' },
   },
   {
     id: 'azure',

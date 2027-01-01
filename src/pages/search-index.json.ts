@@ -22,6 +22,7 @@ export const GET: APIRoute = async () => {
     { t: 'Home', u: '/', k: 'Page', x: 'msdevbuild home learn build cloud ai mobile system design' },
     { t: 'My profile', u: '/profile/', k: 'Page', x: 'my profile edit account sign in public profile username' },
     { t: 'Community: public profiles', u: '/u/', k: 'Page', x: 'community members public profiles people learners' },
+    { t: 'Practice Azure portal', u: 'https://azure.msdevbuild.com/portal/', k: 'Azure', x: 'simulator sandbox cloud shell cli labs hands-on create break fix vm storage nsg free' },
     { t: 'All courses', u: '/courses/', k: 'Page', x: 'courses catalog browse learn certification azure ai github security simulations projects series' },
     { t: 'System Design', u: '/system-design/', k: 'Page', x: 'system design architecture topics' },
     { t: 'Azure', u: `${BRAND.azure}/`, k: 'Site', x: 'azure academy certification az-900 practice exams lessons' },

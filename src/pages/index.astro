@@ -14,6 +14,7 @@ import MemberCard from '../components/MemberCard.astro';
 import FeaturedMember from '../components/FeaturedMember.astro';
 import { loadCatalog } from '../lib/catalog';
 import CourseCard from '../components/CourseCard.astro';
+import PracticePortalBand from '../components/PracticePortalBand.astro';
 import AdSlot from '../components/AdSlot.astro';
 import ContinueCard from '../components/python/ContinueCard.astro';
 import SupportCoffee from '@msdevbuild/config/components/SupportCoffee.astro';
@@ -108,6 +109,9 @@ const faqSchema = [{
       {STATS.map((s) => <div><dt>{s.label}</dt><dd>{s.n}</dd></div>)}
     </dl>
   </section>
+
+  <!-- The practice Azure portal, the main thing to try -->
+  <div class="mx-auto max-w-6xl px-4 pt-8 sm:px-6"><PracticePortalBand /></div>
 
   <!-- Where the learner left off (hidden until there is Python progress in this browser) -->
   <div class="mx-auto max-w-6xl px-4 pt-6 sm:px-6"><ContinueCard /></div>
